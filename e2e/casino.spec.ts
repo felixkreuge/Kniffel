@@ -55,6 +55,28 @@ test('Casino: Tagesrad, Slots, Roulette, Glücksrad, Über/Unter, Münzwurf', as
   }
   await expect(A.page.getByTestId('roulette-result')).not.toBeEmpty({ timeout: 8000 })
 
+  // Goldener Bär Deluxe: Linien wählen, drehen, Bilanz stimmt (Coins erst nach allen Animationen)
+  await A.page.goto('/#/casino/deluxe')
+  await A.page.getByTestId('lines-5').click()
+  await A.page.waitForTimeout(1200)
+  const d0 = await coins(A.page)
+  await A.page.getByTestId('spin').click()
+  await expect.poll(() => coins(A.page), { timeout: 3000 }).toBe(d0 - 5)
+  await expect(A.page.getByTestId('spin')).toBeEnabled({ timeout: 90_000 })
+  await expect(A.page.getByTestId('deluxe-result')).not.toBeEmpty()
+  await A.page.waitForTimeout(1200)
+  const d1 = await coins(A.page)
+  expect(d1).toBeGreaterThanOrEqual(d0 - 5)
+
+  // Casino-Statistik zeigt Bilanz & Spiele
+  await A.page.goto('/#/stats')
+  await A.page.getByTestId('stats-casino').click()
+  await expect(A.page.getByTestId('casino-stats')).toContainText('CASINO-BILANZ')
+  await expect(A.page.getByTestId('casino-stats')).toContainText('Goldener Bär Deluxe')
+  await expect(A.page.getByTestId('casino-stats')).toContainText('Roulette')
+  await expect(A.page.getByTestId('casino-stats')).toContainText('Wann hättest du aufhören sollen?')
+  await A.page.goto('/#/casino/deluxe')
+
   // Nach Reload stimmt der Kontostand mit dem Server überein
   await A.page.waitForTimeout(1200) // Zähl-Animation abwarten
   const local = await coins(A.page)

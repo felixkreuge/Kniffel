@@ -12,6 +12,7 @@ import { Shop } from './pages/Shop'
 import { ProfilePage } from './pages/Profile'
 import { Casino } from './pages/casino/Casino'
 import { Slots } from './pages/casino/Slots'
+import { DeluxeSlots } from './pages/casino/DeluxeSlots'
 import { Roulette } from './pages/casino/Roulette'
 import { CoinFlip, OverUnder, WheelGame } from './pages/casino/SmallGames'
 
@@ -42,6 +43,7 @@ export function App() {
             <Route path="/" element={<Guard nav><Home /></Guard>} />
             <Route path="/casino" element={<Guard nav><Casino /></Guard>} />
             <Route path="/casino/slots" element={<Guard><Slots /></Guard>} />
+            <Route path="/casino/deluxe" element={<Guard><DeluxeSlots /></Guard>} />
             <Route path="/casino/roulette" element={<Guard><Roulette /></Guard>} />
             <Route path="/casino/wheel" element={<Guard><WheelGame /></Guard>} />
             <Route path="/casino/overunder" element={<Guard><OverUnder /></Guard>} />

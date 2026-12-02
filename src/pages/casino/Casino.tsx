@@ -14,7 +14,8 @@ const Mini = ({ segs }: { segs: { label: string; color: string }[] }) => (
 )
 
 const GAMES = [
-  { id: 'slots', name: 'Einarmiger Bandit', sub: 'Bis zu 250× Gewinn', icon: '🎰', grad: 'from-[#ff4d6d] to-[#7a0820]' },
+  { id: 'deluxe', name: 'Goldener Bär Deluxe', sub: '4×3 · 10 Linien · Freispiele mit Expanding-Symbol', icon: '🏆', grad: 'from-[#7b2ff7] via-[#3b0a7a] to-[#b8860b]', badge: 'NEU' },
+  { id: 'slots', name: 'Einarmiger Bandit', sub: 'Klassik · bis 250×', icon: '🎰', grad: 'from-[#ff4d6d] to-[#7a0820]' },
   { id: 'roulette', name: 'Roulette', sub: 'Europäisch · 0–36', icon: <Mini segs={MINI_ROULETTE} />, grad: 'from-[#0a8f45] to-[#063d1e]' },
   { id: 'wheel', name: 'Glücksrad', sub: 'Bis zu 5×', icon: <Mini segs={MINI_WHEEL} />, grad: 'from-hertha-light to-navy' },
   { id: 'overunder', name: 'Über/Unter 7', sub: 'Zwei Würfel, eine Wette', icon: '🎲', grad: 'from-[#5b2bd6] to-[#1a0b4e]' },
@@ -39,10 +40,11 @@ export function Casino() {
               whileTap={{ scale: 0.95 }}
               onClick={() => nav(`/casino/${g.id}`)}
               data-testid={`casino-${g.id}`}
-              className={`relative overflow-hidden rounded-3xl p-4 text-left bg-gradient-to-br ${g.grad} ${i === 0 ? 'col-span-2 h-36' : 'h-36'} shadow-xl`}
+              className={`relative overflow-hidden rounded-3xl p-4 text-left bg-gradient-to-br ${g.grad} ${i < 2 ? 'col-span-2 h-32' : 'h-36'} shadow-xl`}
             >
               <div className="absolute inset-0 opacity-10" style={{ background: 'repeating-linear-gradient(115deg,#fff 0 14px,transparent 14px 36px)' }} />
-              <div className={`absolute ${i === 0 ? 'right-4 top-3 text-7xl' : 'right-2 top-2 text-5xl'} drop-shadow-lg`}>{g.icon}</div>
+              <div className={`absolute ${i < 2 ? 'right-4 top-3 text-6xl' : 'right-2 top-2 text-5xl'} drop-shadow-lg`}>{g.icon}</div>
+              {'badge' in g && g.badge && <span className="absolute left-4 top-3 text-[10px] font-black bg-gold text-night rounded-full px-2 py-0.5">{g.badge}</span>}
               <div className="absolute bottom-3 left-4 right-4">
                 <div className="font-black text-xl leading-tight">{g.name}</div>
                 <div className="text-xs text-white/75 font-semibold">{g.sub}</div>

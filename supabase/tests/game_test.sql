@@ -242,3 +242,36 @@ select t_assert((admin_grant('00000000-0000-0000-0000-00000000000b', -99999999)-
 select t_expect_error($$select admin_grant('00000000-0000-0000-0000-00000000000b', 0)$$, 'Ungültiger Betrag');
 select t_assert((admin_grant('00000000-0000-0000-0000-00000000000b', -1000000)->>'coins')::int = 0, 'nie unter 0');
 reset role;
+
+-- ════════ Goldener Bär Deluxe & Casino-Statistik ════════
+update profiles set coins = 5000 where id = '00000000-0000-0000-0000-00000000000b';
+select t_assert(deluxe_pay('bear', 4) = 1000 and deluxe_pay('10', 2) = 0 and deluxe_pay('crown', 2) = 4, 'Gewinntabelle');
+-- Joker ersetzt: gold, K, K, Q auf Linie 1 (Mitte) = 3× K
+select t_assert((deluxe_eval(array[['A','gold','A'],['Q','K','J'],['J','K','Q'],['10','Q','A']], 1, 2)->'wins'->0->>'pay')::int = 24, 'Joker ersetzt (3×K × 2)');
+-- Nur Joker: 4× gold Mitte = 500 × Linieneinsatz
+select t_assert((deluxe_eval(array[['A','gold','A'],['Q','gold','J'],['J','gold','Q'],['10','gold','A']], 1, 1)->>'linePay')::int = 500, '4 Joker');
+-- Expanding im Freispiel: Bär auf 2 Walzen zahlt 8 × Linien × Einsatz, auch ohne Linienverbindung
+select t_assert((deluxe_eval(array[['bear','Q','A'],['Q','K','J'],['J','K','Q'],['10','Q','bear']], 10, 1, 'bear')->>'expandPay')::int = 80, 'Expanding-Symbol');
+select t_assert(jsonb_array_length(deluxe_eval(array[['bear','Q','A'],['Q','K','J'],['J','K','Q'],['10','Q','bear']], 10, 1, 'bear')->'expanded') = 2, 'Expanding-Walzen');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select t_expect_error($$select deluxe_spin(1, 10)$$, 'permission denied');
+select t_expect_error($$select casino_deluxe(1, 7)$$, 'Linien');
+select t_expect_error($$select casino_deluxe(0, 10)$$, 'Mindesteinsatz');
+select t_expect_error($$select casino_deluxe(2000, 10)$$, 'Höchsteinsatz');
+do $$
+declare r jsonb; before int; i int;
+begin
+  for i in 1..40 loop
+    select coins into before from profiles where id = auth.uid();
+    r := casino_deluxe(1, 5);
+    perform t_assert((r->>'bet')::int = 5, 'Deluxe Einsatz = Linien × Linieneinsatz');
+    perform t_assert((r->>'coins')::int = before - 5 + (r->>'payout')::int, 'Deluxe Bilanz');
+    perform t_assert(jsonb_array_length(r->'grid') = 4 and jsonb_array_length(r->'grid'->0) = 3, 'Raster 4×3');
+  end loop;
+end $$;
+select t_assert((casino_stats()->>'plays')::int >= 40, 'Casino-Stats zählt');
+select t_assert((casino_stats()->'games'->'deluxe'->>'plays')::int = 40, 'Stats pro Spiel');
+select t_assert((casino_stats()->>'net')::int = (select sum(amount) from coin_log where user_id = auth.uid() and reason like 'casino:%'), 'Stats netto');
+select t_assert(casino_stats()->'peak' is not null and jsonb_array_length(casino_stats()->'timeline') > 0, 'Peak & Verlauf');
+reset role;
