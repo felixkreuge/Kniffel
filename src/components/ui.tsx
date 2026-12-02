@@ -1,4 +1,4 @@
-import { ReactNode, createContext, useCallback, useContext, useState } from 'react'
+import { ReactNode, createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { NavLink, useNavigate } from 'react-router-dom'
 
@@ -37,6 +37,12 @@ export function Logo({ size = 'lg' }: { size?: 'lg' | 'sm' }) {
 }
 
 export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: ReactNode; title?: string }) {
+  useEffect(() => {
+    if (!open) return
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [open, onClose])
   return (
     <AnimatePresence>
       {open && (
@@ -108,8 +114,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 const TABS = [
   { to: '/', label: 'Spielen', icon: '🎲' },
+  { to: '/casino', label: 'Casino', icon: '🎰' },
+  { to: '/shop', label: 'Shop', icon: '🛍️' },
   { to: '/stats', label: 'Stats', icon: '📊' },
-  { to: '/locker', label: 'Kabine', icon: '🥤' },
   { to: '/profil', label: 'Profil', icon: '👤' },
 ]
 export function BottomNav() {
@@ -121,6 +128,7 @@ export function BottomNav() {
             key={t.to}
             to={t.to}
             end
+            data-testid={`nav-${t.label}`}
             className={({ isActive }) => `flex-1 flex flex-col items-center py-2 text-[11px] font-semibold transition-colors ${isActive ? 'text-white' : 'text-muted'}`}
           >
             {({ isActive }) => (

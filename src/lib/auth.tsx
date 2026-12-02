@@ -14,7 +14,10 @@ interface AuthCtx {
   signIn: (u: string, p: string) => Promise<void>
   signUp: (u: string, p: string) => Promise<void>
   signOut: () => Promise<void>
-  updateProfile: (patch: Partial<Pick<Profile, 'cup' | 'dice'>>) => Promise<void>
+  updateProfile: (patch: Partial<Pick<Profile, 'cup' | 'dice' | 'background'>>) => Promise<void>
+  /** Lokal ändern (z. B. Coins nach Casino-Spiel) */
+  patchLocal: (patch: Partial<Profile>) => void
+  refreshProfile: () => Promise<void>
 }
 const Ctx = createContext<AuthCtx>(null as unknown as AuthCtx)
 export const useAuth = () => useContext(Ctx)
@@ -67,14 +70,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await loadProfile(data.user!.id)
   }
   const signOut = async () => { await supabase.auth.signOut(); setProfile(null) }
-  const updateProfile = async (patch: Partial<Pick<Profile, 'cup' | 'dice'>>) => {
+  const updateProfile = async (patch: Partial<Pick<Profile, 'cup' | 'dice' | 'background'>>) => {
     if (!profile) return
+    const before = profile
     setProfile({ ...profile, ...patch })
-    const { error } = await supabase.from('profiles').update(patch).eq('id', profile.id)
-    if (error) throw error
+    const { data, error } = await supabase.from('profiles').update(patch).eq('id', profile.id).select().single()
+    if (error) { setProfile(before); throw error }
+    setProfile(data as Profile)
   }
+  const patchLocal = useCallback((patch: Partial<Profile>) => setProfile((p) => (p ? { ...p, ...patch } : p)), [])
+  const refreshProfile = useCallback(async () => {
+    const uid = session?.user.id
+    if (uid) await loadProfile(uid)
+  }, [session, loadProfile])
+
+  // Coins/XP live halten (Belohnungen kommen vom Server)
+  const uid = session?.user.id
+  useEffect(() => {
+    if (!uid) return
+    const ch = supabase
+      .channel(`me-${uid}`)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${uid}` }, (p) => {
+        setProfile((old) => (old ? { ...old, ...(p.new as Profile) } : old))
+      })
+      .subscribe()
+    return () => { supabase.removeChannel(ch) }
+  }, [uid])
 
   return (
-    <Ctx.Provider value={{ session, profile, loading, signIn, signUp, signOut, updateProfile }}>{children}</Ctx.Provider>
+    <Ctx.Provider value={{ session, profile, loading, signIn, signUp, signOut, updateProfile, patchLocal, refreshProfile }}>{children}</Ctx.Provider>
   )
 }

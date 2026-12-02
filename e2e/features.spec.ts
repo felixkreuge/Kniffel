@@ -23,16 +23,26 @@ test('Login, Kabine, Herausforderung, Aufgeben, Logout/Login', async ({ browser 
   await C.page.getByRole('button', { name: 'Los geht’s' }).click()
   await expect(C.page.getByRole('alert')).toHaveText('Benutzername oder Passwort falsch')
 
-  // Kabine: Becher + Würfel wählen
-  await A.page.goto('/#/locker')
-  await A.page.getByTestId('cup-gold').click()
-  await expect(A.page.getByTestId('cup-gold')).toContainText('AKTIV')
-  await A.page.getByRole('button', { name: 'Würfel', exact: true }).click()
-  await A.page.getByTestId('preset-galaxy').click()
-  await A.page.getByTestId('save-dice').click()
-  await expect(A.page.getByTestId('save-dice')).toHaveText('Gespeichert ✓')
+  // Shop: Startguthaben 500, Becher kaufen + ausrüsten, Gratis-Würfel ausrüsten
+  await A.page.getByTestId('nav-Shop').click()
+  await expect(A.page.getByTestId('coins').first()).toHaveText('500')
+  await A.page.getByTestId('item-cup:gold').click()
+  await expect(A.page.getByText('Erst ab Level 8')).toBeVisible()
+  await A.page.keyboard.press('Escape')
+  await A.page.goto('/#/shop')
+  await A.page.getByTestId('item-cup:holz').click()
+  await A.page.getByTestId('buy').click()
+  await expect(A.page.getByTestId('item-cup:holz')).toContainText('AKTIV')
+  await expect(A.page.getByTestId('coins').first()).toHaveText('100')
+  await A.page.getByTestId('tab-dice').click()
+  await A.page.getByTestId('item-dice:classic').click()
+  await expect(A.page.getByTestId('item-dice:classic')).toContainText('AKTIV')
+  await A.page.getByTestId('tab-bg').click()
+  await A.page.getByTestId('item-bg:night').click()
+  await expect(A.page.getByText('Dir fehlen 300 Coins')).toBeVisible()
   await A.page.reload()
-  await expect(A.page.getByTestId('cup-gold')).toContainText('AKTIV')
+  await expect(A.page.getByTestId('item-cup:holz')).toContainText('AKTIV')
+  await expect(A.page.getByTestId('coins').first()).toHaveText('100')
 
   // A fordert B direkt heraus → B bekommt Live-Benachrichtigung
   await A.page.goto('/#/')
@@ -53,6 +63,8 @@ test('Login, Kabine, Herausforderung, Aufgeben, Logout/Login', async ({ browser 
   await B.page.getByTestId('forfeit').click()
   await expect(B.page.getByTestId('result-title')).toHaveText(/Verloren/)
   await expect(A.page.getByTestId('result-title')).toHaveText(/SIEG/)
+  // Aufgabe in Runde 1: keine Coins (Anti-Farming)
+  await expect(A.page.getByText('Keine Coins: zu früh aufgegeben')).toBeVisible()
 
   // Logout & Login mit Benutzername (Groß/klein egal)
   await A.page.goto('/#/profil')
@@ -61,7 +73,7 @@ test('Login, Kabine, Herausforderung, Aufgeben, Logout/Login', async ({ browser 
   await A.page.getByLabel('Benutzername').fill(nameA.toUpperCase())
   await A.page.getByLabel(/Passwort/).fill('geheim1')
   await A.page.getByRole('button', { name: 'Los geht’s' }).click()
-  await expect(A.page.getByText('Laufende Spiele').or(A.page.getByText('Mehr Modi'))).toBeVisible()
+  await expect(A.page.getByText('Mehr Modi')).toBeVisible()
 
   // Session bleibt nach Reload
   await A.page.reload()

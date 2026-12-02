@@ -6,6 +6,10 @@ export interface Profile {
   display_name: string
   cup: string
   dice: Record<string, unknown>
+  coins: number
+  xp: number
+  background: string
+  last_daily: string | null
 }
 
 export interface Game {
@@ -35,5 +39,8 @@ export interface GamePlayer {
   scores: Scores
   kniffel_bonus: number
   total: number
+  reward?: { coins: number; xp: number; levelUp?: number | null; levelBonus?: number; note?: string } | null
   profiles?: Profile
 }
+
+export interface ShopItem { id: string; kind: 'cup' | 'dice' | 'bg' | 'feature'; name: string; price: number; min_level: number; sort: number }

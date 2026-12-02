@@ -1,0 +1,235 @@
+import { ReactNode, useCallback, useEffect, useState } from 'react'
+import { motion } from 'framer-motion'
+import { useAuth } from '../lib/auth'
+import { Page, Sheet, TopBar, useToast } from '../components/ui'
+import { Cup } from '../components/Cup'
+import { Die } from '../components/Die'
+import { CoinIcon, CoinPill } from '../components/Coins'
+import { DICE_PRESETS, DiceFinish, DiceStyle, PipStyle, resolveDice } from '../lib/cosmetics'
+import { errText, supabase } from '../lib/supabase'
+import { fx } from '../lib/fx'
+import { fmt, levelFor } from '../lib/levels'
+import type { ShopItem } from '../lib/types'
+
+const SWATCHES = ['#005ca9', '#0a6fd1', '#ffffff', '#0b1a2e', '#e0234e', '#ffc83d', '#39ff88', '#3fd0ff', '#5b2bd6', '#ff7a00', '#ff4fa3', '#2a2f38']
+const FINISHES: { k: DiceFinish; l: string }[] = [{ k: 'gloss', l: 'Glanz' }, { k: 'matte', l: 'Matt' }, { k: 'metal', l: 'Metall' }, { k: 'glass', l: 'Glas' }]
+const PIPSTYLES: { k: PipStyle; l: string }[] = [{ k: 'pips', l: 'Punkte' }, { k: 'numbers', l: 'Zahlen' }, { k: 'stars', l: 'Sterne' }]
+type Tab = 'cup' | 'dice' | 'bg'
+
+function shade(hex: string, f: number) {
+  const n = parseInt(hex.slice(1), 16)
+  const c = (s: number) => Math.max(0, Math.min(255, Math.round(((n >> s) & 255) * f)))
+  return `#${((c(16) << 16) | (c(8) << 8) | c(0)).toString(16).padStart(6, '0')}`
+}
+
+export function Preview({ item, big }: { item: ShopItem; big?: boolean }) {
+  const [kind, id] = item.id.split(':')
+  if (kind === 'cup') return <Cup id={id} size={big ? 110 : 64} />
+  if (kind === 'dice') {
+    const st = { preset: id, ...DICE_PRESETS[id]?.style } as DiceStyle
+    return <div className="flex gap-1.5">{(big ? [6, 5, 4] : [5]).map((v) => <Die key={v} value={v} style={st} size={big ? 64 : 48} />)}</div>
+  }
+  if (kind === 'bg') {
+    return (
+      <div className={`relative overflow-hidden rounded-2xl border border-white/20 ${big ? 'w-40 h-64' : 'w-16 h-24'}`}>
+        <div className={`app-bg bg-${id}`} style={{ position: 'absolute', zIndex: 0 }} />
+      </div>
+    )
+  }
+  return <span className={big ? 'text-7xl' : 'text-5xl'}>🎨</span>
+}
+
+export function Shop() {
+  const { profile, updateProfile, patchLocal } = useAuth()
+  const toast = useToast()
+  const [tab, setTab] = useState<Tab>('cup')
+  const [items, setItems] = useState<ShopItem[]>([])
+  const [owned, setOwned] = useState<Set<string>>(new Set())
+  const [buying, setBuying] = useState<ShopItem | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [style, setStyle] = useState<DiceStyle>(resolveDice(profile!.dice))
+  const [spin, setSpin] = useState(0)
+  const level = levelFor(profile!.xp)
+
+  const load = useCallback(async () => {
+    const [{ data: it }, { data: inv }] = await Promise.all([
+      supabase.from('shop_items').select('*').order('sort'),
+      supabase.from('inventory').select('item_id'),
+    ])
+    const all = (it as ShopItem[]) ?? []
+    setItems(all)
+    setOwned(new Set([...all.filter((i) => i.price === 0).map((i) => i.id), ...((inv ?? []) as { item_id: string }[]).map((i) => i.item_id)]))
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  const hasDesigner = owned.has('feature:designer')
+  const myDice = profile!.dice as { preset?: string }
+  const equipped = (it: ShopItem) => {
+    const [kind, id] = it.id.split(':')
+    if (kind === 'cup') return profile!.cup === id
+    if (kind === 'bg') return profile!.background === id
+    if (kind === 'dice') return myDice.preset === id
+    return false
+  }
+
+  const equip = async (it: ShopItem) => {
+    const [kind, id] = it.id.split(':')
+    try {
+      if (kind === 'cup') await updateProfile({ cup: id })
+      if (kind === 'bg') await updateProfile({ background: id })
+      if (kind === 'dice') { await updateProfile({ dice: { preset: id } }); setStyle(resolveDice({ preset: id })) }
+      fx.hold()
+    } catch (e) { toast(errText(e), 'error') }
+  }
+  const buy = async () => {
+    if (!buying || busy) return
+    setBusy(true)
+    const { data, error } = await supabase.rpc('buy_item', { p_item: buying.id })
+    setBusy(false)
+    if (error) { toast(errText(error), 'error'); return }
+    patchLocal({ coins: data.coins })
+    fx.win()
+    toast(`${buying.name} gehört dir! 🎉`, 'good')
+    setOwned((o) => new Set([...o, buying.id]))
+    if (buying.kind !== 'feature') await equip(buying)
+    setBuying(null)
+  }
+  const tap = (it: ShopItem) => (owned.has(it.id) ? equip(it) : setBuying(it))
+
+  const saveCustom = async () => {
+    const { preset: _p, ...rest } = style
+    void _p
+    try { await updateProfile({ dice: rest as unknown as Record<string, unknown> }); toast('Eigene Würfel ausgerüstet 🎲', 'good'); fx.score() } catch (e) { toast(errText(e), 'error') }
+  }
+  const setS = (patch: Partial<DiceStyle>) => setStyle((s) => ({ ...s, ...patch, preset: undefined }))
+
+  const list = items.filter((i) => i.kind === tab)
+  const designer = items.find((i) => i.id === 'feature:designer')
+
+  return (
+    <Page>
+      <TopBar title="Shop" right={<CoinPill value={profile!.coins} />} />
+      <div className="px-4">
+        <div className="glass rounded-3xl p-1 flex mb-4">
+          {([['cup', 'Becher'], ['dice', 'Würfel'], ['bg', 'Hintergrund']] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setTab(k)} data-testid={`tab-${k}`} className={`flex-1 py-2.5 rounded-[20px] font-bold text-sm ${tab === k ? 'bg-white text-navy' : 'text-muted'}`}>{l}</button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          {list.map((it) => {
+            const own = owned.has(it.id)
+            const eq = own && equipped(it)
+            const locked = !own && level < it.min_level
+            return (
+              <motion.button
+                key={it.id}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => tap(it)}
+                data-testid={`item-${it.id}`}
+                className={`glass rounded-3xl p-3 pt-5 flex flex-col items-center gap-2 relative min-h-[180px] ${eq ? 'ring-2 ring-cyan' : ''}`}
+              >
+                {eq && <Badge cls="bg-cyan text-night">AKTIV</Badge>}
+                {own && !eq && <Badge cls="bg-white/15">BESITZT</Badge>}
+                {locked && <Badge cls="bg-loss/80">🔒 LVL {it.min_level}</Badge>}
+                <div className={`flex-1 grid place-items-center ${locked ? 'opacity-40 grayscale' : ''}`}><Preview item={it} /></div>
+                <div className="font-black leading-tight text-center">{it.name}</div>
+                {own ? (
+                  <div className="text-[11px] text-muted font-bold">{eq ? 'Ausgerüstet' : 'Antippen zum Ausrüsten'}</div>
+                ) : (
+                  <div className="flex items-center gap-1 font-mono font-black text-gold">{it.price === 0 ? 'Gratis' : <><CoinIcon size={16} />{fmt(it.price)}</>}</div>
+                )}
+              </motion.button>
+            )
+          })}
+        </div>
+
+        {tab === 'dice' && designer && (
+          <section className="mt-5 mb-4">
+            {hasDesigner ? (
+              <div className="flex flex-col gap-4">
+                <div className="font-black text-lg">🎨 Würfel-Designer</div>
+                <button onClick={() => { setSpin((s) => s + 1); fx.roll() }} className="glass rounded-3xl py-5 flex justify-center gap-2" aria-label="Vorschau würfeln">
+                  {[1, 2, 3, 5, 6].map((v, i) => <Die key={i} value={v} style={style} size={50} rollKey={spin} />)}
+                </button>
+                <div className="glass rounded-3xl p-4 flex flex-col gap-4">
+                  <Swatches label="Würfelfarbe" value={style.body} onPick={(c) => setS({ body: c, body2: shade(c, 0.6) })} />
+                  <Swatches label="Augenfarbe" value={style.pip} round onPick={(c) => setS({ pip: c })} />
+                  <Seg label="Material" items={FINISHES} value={style.finish} onChange={(k) => setS({ finish: k })} />
+                  <Seg label="Augen-Stil" items={PIPSTYLES} value={style.pipStyle} onChange={(k) => setS({ pipStyle: k })} />
+                </div>
+                <motion.button whileTap={{ scale: 0.97 }} onClick={saveCustom} data-testid="save-dice" className="h-14 rounded-2xl btn-gold font-black text-lg">Eigene Würfel ausrüsten</motion.button>
+              </div>
+            ) : (
+              <motion.button whileTap={{ scale: 0.97 }} onClick={() => setBuying(designer)} data-testid="item-feature:designer"
+                className="w-full glass rounded-3xl p-4 flex items-center gap-4 text-left bg-gradient-to-r from-[#5b2bd6]/40 to-transparent">
+                <span className="text-5xl">🎨</span>
+                <span className="flex-1">
+                  <span className="block font-black text-lg">Würfel-Designer</span>
+                  <span className="block text-xs text-muted">Eigene Farben, Material & Augen-Stil – {level < designer.min_level ? `ab Level ${designer.min_level}` : 'jetzt freischalten'}</span>
+                </span>
+                <span className="flex items-center gap-1 font-mono font-black text-gold"><CoinIcon size={16} />{fmt(designer.price)}</span>
+              </motion.button>
+            )}
+          </section>
+        )}
+      </div>
+
+      <Sheet open={!!buying} onClose={() => setBuying(null)} title={buying?.name}>
+        {buying && (
+          <div className="flex flex-col items-center gap-4 pb-2">
+            <div className="py-4"><Preview item={buying} big /></div>
+            {level < buying.min_level ? (
+              <div className="text-loss font-bold">🔒 Erst ab Level {buying.min_level} (du bist Level {level})</div>
+            ) : profile!.coins < buying.price ? (
+              <div className="text-loss font-bold">Dir fehlen {fmt(buying.price - profile!.coins)} Coins</div>
+            ) : null}
+            <motion.button
+              whileTap={{ scale: 0.97 }}
+              disabled={busy || level < buying.min_level || profile!.coins < buying.price}
+              onClick={buy}
+              data-testid="buy"
+              className="w-full h-14 rounded-2xl btn-gold font-black text-lg disabled:opacity-40 flex items-center justify-center gap-2"
+            >
+              Kaufen für <CoinIcon size={20} /> {fmt(buying.price)}
+            </motion.button>
+          </div>
+        )}
+      </Sheet>
+    </Page>
+  )
+}
+
+function Badge({ children, cls }: { children: ReactNode; cls: string }) {
+  return <span className={`absolute top-2 right-2 text-[10px] font-black rounded-full px-2 py-0.5 ${cls}`}>{children}</span>
+}
+
+function Swatches({ label, value, onPick, round }: { label: string; value: string; onPick: (c: string) => void; round?: boolean }) {
+  const r = round ? 'rounded-full' : 'rounded-xl'
+  return (
+    <div>
+      <div className="text-sm font-bold mb-2">{label}</div>
+      <div className="flex flex-wrap gap-2">
+        {SWATCHES.map((c) => (
+          <button key={c} aria-label={`${label} ${c}`} onClick={() => onPick(c)} className={`w-9 h-9 ${r} border-2 ${value === c ? 'border-cyan scale-110' : 'border-white/20'}`} style={{ background: c }} />
+        ))}
+        <label className={`w-9 h-9 ${r} border-2 border-dashed border-white/40 grid place-items-center text-xs overflow-hidden relative`}>
+          🎨<input type="color" value={value} onChange={(e) => onPick(e.target.value)} className="absolute inset-0 opacity-0" />
+        </label>
+      </div>
+    </div>
+  )
+}
+
+function Seg<K extends string>({ label, items, value, onChange }: { label: string; items: { k: K; l: string }[]; value: K; onChange: (k: K) => void }) {
+  return (
+    <div>
+      <div className="text-sm font-bold mb-2">{label}</div>
+      <div className="flex bg-white/5 rounded-2xl p-1">
+        {items.map((i) => (
+          <button key={i.k} onClick={() => onChange(i.k)} className={`flex-1 py-2 rounded-xl text-sm font-bold ${value === i.k ? 'bg-hertha text-white' : 'text-muted'}`}>{i.l}</button>
+        ))}
+      </div>
+    </div>
+  )
+}

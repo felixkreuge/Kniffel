@@ -8,6 +8,9 @@ import { DEFAULT_RULES, Rules } from '../lib/scoring'
 import type { Game, Profile } from '../lib/types'
 import { Cup } from '../components/Cup'
 import { fx } from '../lib/fx'
+import { CoinPill } from '../components/Coins'
+import { levelProgress, fmt } from '../lib/levels'
+import { berlinToday } from './casino/DailyWheel'
 
 type GameRow = Game & { game_players: { user_id: string; total: number; profiles: Pick<Profile, 'display_name'> }[] }
 
@@ -92,13 +95,11 @@ export function Home() {
     <Page>
       <div className="pt-safe px-5 flex items-center justify-between">
         <Logo size="sm" />
-        <div className="text-right">
-          <div className="text-[11px] text-muted">Na,</div>
-          <div className="font-black leading-none">{profile!.display_name}</div>
-        </div>
+        <button onClick={() => nav('/casino')} aria-label="Coins"><CoinPill value={profile!.coins} /></button>
       </div>
+      <LevelCard />
 
-      <div className="px-4 mt-5 flex flex-col gap-3">
+      <div className="px-4 mt-3 flex flex-col gap-3">
         {/* Hero */}
         <motion.div
           initial={{ scale: 0.96, opacity: 0 }}
@@ -236,6 +237,37 @@ function RulesBox({ rules, setRules }: { rules: Rules; setRules: (r: Rules) => v
     <div className="glass rounded-2xl px-4 divide-y divide-white/10">
       <Toggle on={rules.extraBonus} onChange={(v) => setRules({ ...rules, extraBonus: v })} label="Extra-Kniffel-Bonus" hint="Jeder weitere Kniffel +100 (wenn Kniffel-Feld 50 hat)" />
       <Toggle on={rules.joker} onChange={(v) => setRules({ ...rules, joker: v })} label="Joker-Regel" hint="Weiterer Kniffel zählt als Full House / Straße" />
+    </div>
+  )
+}
+
+function LevelCard() {
+  const { profile } = useAuth()
+  const nav = useNavigate()
+  const lp = levelProgress(profile!.xp)
+  const daily = profile!.last_daily !== berlinToday()
+  return (
+    <div className="px-4 mt-4 flex gap-2">
+      <div className="flex-1 glass rounded-2xl px-3 py-2 flex items-center gap-3" data-testid="level-card">
+        <div className="relative w-11 h-11 shrink-0">
+          <svg viewBox="0 0 44 44" className="w-11 h-11 -rotate-90">
+            <circle cx="22" cy="22" r="19" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="4" />
+            <motion.circle cx="22" cy="22" r="19" fill="none" stroke="#3fd0ff" strokeWidth="4" strokeLinecap="round"
+              strokeDasharray={2 * Math.PI * 19} initial={{ strokeDashoffset: 2 * Math.PI * 19 }} animate={{ strokeDashoffset: 2 * Math.PI * 19 * (1 - lp.pct) }} />
+          </svg>
+          <span className="absolute inset-0 grid place-items-center font-black text-lg" data-testid="level">{lp.level}</span>
+        </div>
+        <div className="min-w-0">
+          <div className="font-black leading-tight truncate">Na, {profile!.display_name}!</div>
+          <div className="text-[11px] text-muted font-semibold">Level {lp.level} · {fmt(lp.into)}/{fmt(lp.need)} XP</div>
+        </div>
+      </div>
+      {daily && (
+        <motion.button whileTap={{ scale: 0.93 }} onClick={() => nav('/casino')} animate={{ rotate: [0, 6, -6, 0] }} transition={{ repeat: Infinity, duration: 1.8 }}
+          className="w-16 rounded-2xl bg-gradient-to-br from-gold to-[#ff8a00] text-night font-black text-[10px] flex flex-col items-center justify-center leading-tight">
+          <span className="text-2xl">🎡</span>Gratis
+        </motion.button>
+      )}
     </div>
   )
 }

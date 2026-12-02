@@ -10,6 +10,7 @@ import { Sheet, Spinner, TopBar, useToast } from '../components/ui'
 import { resolveDice } from '../lib/cosmetics'
 import { Category, DEFAULT_RULES, LABELS, totals } from '../lib/scoring'
 import { fx } from '../lib/fx'
+import { fmt, levelFor } from '../lib/levels'
 import { Cup } from '../components/Cup'
 
 const EMOJIS = ['🔥', '😂', '😤', '🍀', '👏', '💀', '🥶', '🐻']
@@ -195,7 +196,8 @@ export function OnlineGame() {
     bonus: p.kniffel_bonus,
     dice: resolveDice(p.profiles?.dice),
     cup: p.profiles?.cup ?? 'hertha',
-    tag: p.user_id !== me && game.mode === 'duel' ? (online.has(p.user_id) ? '● online' : '○ offline') : undefined,
+    level: levelFor(p.profiles?.xp ?? 0),
+    online: p.user_id !== me && game.mode === 'duel' ? online.has(p.user_id) : undefined,
   }))
 
   if (game.status === 'waiting') return <WaitingRoom game={game} onCancel={forfeit} />
@@ -241,7 +243,8 @@ export function OnlineGame() {
         onScore={score}
         top={top}
         banner={bannerEl}
-        waitingText={game.status === 'finished' ? 'Spiel vorbei' : `${opp?.profiles?.display_name ?? 'Gegner'} ist dran…`}
+        waitingText={game.status === 'finished' ? 'Spiel vorbei' : `${opp?.profiles?.display_name ?? 'Gegner'} ist dran`}
+        onChat={game.mode === 'duel' ? () => setMenu(true) : undefined}
       />
 
       {/* Fliegende Emojis */}
@@ -321,6 +324,7 @@ function WaitingRoom({ game, onCancel }: { game: Game; onCancel: () => void }) {
 function GameOver({ game, players, me, onRematch, onHome }: { game: Game; players: GamePlayer[]; me: string; onRematch: () => void; onHome: () => void }) {
   const sorted = [...players].sort((a, b) => b.total - a.total)
   const won = game.winner === me
+  const mine = players.find((p) => p.user_id === me)
   const draw = game.mode === 'duel' && game.status === 'finished' && !game.winner
   const title = game.status === 'aborted' ? 'Abgebrochen' : game.mode === 'solo' ? 'Training vorbei' : draw ? 'Unentschieden!' : won ? 'SIEG! 🏆' : 'Verloren 😤'
   return (
@@ -341,6 +345,14 @@ function GameOver({ game, players, me, onRematch, onHome }: { game: Game; player
             )
           })}
         </div>
+        {mine?.reward && (
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} className="mt-4 rounded-2xl bg-white/5 p-3 flex justify-center gap-6" data-testid="reward">
+            <div><div className="text-2xl font-black text-gold">+{fmt(mine.reward.coins)}</div><div className="text-[11px] text-muted font-bold">COINS</div></div>
+            <div><div className="text-2xl font-black text-cyan">+{fmt(mine.reward.xp)}</div><div className="text-[11px] text-muted font-bold">XP</div></div>
+            {mine.reward.levelUp ? <div><div className="text-2xl font-black text-win">Lvl {mine.reward.levelUp}</div><div className="text-[11px] text-muted font-bold">+{mine.reward.levelBonus} BONUS</div></div> : null}
+          </motion.div>
+        )}
+        {mine?.reward?.note && <div className="text-xs text-muted mt-2">Keine Coins: {mine.reward.note}</div>}
         <div className="flex flex-col gap-2 mt-6">
           {game.status === 'finished' && (
             <motion.button whileTap={{ scale: 0.97 }} onClick={onRematch} data-testid="rematch" className="h-14 rounded-2xl btn-primary font-black text-lg">

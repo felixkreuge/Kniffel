@@ -106,6 +106,22 @@ function Fill({ id, uid }: { id: string; uid: string }) {
           <path d={BODY} fill={`url(#e${uid})`} stroke="#fff" strokeOpacity=".6" />
         </>
       )
+    case 'diamant':
+      return (
+        <>
+          <defs>
+            <linearGradient id={`d${uid}`} x1="0" x2="1" y1="0" y2="1">
+              <stop offset="0" stopColor="#e8fbff" /><stop offset=".3" stopColor="#7fd8ff" /><stop offset=".55" stopColor="#ffffff" />
+              <stop offset=".8" stopColor="#c77dff" /><stop offset="1" stopColor="#4cc9f0" />
+            </linearGradient>
+          </defs>
+          <path d={BODY} fill={`url(#d${uid})`} />
+          {[[30, 40, 50, 60], [50, 60, 70, 40], [26, 80, 50, 96], [50, 96, 74, 80], [30, 40, 26, 80], [70, 40, 74, 80]].map(([a, b, c, d], i) => (
+            <path key={i} d={`M${a} ${b} L${c} ${d}`} stroke="#fff" strokeOpacity=".7" strokeWidth="1" />
+          ))}
+          <text x="50" y="72" textAnchor="middle" fontSize="16" fill="#fff">✦</text>
+        </>
+      )
     default:
       return <path d={BODY} fill="#005ca9" />
   }

@@ -16,7 +16,7 @@ export async function register(page: Page, name: string, pw = 'geheim1') {
   await page.getByLabel('Benutzername').fill(name)
   await page.getByLabel(/Passwort/).fill(pw)
   await page.getByRole('button', { name: 'Account erstellen' }).click()
-  await expect(page.getByText(name, { exact: true }).first()).toBeVisible()
+  await expect(page.getByTestId('level-card')).toContainText(name)
 }
 
 /** Ein Zug: würfeln (1–3×, mit Halten), dann erstes freies Feld eintragen. */

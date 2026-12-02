@@ -6,7 +6,11 @@ Live-Kniffel gegen deine Kumpels – **mobile first**, blau-weiß, ehrlich auf d
 - **Online-Duell live** per 4-stelligem Code, WhatsApp-Link oder direkter Herausforderung über den Benutzernamen
 - Würfe, gehaltene Würfel und Emoji-Reaktionen des Gegners in Echtzeit, Online-Anzeige, Revanche, Aufgeben
 - **Solo-Training** (zählt in die Statistik), **gegen Bot „Kalle“**, **Pass & Play** für 2–4 Leute an einem Handy
-- **Kabine:** 8 Würfelbecher, Würfel-Designer (10 Vorlagen, Farben, Material, Augen-Stil) – der Gegner sieht dein Design
+- **Spieltisch im Kachel-Layout:** alle 13 Felder auf einen Blick, Würfelschale, 3 Becher als Wurfanzeige, Spieler-Avatare
+- **Coins & Level:** Coins + XP für jedes Spiel (Sieg, Punkte, Kniffel), Level-Up-Bonus, tägliches Gratis-Glücksrad
+- **Shop:** 9 Becher, 11 Würfel, 7 Hintergründe, Würfel-Designer – teils erst ab bestimmtem Level; der Gegner sieht dein Design
+- **Casino (Spielgeld):** Roulette, einarmiger Bandit, Glücksrad, Über/Unter 7, Münzwurf – alles serverseitig ausgewürfelt
+- **Rangliste** nach XP
 - **Statistiken:** Glücks-Check aller geworfenen Würfel, Siegquote, Ø, Rekord, Kniffel, Trefferquote je Feld, Verlauf, direkter Vergleich
 - Regeln: Klassik + optional Extra-Kniffel-Bonus (+100) und Joker-Regel
 - Schütteln zum Würfeln, Sound & Vibration, als App installierbar (PWA)

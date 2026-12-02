@@ -35,8 +35,8 @@ select t_expect_error($$select roll_dice((select v::uuid from t_ctx where k = 'g
 select t_expect_error($$insert into games(mode, created_by) values ('solo', auth.uid())$$, 'permission denied');
 select t_expect_error($$update games set status = 'finished'$$, 'permission denied');
 select t_expect_error($$update profiles set username = 'hacker' where id = auth.uid()$$, 'permission denied');
-update profiles set cup = 'gold', dice = '{"preset":"neon"}' where id = auth.uid();
-select t_assert((select cup from profiles where id = auth.uid()) = 'gold', 'Becher gespeichert');
+update profiles set cup = 'leder', dice = '{"preset":"classic"}' where id = auth.uid();
+select t_assert((select cup from profiles where id = auth.uid()) = 'leder', 'Becher gespeichert');
 update profiles set cup = 'evil' where id <> auth.uid();
 reset role;
 select t_assert((select count(*) from profiles where cup = 'evil') = 0, 'fremdes Profil nicht änderbar');
@@ -156,4 +156,71 @@ reset role;
 set role anon;
 select t_assert(username_taken(' ALICE '), 'username_taken (anon)');
 select t_assert(not username_taken('niemand'), 'username frei');
+reset role;
+
+-- ════════ Coins, Level, Shop, Casino ════════
+select t_assert(level_for(0) = 1 and level_for(199) = 1 and level_for(200) = 2 and level_for(600) = 3 and level_for(1200) = 4, 'Level-Kurve');
+-- Belohnung aus dem durchgespielten Duell
+select t_assert((select bool_and(reward is not null) from game_players where game_id = (select v::uuid from t_ctx where k = 'g')), 'Belohnung vergeben');
+select t_assert((select bool_and((reward->>'coins')::int >= 25) from game_players where game_id = (select v::uuid from t_ctx where k = 'g')), 'mind. 25 Coins');
+select t_assert((select xp from profiles where id = '00000000-0000-0000-0000-00000000000a') > 0, 'XP erhalten');
+select t_assert((select count(*) from coin_log where reason = 'game') = 2, 'Coin-Log');
+-- Aufgabe in Runde 1 bringt dem Gewinner nichts (kein Farming)
+select t_assert((select reward->>'coins' from game_players where game_id = (select v::uuid from t_ctx where k = 'r') and user_id = '00000000-0000-0000-0000-00000000000a') = '0', 'kein Farming per Aufgabe');
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select t_expect_error($$update profiles set coins = 999999 where id = auth.uid()$$, 'permission denied');
+select t_expect_error($$update profiles set xp = 999999 where id = auth.uid()$$, 'permission denied');
+select t_expect_error($$update profiles set cup = 'gold' where id = auth.uid()$$, 'nicht freigeschaltet');
+select t_expect_error($$update profiles set background = 'galaxy' where id = auth.uid()$$, 'nicht freigeschaltet');
+select t_expect_error($$update profiles set dice = '{"preset":"gold"}' where id = auth.uid()$$, 'nicht freigeschaltet');
+-- Ohne Designer werden eigene Farben verworfen
+update profiles set dice = '{"preset":"classic","body":"#ff0000"}' where id = auth.uid();
+select t_assert((select dice from profiles where id = auth.uid()) = '{"preset":"classic"}', 'ohne Designer nur Vorlage');
+select t_expect_error($$select buy_item('cup:gold')$$, 'Erst ab Level');
+select t_expect_error($$select buy_item('cup:hertha')$$, 'Hast du schon');
+select t_expect_error($$select buy_item('quatsch')$$, 'Gibt es nicht');
+reset role;
+insert into t_ctx values ('c0', (select coins::text from profiles where id = '00000000-0000-0000-0000-00000000000c'));
+set role authenticated;
+select buy_item('cup:holz');
+select t_assert((select coins from profiles where id = auth.uid()) = (select v::int from t_ctx where k = 'c0') - 400, 'Kauf zieht Coins ab');
+select t_expect_error($$select buy_item('cup:holz')$$, 'Hast du schon');
+update profiles set cup = 'holz' where id = auth.uid();
+select t_assert((select count(*) from inventory) = 1, 'Inventar sichtbar');
+select t_expect_error($$insert into inventory(user_id, item_id) values (auth.uid(), 'cup:gold')$$, 'permission denied');
+
+-- Tagesbonus genau einmal
+insert into t_ctx values ('daily', (select claim_daily()->>'amount'));
+select t_assert((select v::int from t_ctx where k = 'daily') between 50 and 500, 'Tagesbonus');
+select t_expect_error($$select claim_daily()$$, 'Heute schon');
+
+-- Casino: Bilanz stimmt immer: neu = alt - Einsatz + Auszahlung
+do $$
+declare r jsonb; before int; g text; i int;
+begin
+  foreach g in array array['coinflip','overunder','wheel','slots'] loop
+    for i in 1..25 loop
+      select coins into before from profiles where id = auth.uid();
+      r := casino_play(g, 2, case g when 'coinflip' then '{"pick":"kopf"}' when 'overunder' then '{"pick":"seven"}' else '{}' end::jsonb);
+      perform t_assert((r->>'coins')::int = before - 2 + (r->>'payout')::int, 'Bilanz ' || g);
+      perform t_assert((select coins from profiles where id = auth.uid()) = (r->>'coins')::int, 'gespeichert ' || g);
+    end loop;
+  end loop;
+  select coins into before from profiles where id = auth.uid();
+  r := casino_play('roulette', null, '{"bets":[{"type":"red","amount":3},{"type":"number","value":17,"amount":1},{"type":"dozen","value":2,"amount":2}]}');
+  perform t_assert((r->>'bet')::int = 6, 'Roulette Einsatz summiert');
+  perform t_assert((r->>'coins')::int = before - 6 + (r->>'payout')::int, 'Bilanz roulette');
+  perform t_assert((r->>'number')::int between 0 and 36, 'Roulette Zahl');
+end $$;
+select t_expect_error($$select casino_play('slots', 0)$$, 'Mindesteinsatz');
+select t_expect_error($$select casino_play('slots', 999999)$$, 'Höchsteinsatz');
+select t_expect_error($$select casino_play('slots', (select coins + 1 from profiles where id = auth.uid()))$$, 'Nicht genug');
+select t_expect_error($$select casino_play('coinflip', 5, '{"pick":"rand"}')$$, 'Kopf oder Zahl');
+select t_expect_error($$select casino_play('roulette', 1, '{"bets":[{"type":"number","value":40,"amount":1}]}')$$, 'Ungültige Zahl');
+select t_expect_error($$select casino_play('roulette', 1, '{"bets":[{"type":"red","amount":-5}]}')$$, 'Ungültiger Einsatz');
+select t_expect_error($$select casino_play('poker', 5)$$, 'Unbekanntes Spiel');
+select t_expect_error($$select grant_reward(auth.uid(), 1000000, 0, 'hack')$$, 'permission denied');
+select t_assert(jsonb_array_length(leaderboard()) = 3, 'Rangliste');
 reset role;

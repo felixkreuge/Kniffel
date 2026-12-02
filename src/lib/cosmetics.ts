@@ -21,6 +21,7 @@ export const DICE_PRESETS: Record<string, { name: string; style: DiceStyle }> = 
   toxic: { name: 'Toxic', style: { body: '#39ff88', body2: '#0a8f45', pip: '#062b16', finish: 'gloss', pipStyle: 'numbers' } },
   galaxy: { name: 'Galaxie', style: { body: '#5b2bd6', body2: '#120638', pip: '#ffd76a', finish: 'glass', pipStyle: 'stars' } },
   chrome: { name: 'Chrom', style: { body: '#f2f5f9', body2: '#7d8794', pip: '#005ca9', finish: 'metal', pipStyle: 'numbers' } },
+  diamond: { name: 'Diamant', style: { body: '#e8fbff', body2: '#7fd8ff', pip: '#b5179e', finish: 'glass', pipStyle: 'stars' } },
 }
 
 export const DEFAULT_DICE: DiceStyle = { preset: 'hertha', ...DICE_PRESETS.hertha.style }
@@ -41,6 +42,7 @@ export const CUPS: CupDef[] = [
   { id: 'holz', name: 'Eiche', tagline: 'Handgedrechselt' },
   { id: 'galaxy', name: 'Galaxie', tagline: 'Würfeln im All' },
   { id: 'eis', name: 'Eisbecher', tagline: 'Cool bleiben' },
+  { id: 'diamant', name: 'Diamant', tagline: 'Für die ganz Großen' },
 ]
 
 export function finishBackground(s: DiceStyle) {
@@ -55,3 +57,8 @@ export function finishBackground(s: DiceStyle) {
       return `radial-gradient(100% 80% at 30% 20%, rgba(255,255,255,.35), transparent 45%), linear-gradient(145deg, ${s.body}cc, ${s.body2}e6)`
   }
 }
+
+export const BACKGROUNDS: { id: string; name: string }[] = [
+  { id: 'hertha', name: 'Blau-Weiß' }, { id: 'night', name: 'Flutlicht' }, { id: 'sunset', name: 'Spree-Sunset' },
+  { id: 'neon', name: 'Neon-Grid' }, { id: 'forest', name: 'Grunewald' }, { id: 'galaxy', name: 'Galaxie' }, { id: 'gold', name: 'Goldrausch' },
+]

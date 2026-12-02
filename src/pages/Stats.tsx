@@ -22,13 +22,46 @@ const pct = (x: number) => `${Math.round(x * 100)}%`
 export function Stats() {
   const { profile } = useAuth()
   const [s, setS] = useState<StatsData | null>(null)
-  useEffect(() => { supabase.rpc('player_stats').then(({ data }) => setS(data as StatsData)) }, [])
+  const [board, setBoard] = useState<{ id: string; name: string; level: number; xp: number; coins: number; wins: number; games: number }[]>([])
+  const [tab, setTab] = useState<'me' | 'board'>('me')
+  useEffect(() => {
+    supabase.rpc('player_stats').then(({ data }) => setS(data as StatsData))
+    supabase.rpc('leaderboard').then(({ data }) => setBoard(data ?? []))
+  }, [])
   if (!s) return <Page><TopBar title="Statistiken" /><div className="grid place-items-center py-20"><Spinner /></div></Page>
 
   const winRate = s.duels ? s.wins / s.duels : 0
   return (
     <Page>
       <TopBar title="Statistiken" />
+      <div className="px-4 mb-4">
+        <div className="glass rounded-3xl p-1 flex">
+          {([['me', 'Meine Stats'], ['board', 'Rangliste']] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setTab(k)} data-testid={`stats-${k}`} className={`flex-1 py-2.5 rounded-[20px] font-bold text-sm ${tab === k ? 'bg-white text-navy' : 'text-muted'}`}>{l}</button>
+          ))}
+        </div>
+      </div>
+      {tab === 'board' ? (
+        <div className="px-4 flex flex-col gap-2" data-testid="leaderboard">
+          {board.map((b, i) => (
+            <div key={b.id} className={`glass rounded-2xl p-3 flex items-center gap-3 ${b.id === profile!.id ? 'ring-2 ring-cyan' : ''}`}>
+              <span className={`w-8 text-center font-black text-lg ${i === 0 ? 'text-gold' : i < 3 ? 'text-white' : 'text-muted'}`}>{i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>
+              <span className="relative w-10 h-10 rounded-full bg-gradient-to-br from-hertha-light to-hertha grid place-items-center font-black">
+                {b.name[0]?.toUpperCase()}
+                <span className="absolute -bottom-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-gold text-night text-[10px] font-black grid place-items-center">{b.level}</span>
+              </span>
+              <div className="flex-1 min-w-0">
+                <div className="font-bold truncate">{b.name}</div>
+                <div className="text-[11px] text-muted">{b.wins} Siege · {b.games} Spiele</div>
+              </div>
+              <div className="text-right">
+                <div className="font-mono font-black">{b.xp.toLocaleString('de-DE')}</div>
+                <div className="text-[10px] text-muted font-bold">XP</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
       <div className="px-4 flex flex-col gap-4" data-testid="stats">
         <div className="grid grid-cols-3 gap-2">
           <Tile label="Spiele" value={s.games} />
@@ -100,6 +133,7 @@ export function Stats() {
           </Card>
         )}
       </div>
+      )}
     </Page>
   )
 }

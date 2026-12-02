@@ -8,8 +8,12 @@ import { OnlineGame } from './pages/OnlineGame'
 import { LocalGame } from './pages/LocalGame'
 import { Join } from './pages/Join'
 import { Stats } from './pages/Stats'
-import { Locker } from './pages/Locker'
+import { Shop } from './pages/Shop'
 import { ProfilePage } from './pages/Profile'
+import { Casino } from './pages/casino/Casino'
+import { Slots } from './pages/casino/Slots'
+import { Roulette } from './pages/casino/Roulette'
+import { CoinFlip, OverUnder, WheelGame } from './pages/casino/SmallGames'
 
 function Guard({ children, nav }: { children: ReactNode; nav?: boolean }) {
   const { session, profile, loading } = useAuth()
@@ -21,21 +25,34 @@ function Guard({ children, nav }: { children: ReactNode; nav?: boolean }) {
   return <>{children}{nav && <BottomNav />}</>
 }
 
+/** Gekaufter Hintergrund */
+function Background() {
+  const { profile } = useAuth()
+  return <div className={`app-bg bg-${profile?.background ?? 'hertha'}`} />
+}
+
 export function App() {
   return (
     <ToastProvider>
       <AuthProvider>
-        <div className="app-bg" />
+        <Background />
         <HashRouter>
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/" element={<Guard nav><Home /></Guard>} />
+            <Route path="/casino" element={<Guard nav><Casino /></Guard>} />
+            <Route path="/casino/slots" element={<Guard><Slots /></Guard>} />
+            <Route path="/casino/roulette" element={<Guard><Roulette /></Guard>} />
+            <Route path="/casino/wheel" element={<Guard><WheelGame /></Guard>} />
+            <Route path="/casino/overunder" element={<Guard><OverUnder /></Guard>} />
+            <Route path="/casino/coinflip" element={<Guard><CoinFlip /></Guard>} />
+            <Route path="/shop" element={<Guard nav><Shop /></Guard>} />
             <Route path="/stats" element={<Guard nav><Stats /></Guard>} />
-            <Route path="/locker" element={<Guard nav><Locker /></Guard>} />
             <Route path="/profil" element={<Guard nav><ProfilePage /></Guard>} />
             <Route path="/game/:id" element={<Guard><OnlineGame /></Guard>} />
             <Route path="/join/:code" element={<Guard><Join /></Guard>} />
             <Route path="/local/:mode" element={<Guard><LocalGame /></Guard>} />
+            <Route path="/locker" element={<Navigate to="/shop" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </HashRouter>
