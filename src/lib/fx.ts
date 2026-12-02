@@ -42,6 +42,7 @@ function tone(t: number, freq: number, dur = 0.12, vol = 0.12, type: OscillatorT
 export const vibrate = (p: number | number[]) => { try { navigator.vibrate?.(p) } catch { /* iOS kann's nicht */ } }
 
 export const fx = {
+  tick() { click(0, 3200, 0.1, 0.012) },
   shake() { for (let i = 0; i < 6; i++) click(i * 0.055, 1800 + Math.random() * 1500, 0.12, 0.03) },
   roll() {
     vibrate([18, 30, 18, 30, 25])

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { motion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import { TopBar } from '../../components/ui'
 import { BetPicker, CoinPill } from '../../components/Coins'
 import { Wheel, WheelSeg, nextRotation } from '../../components/Wheel'
@@ -22,36 +22,109 @@ function Result({ last, busy }: { last: { payout: number; bet: number } | null; 
   )
 }
 
-// ───────── Glücksrad (Reihenfolge = SQL) ─────────
-const MULTS = [0, 1.5, 0, 2, 0.5, 0, 1.2, 0, 1.5, 0, 5, 0.5, 0, 1.2, 0, 1.5]
-const WSEGS: WheelSeg[] = MULTS.map((m, i) => ({
-  label: m === 0 ? '✕' : `${String(m).replace('.', ',')}×`,
-  color: m === 5 ? '#ffc83d' : m === 0 ? '#14171f' : i % 4 === 1 ? '#ffffff' : '#005ca9',
-  text: m === 5 ? '#3a2600' : i % 4 === 1 && m !== 0 ? '#005ca9' : '#fff',
-}))
+// ───────── Glücksrad 2.0 (Reihenfolge = SQL) ─────────
+// -1 = Bonusrad, -2 = Nochmal
+const MULTS = [0, 1.5, 0.5, -2, 2, 0, 0.5, 1.5, 0, -1, 0.5, 3, 0, 1.5, 0.5, 2, 0, -2, 0.5, 1.5, 0, 0.5, -1, 0]
+const BONUS = [2, 2, 3, 2, 3, 2, 10, 2, 3, 2, 2, 2]
+const WSEGS: WheelSeg[] = MULTS.map((m, i) => {
+  if (m === -1) return { label: '⭐', color: '#ffc83d', text: '#3a2600' }
+  if (m === -2) return { label: '🔁', color: '#3fd0ff', text: '#001127' }
+  if (m === 0) return { label: '✕', color: '#14171f' }
+  if (m === 0.5) return { label: '½', color: '#2a3550' }
+  if (m === 3) return { label: '3×', color: '#ff4d6d' }
+  return { label: `${String(m).replace('.', ',')}×`, color: i % 2 ? '#ffffff' : '#005ca9', text: i % 2 ? '#005ca9' : '#fff' }
+})
+const BSEGS: WheelSeg[] = BONUS.map((m, i) => ({ label: `${m}×`, color: m === 10 ? '#ff4d6d' : i % 2 ? '#fff3c4' : '#ffc83d', text: m === 10 ? '#fff' : '#3a2600' }))
+const sleepMs = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** Ticks, die zum Ende hin langsamer werden – wie ein echtes Rad */
+function ticks(duration: number, n = 34) {
+  for (let i = 0; i < n; i++) {
+    const t = duration * (1 - Math.pow(1 - i / n, 2.4))
+    setTimeout(() => fx.tick(), t * 1000)
+  }
+}
 
 export function WheelGame() {
   const { play, busy, last, coins } = useCasino('wheel')
   const [bet, setBet] = useState(20)
   const [rot, setRot] = useState(0)
+  const [brot, setBrot] = useState(0)
   const [spinning, setSpinning] = useState(false)
-  const spin = async () => {
-    setSpinning(true); fx.shake()
-    const r = await play(bet, {}, 4300)
-    if (!r) { setSpinning(false); return }
-    setRot((x) => nextRotation(x, r.segment as number, MULTS.length))
-    setTimeout(() => setSpinning(false), 4300)
+  const [dur, setDur] = useState(4.2)
+  const [bonusOpen, setBonusOpen] = useState(false)
+  const [bSpin, setBSpin] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+
+  const timeline = (r: { spins?: number[]; bonus?: number }) => {
+    const n = r.spins?.length ?? 1
+    return 4300 + (n - 1) * 3300 + (r.bonus !== undefined ? 5200 : 0)
   }
+  const spin = async () => {
+    setNote(null); fx.shake()
+    const r = await play(bet, {}, (x) => timeline(x as { spins?: number[]; bonus?: number }) + 200)
+    if (!r) return
+    const spins = (r.spins as number[]) ?? [r.segment as number]
+    for (let i = 0; i < spins.length; i++) {
+      const d = i === 0 ? 4.2 : 2.6
+      setDur(d); setSpinning(true)
+      setRot((x) => nextRotation(x, spins[i], MULTS.length))
+      ticks(d)
+      await sleepMs(d * 1000 + 100)
+      if (MULTS[spins[i]] === -2 && i < spins.length - 1) {
+        setNote('🔁 Nochmal gratis!'); fx.score()
+        await sleepMs(600)
+        setNote(null)
+      }
+    }
+    if (r.bonus !== undefined) {
+      setNote('⭐ BONUSRAD!'); fx.kniffel()
+      setBonusOpen(true)
+      await sleepMs(900)
+      setBSpin(true)
+      setBrot((x) => nextRotation(x, r.bonus as number, BONUS.length))
+      ticks(3.6, 26)
+      await sleepMs(3800)
+      setNote(`⭐ ${r.mult}× Bonus!`)
+      setTimeout(() => { setBonusOpen(false); setBSpin(false) }, 1400)
+    }
+    setSpinning(false)
+  }
+
+  const pct = (m: number) => MULTS.filter((x) => x === m).length
   return (
     <div className="min-h-dvh max-w-md mx-auto flex flex-col pb-safe">
       <TopBar back="/casino" title="Glücksrad" right={<CoinPill value={coins} />} />
       <div className="px-4 flex flex-col gap-3">
-        <div className="pt-3"><Wheel segs={WSEGS} rotation={rot} spinning={spinning} size={310} /></div>
-        <Result last={last} busy={busy} />
+        <div className="relative pt-3">
+          {/* Lichterkranz */}
+          <div className="absolute inset-x-0 top-1 mx-auto rounded-full pointer-events-none" style={{ width: 330, height: 330, boxShadow: busy ? '0 0 60px rgba(255,200,61,.55)' : '0 0 30px rgba(43,140,255,.35)' }} />
+          <Wheel segs={WSEGS} rotation={rot} spinning={spinning} duration={dur} size={310} />
+          <AnimatePresence>
+            {bonusOpen && (
+              <motion.div initial={{ scale: 0.2, opacity: 0, rotate: -90 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} exit={{ scale: 0.2, opacity: 0 }}
+                transition={{ type: 'spring', stiffness: 160, damping: 14 }}
+                className="absolute inset-0 grid place-items-center bg-night/70 backdrop-blur-sm rounded-full" data-testid="bonus-wheel">
+                <Wheel segs={BSEGS} rotation={brot} spinning={bSpin} duration={3.6} size={240} center="⭐" />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+        <div className="h-12 grid place-items-center">
+          {note ? (
+            <motion.div key={note} initial={{ scale: 0.4 }} animate={{ scale: 1 }} className="font-black text-2xl text-gold">{note}</motion.div>
+          ) : <Result last={last} busy={busy} />}
+        </div>
         <BetPicker bet={bet} setBet={setBet} max={Math.max(1, coins)} disabled={busy} />
         <motion.button whileTap={{ scale: 0.96 }} disabled={busy || bet > coins} onClick={spin} data-testid="spin" className="h-16 rounded-2xl btn-gold font-black text-2xl disabled:opacity-40">
           {busy ? 'Dreht…' : 'DREHEN'}
         </motion.button>
+        <div className="glass rounded-2xl p-3 grid grid-cols-4 gap-2 text-center text-[11px] mb-4">
+          <div><div className="text-lg">⭐</div><b>Bonusrad</b><div className="text-muted">2× – 10×</div></div>
+          <div><div className="text-lg">🔁</div><b>Nochmal</b><div className="text-muted">gratis</div></div>
+          <div><div className="text-lg font-black">½</div><b>Halb</b><div className="text-muted">{pct(0.5)} Felder</div></div>
+          <div><div className="text-lg font-black text-gold">3×</div><b>Top</b><div className="text-muted">+ 2× / 1,5×</div></div>
+        </div>
       </div>
     </div>
   )

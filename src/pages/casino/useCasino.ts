@@ -12,7 +12,7 @@ export function useCasino(game: string) {
   const toast = useToast()
   const [busy, setBusy] = useState(false)
   const [last, setLast] = useState<CasinoResult | null>(null)
-  const play = async (bet: number | null, params: Record<string, unknown> = {}, revealAfter = 0): Promise<CasinoResult | null> => {
+  const play = async (bet: number | null, params: Record<string, unknown> = {}, revealAfter: number | ((r: CasinoResult) => number) = 0): Promise<CasinoResult | null> => {
     if (busy) return null
     setBusy(true)
     setLast(null)
@@ -30,7 +30,7 @@ export function useCasino(game: string) {
       if (r.payout >= r.bet * 5) fx.win()
       else if (r.payout > r.bet) fx.score()
       else if (r.payout === 0) fx.zero()
-    }, revealAfter)
+    }, typeof revealAfter === 'function' ? revealAfter(r) : revealAfter)
     return r
   }
   return { play, busy, last, coins: profile?.coins ?? 0 }

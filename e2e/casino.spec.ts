@@ -33,8 +33,8 @@ test('Casino: Tagesrad, Slots, Roulette, Glücksrad, Über/Unter, Münzwurf', as
     await setup(A.page)
     await A.page.getByTestId('spin').click()
     const resultId = g === 'slots' ? 'slot-result' : g === 'roulette' ? 'roulette-result' : 'game-result'
+    await expect(A.page.getByTestId('spin')).toBeEnabled({ timeout: 45_000 })
     await expect(A.page.getByTestId(resultId)).not.toBeEmpty({ timeout: 10_000 })
-    await expect(A.page.getByTestId('spin')).toBeEnabled({ timeout: 10_000 })
     const after = await coins(A.page)
     expect(after, `${g}: Coins müssen sich ändern oder gleich bleiben, aber nie negativ`).toBeGreaterThanOrEqual(0)
     expect(Math.abs(after - before)).toBeLessThan(10_000)

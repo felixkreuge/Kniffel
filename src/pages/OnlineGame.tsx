@@ -14,6 +14,7 @@ import { fmt, levelFor } from '../lib/levels'
 import { Cup } from '../components/Cup'
 
 const EMOJIS = ['🔥', '😂', '😤', '🍀', '👏', '💀', '🥶', '🐻']
+const PHRASES = ['Na warte! 😤', 'Glück gehabt 🍀', 'Ha Ho He! 💙', 'GG 🤝', 'Mach hinne ⏳', 'Krasser Wurf 🔥', 'Das war knapp 😅', 'Revanche? 🔁']
 const ROLL_MS = 900
 
 export function OnlineGame() {
@@ -34,6 +35,8 @@ export function OnlineGame() {
   const [menu, setMenu] = useState(false)
   const [online, setOnline] = useState<Set<string>>(new Set())
   const [flying, setFlying] = useState<{ id: number; e: string; mine: boolean }[]>([])
+  const [chats, setChats] = useState<{ id: number; name: string; text: string; mine: boolean }[]>([])
+  const [msg, setMsg] = useState('')
   const gameRef = useRef<Game | null>(null)
   const chRef = useRef<RealtimeChannel | null>(null)
   const busy = useRef(false)
@@ -126,6 +129,7 @@ export function OnlineGame() {
         if (gameRef.current?.current_player !== me) setHeld(payload.held)
       })
       .on('broadcast', { event: 'emoji' }, ({ payload }) => flyEmoji(payload.e, false))
+      .on('broadcast', { event: 'chat' }, ({ payload }) => showChat(String(payload.name ?? '?'), String(payload.text ?? ''), false))
       .on('presence', { event: 'sync' }, () => setOnline(new Set(Object.keys(ch.presenceState()))))
       .subscribe(async (s) => {
         setConn(s === 'SUBSCRIBED' ? 'ok' : 'bad')
@@ -161,6 +165,23 @@ export function OnlineGame() {
     }
   }, [id, me, apply, loadPlayers])
 
+  /** Chat: nur live per Broadcast, nichts wird gespeichert – Blase verschwindet nach ein paar Sekunden */
+  const showChat = (name: string, text: string, mine: boolean) => {
+    const t = text.trim().slice(0, 80)
+    if (!t) return
+    const cid = Date.now() + Math.random()
+    setChats((c) => [...c.slice(-3), { id: cid, name, text: t, mine }])
+    if (!mine) fx.hold()
+    setTimeout(() => setChats((c) => c.filter((x) => x.id !== cid)), 5000)
+  }
+  const sendChat = (text: string) => {
+    const t = text.trim().slice(0, 80)
+    if (!t) return
+    chRef.current?.send({ type: 'broadcast', event: 'chat', payload: { name: profile!.display_name, text: t } })
+    showChat('Du', t, true)
+    setMsg('')
+    setMenu(false)
+  }
   const flyEmoji = (e: string, mine: boolean) => {
     const fid = Date.now() + Math.random()
     setFlying((f) => [...f, { id: fid, e, mine }])
@@ -340,6 +361,19 @@ export function OnlineGame() {
         onChat={game.mode !== 'solo' ? () => setMenu(true) : undefined}
       />
 
+      {/* Chat-Blasen (flüchtig) */}
+      <div className="fixed inset-x-0 z-[45] pointer-events-none flex flex-col gap-1.5 px-3 max-w-md mx-auto" style={{ top: 'calc(var(--safe-top) + 58px)' }} data-testid="chat-bubbles">
+        <AnimatePresence>
+          {chats.map((c) => (
+            <motion.div key={c.id} layout initial={{ opacity: 0, y: -10, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}
+              className={`max-w-[80%] rounded-2xl px-3 py-2 shadow-xl text-sm font-semibold ${c.mine ? 'self-end bg-hertha-light text-white rounded-br-md' : 'self-start bg-white text-navy rounded-bl-md'}`}>
+              {!c.mine && <div className="text-[10px] font-black text-hertha">{c.name}</div>}
+              {c.text}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+
       {/* Fliegende Emojis */}
       <div className="fixed inset-0 pointer-events-none z-40 overflow-hidden">
         <AnimatePresence>
@@ -357,8 +391,24 @@ export function OnlineGame() {
         </AnimatePresence>
       </div>
 
-      <Sheet open={menu} onClose={() => setMenu(false)} title={game.mode === 'duel' ? 'Reaktion senden' : 'Menü'}>
-        {game.mode === 'duel' && (
+      <Sheet open={menu} onClose={() => setMenu(false)} title={game.mode !== 'solo' ? 'Nachricht & Reaktion' : 'Menü'}>
+        {game.mode !== 'solo' && (
+          <form onSubmit={(e) => { e.preventDefault(); sendChat(msg) }} className="mb-3">
+            <div className="flex gap-2">
+              <input value={msg} onChange={(e) => setMsg(e.target.value.slice(0, 80))} placeholder="Nachricht…" maxLength={80}
+                data-testid="chat-input" enterKeyHint="send"
+                className="flex-1 min-w-0 h-12 rounded-2xl glass px-4 font-semibold outline-none focus:ring-2 ring-cyan" />
+              <button disabled={!msg.trim()} data-testid="chat-send" className="h-12 px-4 rounded-2xl btn-primary font-black disabled:opacity-40">Senden</button>
+            </div>
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar mt-2 -mx-4 px-4">
+              {PHRASES.map((p) => (
+                <button key={p} type="button" onClick={() => sendChat(p)} className="shrink-0 text-xs font-bold bg-white/10 rounded-full px-3 py-2">{p}</button>
+              ))}
+            </div>
+            <div className="text-[10px] text-muted mt-1.5">Nachrichten werden nicht gespeichert – sie ploppen nur kurz beim anderen auf.</div>
+          </form>
+        )}
+        {game.mode !== 'solo' && (
           <div className="grid grid-cols-4 gap-2 mb-4">
             {EMOJIS.map((e) => (
               <motion.button key={e} whileTap={{ scale: 0.85 }} onClick={() => sendEmoji(e)} className="glass rounded-2xl h-16 text-3xl">{e}</motion.button>

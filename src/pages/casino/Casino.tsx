@@ -17,7 +17,7 @@ const GAMES = [
   { id: 'deluxe', name: 'Goldener Bär Deluxe', sub: '4×3 · 10 Linien · Freispiele mit Expanding-Symbol', icon: '🏆', grad: 'from-[#7b2ff7] via-[#3b0a7a] to-[#b8860b]', badge: 'NEU' },
   { id: 'slots', name: 'Einarmiger Bandit', sub: 'Klassik · bis 250×', icon: '🎰', grad: 'from-[#ff4d6d] to-[#7a0820]' },
   { id: 'roulette', name: 'Roulette', sub: 'Europäisch · 0–36', icon: <Mini segs={MINI_ROULETTE} />, grad: 'from-[#0a8f45] to-[#063d1e]' },
-  { id: 'wheel', name: 'Glücksrad', sub: 'Bis zu 5×', icon: <Mini segs={MINI_WHEEL} />, grad: 'from-hertha-light to-navy' },
+  { id: 'wheel', name: 'Glücksrad', sub: 'Bonusrad bis 10× · ½ zurück', icon: <Mini segs={MINI_WHEEL} />, grad: 'from-hertha-light to-navy' },
   { id: 'overunder', name: 'Über/Unter 7', sub: 'Zwei Würfel, eine Wette', icon: '🎲', grad: 'from-[#5b2bd6] to-[#1a0b4e]' },
   { id: 'coinflip', name: 'Münzwurf', sub: 'Kopf oder Zahl · 1,95×', icon: '🪙', grad: 'from-[#ffc83d] to-[#8a6200]' },
 ]
