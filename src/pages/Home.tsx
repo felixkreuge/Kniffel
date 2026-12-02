@@ -12,7 +12,7 @@ import { CoinPill } from '../components/Coins'
 import { levelProgress, fmt } from '../lib/levels'
 import { berlinToday } from './casino/DailyWheel'
 
-type GameRow = Game & { game_players: { user_id: string; total: number; profiles: Pick<Profile, 'display_name'> }[] }
+type GameRow = Game & { game_players: { user_id: string; total: number; scores: Record<string, number>; profiles: Pick<Profile, 'display_name'> }[] }
 
 const RULES_KEY = 'kniffel-rules'
 function loadRules(): Rules {
@@ -25,6 +25,8 @@ export function Home() {
   const toast = useToast()
   const [games, setGames] = useState<GameRow[]>([])
   const [rules, setRules] = useState<Rules>(loadRules)
+  const [duelMode, setDuelMode] = useState<'duel' | 'async'>(() => { try { return localStorage.getItem('kniffel-duelmode') === 'async' ? 'async' : 'duel' } catch { return 'duel' } })
+  useEffect(() => { try { localStorage.setItem('kniffel-duelmode', duelMode) } catch { /* egal */ } }, [duelMode])
   const [sheet, setSheet] = useState<null | 'duel' | 'challenge'>(null)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
@@ -36,7 +38,7 @@ export function Home() {
   const load = useCallback(async () => {
     const { data } = await supabase
       .from('games')
-      .select('*, game_players(user_id, total, profiles(display_name))')
+      .select('*, game_players(user_id, total, scores, profiles(display_name))')
       .in('status', ['waiting', 'playing'])
       .order('updated_at', { ascending: false })
       .limit(20)
@@ -78,7 +80,7 @@ export function Home() {
     setBusy(true)
     try { await fn() } catch (e) { toast(errText(e), 'error') } finally { setBusy(false) }
   }
-  const create = (mode: 'duel' | 'solo', opponent?: string) => run(async () => {
+  const create = (mode: 'duel' | 'solo' | 'async', opponent?: string) => run(async () => {
     const { data, error } = await supabase.rpc('create_game', { p_mode: mode, p_rules: rules, p_opponent: opponent ?? null })
     if (error) throw error
     nav(`/game/${data}`)
@@ -89,7 +91,9 @@ export function Home() {
     nav(`/game/${data}`)
   })
 
-  const myTurn = games.filter((g) => g.status === 'playing' && g.current_player === me).length
+  const filled = (g: GameRow, uid: string) => Object.keys(g.game_players.find((p) => p.user_id === uid)?.scores ?? {}).length
+  const isMyTurn = (g: GameRow) => g.status === 'playing' && (g.mode === 'async' ? filled(g, me) < 13 : g.current_player === me)
+  const myTurn = games.filter(isMyTurn).length
 
   return (
     <Page>
@@ -149,7 +153,7 @@ export function Home() {
               {games.map((g) => {
                 const opp = g.game_players.find((p) => p.user_id !== me)
                 const mine = g.game_players.find((p) => p.user_id === me)
-                const turn = g.status === 'playing' && g.current_player === me
+                const turn = isMyTurn(g)
                 return (
                   <motion.button
                     key={g.id}
@@ -158,14 +162,16 @@ export function Home() {
                     className={`glass rounded-2xl p-3 flex items-center gap-3 text-left ${turn ? 'ring-2 ring-cyan' : ''}`}
                   >
                     <div className="w-11 h-11 rounded-xl bg-hertha/40 grid place-items-center text-xl">
-                      {g.mode === 'solo' ? '🎯' : g.status === 'waiting' ? '⏳' : '⚔️'}
+                      {g.mode === 'solo' ? '🎯' : g.status === 'waiting' ? '⏳' : g.mode === 'async' ? '🕐' : '⚔️'}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="font-bold truncate">
-                        {g.mode === 'solo' ? 'Solo-Training' : g.status === 'waiting' ? `Wartet auf Kumpel · ${g.code}` : `vs ${opp?.profiles.display_name ?? '?'}`}
+                        {g.mode === 'solo' ? 'Solo-Training' : g.status === 'waiting' ? `Wartet auf Kumpel · ${g.code}` : `${g.mode === 'async' ? 'Unabhängig' : 'Live'} vs ${opp?.profiles.display_name ?? '?'}`}
                       </div>
                       <div className="text-xs text-muted">
-                        Runde {Math.min(g.round, 13)}/13 · {mine?.total ?? 0}{opp ? ` : ${opp.total}` : ''} Punkte
+                        {g.mode === 'async' && opp
+                          ? `Du ${filled(g, me)}/13 · ${opp.profiles.display_name} ${filled(g, opp.user_id)}/13 · Punkte verdeckt`
+                          : `Runde ${Math.min(g.round, 13)}/13 · ${mine?.total ?? 0}${opp ? ` : ${opp.total}` : ''} Punkte`}
                       </div>
                     </div>
                     <div className={`text-xs font-black ${turn ? 'text-cyan' : 'text-muted'}`}>{turn ? 'DU BIST DRAN' : g.status === 'waiting' ? '' : 'wartet'}</div>
@@ -199,14 +205,16 @@ export function Home() {
 
       <Sheet open={sheet === 'duel'} onClose={() => setSheet(null)} title="Duell mit Code">
         <p className="text-sm text-muted mb-2">Du bekommst einen 4-stelligen Code – schick ihn deinem Kumpel (oder teil den Link direkt per WhatsApp).</p>
+        <ModePicker mode={duelMode} setMode={setDuelMode} />
         <RulesBox rules={rules} setRules={setRules} />
-        <motion.button whileTap={{ scale: 0.97 }} disabled={busy} onClick={() => create('duel')} data-testid="create-duel" className="w-full h-14 mt-4 rounded-2xl btn-primary font-black text-lg">
+        <motion.button whileTap={{ scale: 0.97 }} disabled={busy} onClick={() => create(duelMode)} data-testid="create-duel" className="w-full h-14 mt-4 rounded-2xl btn-primary font-black text-lg">
           Spiel erstellen
         </motion.button>
       </Sheet>
 
       <Sheet open={sheet === 'challenge'} onClose={() => setSheet(null)} title="Kumpel herausfordern">
-        <p className="text-sm text-muted mb-3">Das Spiel startet sofort – er bekommt’s live angezeigt.</p>
+        <p className="text-sm text-muted mb-3">Das Spiel startet sofort – er bekommt’s direkt angezeigt.</p>
+        <ModePicker mode={duelMode} setMode={setDuelMode} />
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -217,7 +225,7 @@ export function Home() {
         />
         <div className="flex flex-col gap-2 mt-3">
           {(q.trim().length >= 2 ? found.map((f) => ({ id: f.id, name: f.display_name })) : recent).map((f) => (
-            <button key={f.id} disabled={busy} onClick={() => create('duel', f.id)} data-testid={`challenge-${f.name}`} className="glass rounded-2xl p-3 flex items-center gap-3">
+            <button key={f.id} disabled={busy} onClick={() => create(duelMode, f.id)} data-testid={`challenge-${f.name}`} className="glass rounded-2xl p-3 flex items-center gap-3">
               <span className="w-9 h-9 rounded-full bg-hertha grid place-items-center font-black">{f.name[0]?.toUpperCase()}</span>
               <span className="flex-1 text-left font-bold">{f.name}</span>
               <span className="text-cyan font-black text-sm">⚔️ Los</span>
@@ -268,6 +276,24 @@ function LevelCard() {
           <span className="text-2xl">🎡</span>Gratis
         </motion.button>
       )}
+    </div>
+  )
+}
+
+function ModePicker({ mode, setMode }: { mode: 'duel' | 'async'; setMode: (m: 'duel' | 'async') => void }) {
+  const opts = [
+    { k: 'duel' as const, icon: '🔴', t: 'Live', d: 'Zug um Zug, ihr seht jeden Wurf' },
+    { k: 'async' as const, icon: '⏳', t: 'Unabhängig', d: 'Jeder spielt, wann er will – Auflösung am Ende' },
+  ]
+  return (
+    <div className="grid grid-cols-2 gap-2 mb-3">
+      {opts.map((o) => (
+        <button key={o.k} type="button" onClick={() => setMode(o.k)} data-testid={`duelmode-${o.k}`}
+          className={`rounded-2xl p-3 text-left border-2 transition-colors ${mode === o.k ? 'border-cyan bg-cyan/10' : 'border-white/10 bg-white/5'}`}>
+          <div className="font-black">{o.icon} {o.t}</div>
+          <div className="text-[11px] text-muted leading-tight mt-0.5">{o.d}</div>
+        </button>
+      ))}
     </div>
   )
 }

@@ -16,7 +16,7 @@ export interface Profile {
 export interface Game {
   id: string
   code: string | null
-  mode: 'duel' | 'solo'
+  mode: 'duel' | 'solo' | 'async'
   status: 'waiting' | 'playing' | 'finished' | 'aborted'
   rules: Rules
   created_by: string
@@ -40,6 +40,9 @@ export interface GamePlayer {
   scores: Scores
   kniffel_bonus: number
   total: number
+  dice?: number[]
+  held?: boolean[]
+  roll_no?: number
   reward?: { coins: number; xp: number; levelUp?: number | null; levelBonus?: number; note?: string } | null
   profiles?: Profile
 }

@@ -20,6 +20,8 @@ export interface PlayerView {
   cup: string
   level?: number
   online?: boolean
+  /** Unabhängiges Duell: Punkte verdeckt, nur Fortschritt */
+  hidden?: boolean
 }
 
 interface Props {
@@ -364,7 +366,7 @@ export function GameView(p: Props) {
             <button
               key={pl.id}
               type="button"
-              onClick={() => setViewId(pl.id)}
+              onClick={() => { if (!pl.hidden) setViewId(pl.id) }}
               className={`flex items-center gap-2 rounded-full pr-3 p-1 min-w-0 transition-colors ${viewing ? 'bg-white/12' : ''}`}
               aria-label={`Blatt von ${pl.name}`}
             >
@@ -379,7 +381,9 @@ export function GameView(p: Props) {
               </span>
               <span className="min-w-0 text-left">
                 <span className="block text-[11px] text-muted font-semibold truncate max-w-[80px]">{pl.name}</span>
-                <span className="block font-mono font-black text-lg leading-none" data-testid={`total-${pl.id}`}>{totals(pl.scores, pl.bonus).total}</span>
+                <span className="block font-mono font-black text-lg leading-none" data-testid={`total-${pl.id}`}>
+                  {pl.hidden ? <span className="text-sm">🔒 {Object.keys(pl.scores).length}/13</span> : totals(pl.scores, pl.bonus).total}
+                </span>
               </span>
             </button>
           )

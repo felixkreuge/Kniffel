@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { useAuth } from '../lib/auth'
-import { errText, supabase } from '../lib/supabase'
+import { errText, rpcT, supabase } from '../lib/supabase'
 import type { Game, GamePlayer, Profile } from '../lib/types'
 import { GameView, PlayerView } from '../components/GameView'
 import { Sheet, Spinner, TopBar, useToast } from '../components/ui'
@@ -38,11 +38,19 @@ export function OnlineGame() {
   const chRef = useRef<RealtimeChannel | null>(null)
   const busy = useRef(false)
   const heldTimer = useRef<ReturnType<typeof setTimeout>>()
+  const lastEvent = useRef(Date.now())
+  const [conn, setConn] = useState<'ok' | 'bad'>('ok')
 
   const loadPlayers = useCallback(async () => {
     const { data } = await supabase.from('game_players').select('*, profiles(*)').eq('game_id', id!).order('seat')
-    if (data) setPlayers(data as GamePlayer[])
-  }, [id])
+    if (!data) return
+    const fresh = data as GamePlayer[]
+    setPlayers((old) => {
+      if (!busy.current) return fresh
+      const mine = old.find((p) => p.user_id === me)
+      return mine ? fresh.map((p) => (p.user_id === me ? { ...p, dice: mine.dice, roll_no: mine.roll_no } : p)) : fresh
+    })
+  }, [id, me])
 
   const showBanner = (t: string) => {
     setBanner(t)
@@ -103,15 +111,24 @@ export function OnlineGame() {
 
     const ch = supabase.channel(`game-${id}`, { config: { presence: { key: me }, broadcast: { self: false } } })
     ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'games', filter: `id=eq.${id}` }, (p) => {
+      lastEvent.current = Date.now()
       apply(p.new as Game, true)
     })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'game_players', filter: `game_id=eq.${id}` }, () => loadPlayers())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'game_players', filter: `game_id=eq.${id}` }, (p) => {
+        lastEvent.current = Date.now()
+        const row = p.new as GamePlayer
+        if (row?.user_id && row.user_id !== me && gameRef.current?.mode === 'async' && Object.keys(row.scores ?? {}).length === 13 && gameRef.current.status === 'playing') {
+          toast('Dein Gegner ist fertig – jetzt du! ⏳', 'good')
+        }
+        loadPlayers()
+      })
       .on('broadcast', { event: 'held' }, ({ payload }) => {
         if (gameRef.current?.current_player !== me) setHeld(payload.held)
       })
       .on('broadcast', { event: 'emoji' }, ({ payload }) => flyEmoji(payload.e, false))
       .on('presence', { event: 'sync' }, () => setOnline(new Set(Object.keys(ch.presenceState()))))
       .subscribe(async (s) => {
+        setConn(s === 'SUBSCRIBED' ? 'ok' : 'bad')
         if (s === 'SUBSCRIBED') {
           await ch.track({ at: Date.now() })
           // Nach (Re-)Connect frisch laden, falls etwas verpasst wurde
@@ -123,7 +140,25 @@ export function OnlineGame() {
     chRef.current = ch
     const onVis = () => { if (document.visibilityState === 'visible') { supabase.from('games').select('*').eq('id', id!).maybeSingle().then(({ data }) => data && apply(data as Game)); loadPlayers() } }
     document.addEventListener('visibilitychange', onVis)
-    return () => { alive = false; supabase.removeChannel(ch); document.removeEventListener('visibilitychange', onVis) }
+    // Sicherheitsnetz: Wenn Realtime schweigt, selbst nachfragen (schlechtes Netz, Funkloch)
+    const poll = setInterval(async () => {
+      const g = gameRef.current
+      if (!g || document.visibilityState !== 'visible' || busy.current) return
+      if (g.status === 'finished' || g.status === 'aborted') return
+      if (Date.now() - lastEvent.current < 4000) return
+      const { data, error } = await supabase.from('games').select('*').eq('id', id!).maybeSingle()
+      if (!alive) return
+      if (error) { setConn('bad'); return }
+      if (data && new Date((data as Game).updated_at) > new Date(g.updated_at)) { apply(data as Game, true); loadPlayers() }
+      lastEvent.current = Date.now()
+    }, 3000)
+    const onOff = () => setConn(navigator.onLine ? 'ok' : 'bad')
+    window.addEventListener('online', onOff); window.addEventListener('offline', onOff)
+    return () => {
+      alive = false; supabase.removeChannel(ch); clearInterval(poll)
+      document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener('online', onOff); window.removeEventListener('offline', onOff)
+    }
   }, [id, me, apply, loadPlayers])
 
   const flyEmoji = (e: string, mine: boolean) => {
@@ -132,7 +167,17 @@ export function OnlineGame() {
     setTimeout(() => setFlying((f) => f.filter((x) => x.id !== fid)), 2200)
   }
 
-  const myTurn = game?.status === 'playing' && game.current_player === me
+  const isAsync = game?.mode === 'async'
+  const mine = players.find((p) => p.user_id === me)
+  const myFilled = Object.keys(mine?.scores ?? {}).length
+  const myTurn = game?.status === 'playing' && (isAsync ? myFilled < 13 : game.current_player === me)
+
+  /** Stand komplett neu vom Server holen (nach Netzproblem) */
+  const resync = async () => {
+    const { data } = await supabase.from('games').select('*').eq('id', id!).maybeSingle()
+    if (data) { gameRef.current = null; apply(data as Game) }
+    await loadPlayers()
+  }
 
   const roll = async () => {
     if (!game || busy.current || !myTurn) return
@@ -140,13 +185,25 @@ export function OnlineGame() {
     setRolling(true)
     fx.shake()
     const t0 = Date.now()
-    const { data, error } = await supabase.rpc('roll_dice', { p_game: game.id, p_held: game.roll_no === 0 ? null : held })
+    const rn = isAsync ? mine?.roll_no ?? 0 : game.roll_no
+    const { data, error } = isAsync
+      ? await rpcT<GamePlayer>('async_roll', { p_game: game.id, p_held: rn === 0 ? null : held })
+      : await rpcT<Game>('roll_dice', { p_game: game.id, p_held: rn === 0 ? null : held })
     const wait = Math.max(0, 800 - (Date.now() - t0)) // Becher darf schütteln
     await new Promise((r) => setTimeout(r, wait))
-    if (error) { toast(errText(error), 'error'); setRolling(false); busy.current = false; return }
+    if (error) {
+      toast(errText(error), 'error'); setRolling(false); busy.current = false
+      if (error.network) { setConn('bad'); resync() }
+      return
+    }
     fx.roll()
     setRollKey((k) => k + 1)
-    apply(data as Game)
+    if (isAsync) {
+      const row = data as GamePlayer
+      setPlayers((ps) => ps.map((p) => (p.user_id === me ? { ...p, dice: row.dice, roll_no: row.roll_no, held: row.held } : p)))
+      setHeld(row.held ?? [false, false, false, false, false])
+    } else apply(data as Game)
+    setConn('ok')
     setTimeout(() => { setRolling(false); busy.current = false }, ROLL_MS)
   }
 
@@ -155,6 +212,7 @@ export function OnlineGame() {
     const h = held.map((x, j) => (j === i ? !x : x))
     setHeld(h)
     fx.hold()
+    if (isAsync) return
     chRef.current?.send({ type: 'broadcast', event: 'held', payload: { held: h } })
     clearTimeout(heldTimer.current)
     heldTimer.current = setTimeout(() => { supabase.rpc('set_held', { p_game: game.id, p_held: h }) }, 400)
@@ -164,13 +222,29 @@ export function OnlineGame() {
     if (!game || busy.current) return
     busy.current = true
     setPending(true)
-    const { data, error } = await supabase.rpc('score_category', { p_game: game.id, p_cat: c })
+    const before = mine?.total ?? 0
+    const { data, error } = isAsync
+      ? await rpcT<GamePlayer>('async_score', { p_game: game.id, p_cat: c })
+      : await rpcT<Game>('score_category', { p_game: game.id, p_cat: c })
     busy.current = false
     setPending(false)
-    if (error) { toast(errText(error), 'error'); return }
-    const g = data as Game
-    if ((g.last_move?.points ?? 0) > 0) fx.score(); else fx.zero()
-    apply(g)
+    if (error) {
+      toast(errText(error), 'error')
+      if (error.network) { setConn('bad'); resync() }
+      return
+    }
+    setConn('ok')
+    if (isAsync) {
+      const row = data as GamePlayer
+      if (row.total > before) fx.score(); else fx.zero()
+      setHeld([false, false, false, false, false])
+      const { data: g } = await supabase.from('games').select('*').eq('id', game.id).maybeSingle()
+      if (g) apply(g as Game)
+    } else {
+      const g = data as Game
+      if ((g.last_move?.points ?? 0) > 0) fx.score(); else fx.zero()
+      apply(g)
+    }
     loadPlayers()
   }
 
@@ -203,7 +277,8 @@ export function OnlineGame() {
     dice: resolveDice(p.profiles?.dice),
     cup: p.profiles?.cup ?? 'hertha',
     level: levelFor(p.profiles?.xp ?? 0),
-    online: p.user_id !== me && game.mode === 'duel' ? online.has(p.user_id) : undefined,
+    online: p.user_id !== me && game.mode !== 'solo' ? online.has(p.user_id) : undefined,
+    hidden: isAsync && p.user_id !== me && game.status === 'playing' && myFilled < 13,
   }))
 
   if (game.status === 'waiting') return <WaitingRoom game={game} onCancel={forfeit} />
@@ -211,7 +286,7 @@ export function OnlineGame() {
   const top = (
     <TopBar
       back="/"
-      title={<span className="text-base">{game.mode === 'solo' ? 'Solo-Training' : `vs ${opp?.profiles?.display_name ?? '…'}`}</span>}
+      title={<span className="text-base">{game.mode === 'solo' ? 'Solo-Training' : `${isAsync ? '⏳' : '🔴'} vs ${opp?.profiles?.display_name ?? '…'}`}</span>}
       right={
         <button type="button" aria-label="Menü" data-testid="menu" onClick={() => setMenu(true)} className="h-10 px-3 rounded-full glass font-black">
           {game.mode === 'duel' ? '😎' : '⋯'}
@@ -222,8 +297,12 @@ export function OnlineGame() {
 
   const bannerEl = (
     <AnimatePresence>
+      {conn === 'bad' && (
+        <motion.div key="conn" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} data-testid="conn-bad"
+          className="mb-1 rounded-xl bg-loss/20 border border-loss/50 px-3 py-1 text-xs font-bold text-center">📶 Verbindung wackelt – wird automatisch wiederhergestellt…</motion.div>
+      )}
       {banner && (
-        <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="rounded-xl bg-cyan/15 border border-cyan/40 px-3 py-1.5 text-sm font-semibold text-center">
+        <motion.div key="b" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="rounded-xl bg-cyan/15 border border-cyan/40 px-3 py-1.5 text-sm font-semibold text-center">
           {banner}
         </motion.div>
       )}
@@ -234,23 +313,23 @@ export function OnlineGame() {
     <>
       <GameView
         players={views}
-        currentId={game.current_player}
+        currentId={isAsync ? me : game.current_player}
         canAct={myTurn && !pending}
         busy={pending || rolling}
-        dice={game.dice}
+        dice={isAsync ? mine?.dice ?? [0, 0, 0, 0, 0] : game.dice}
         held={held}
-        rollNo={game.roll_no}
+        rollNo={isAsync ? mine?.roll_no ?? 0 : game.roll_no}
         rollKey={rollKey}
         rolling={rolling}
         rules={{ ...DEFAULT_RULES, ...game.rules }}
-        round={game.round}
+        round={isAsync ? myFilled + 1 : game.round}
         onToggleHold={toggle}
         onRoll={roll}
         onScore={score}
         top={top}
         banner={bannerEl}
-        waitingText={game.status === 'finished' ? 'Spiel vorbei' : `${opp?.profiles?.display_name ?? 'Gegner'} ist dran`}
-        onChat={game.mode === 'duel' ? () => setMenu(true) : undefined}
+        waitingText={game.status === 'finished' ? 'Spiel vorbei' : isAsync ? 'Fertig ✓' : `${opp?.profiles?.display_name ?? 'Gegner'} ist dran`}
+        onChat={game.mode !== 'solo' ? () => setMenu(true) : undefined}
       />
 
       {/* Fliegende Emojis */}
@@ -286,6 +365,22 @@ export function OnlineGame() {
       </Sheet>
 
       <AnimatePresence>
+        {isAsync && game.status === 'playing' && myFilled === 13 && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/85 backdrop-blur-md grid place-items-center px-6" data-testid="async-done">
+            <motion.div initial={{ scale: 0.85, y: 20 }} animate={{ scale: 1, y: 0 }} className="w-full max-w-sm glass rounded-[28px] p-6 text-center">
+              <div className="text-5xl mb-2">⏳</div>
+              <div className="text-3xl font-black italic">Fertig!</div>
+              <div className="mt-2 text-muted">Du hast</div>
+              <div className="font-mono font-black text-5xl text-gold">{mine?.total ?? 0}</div>
+              <div className="text-muted">Punkte</div>
+              <div className="mt-4 rounded-2xl bg-white/5 p-3 text-sm">
+                <b>{opp?.profiles?.display_name}</b> ist bei <b>{Object.keys(opp?.scores ?? {}).length}/13</b> Feldern.<br />
+                Sobald er fertig ist, gibt’s die Auflösung – hier und auf der Startseite.
+              </div>
+              <button onClick={() => nav('/')} className="w-full h-14 mt-5 rounded-2xl btn-primary font-black text-lg">Zur Startseite</button>
+            </motion.div>
+          </motion.div>
+        )}
         {(game.status === 'finished' || game.status === 'aborted') && (
           <GameOver game={game} players={players} me={me} onRematch={rematch} onHome={() => nav('/')} />
         )}

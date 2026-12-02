@@ -275,3 +275,49 @@ select t_assert((casino_stats()->'games'->'deluxe'->>'plays')::int = 40, 'Stats 
 select t_assert((casino_stats()->>'net')::int = (select sum(amount) from coin_log where user_id = auth.uid() and reason like 'casino:%'), 'Stats netto');
 select t_assert(casino_stats()->'peak' is not null and jsonb_array_length(casino_stats()->'timeline') > 0, 'Peak & Verlauf');
 reset role;
+
+-- ════════ Unabhängiges Duell ════════
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+insert into t_ctx values ('as', create_game('async', null, '00000000-0000-0000-0000-00000000000b'));
+select t_assert((select status = 'playing' and current_player is null from games where id = (select v::uuid from t_ctx where k = 'as')), 'async startet sofort, keiner dran');
+select t_expect_error($$select roll_dice((select v::uuid from t_ctx where k = 'as'))$$, 'nicht dran');
+select t_expect_error($$select async_score((select v::uuid from t_ctx where k = 'as'), 'chance')$$, 'Erst würfeln');
+-- Alice spielt ihr komplettes Spiel, Bob hat noch nichts gemacht
+do $$
+declare g uuid := (select v::uuid from t_ctx where k = 'as'); c text; r game_players;
+begin
+  foreach c in array kniffel_categories() loop
+    r := async_roll(g); r := async_roll(g, '{t,f,t,f,f}');
+    perform t_assert(r.roll_no = 2, 'eigener Wurfzähler');
+    perform async_score(g, c);
+  end loop;
+end $$;
+select t_expect_error($$select async_roll((select v::uuid from t_ctx where k = 'as'))$$, 'schon fertig');
+select t_assert((select status from games where id = (select v::uuid from t_ctx where k = 'as')) = 'playing', 'wartet auf Bob');
+select t_assert((select last_move->>'type' from games where id = (select v::uuid from t_ctx where k = 'as')) = 'async_done', 'Alice fertig gemeldet');
+-- Bob spielt Tage später
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+do $$
+declare g uuid := (select v::uuid from t_ctx where k = 'as'); c text; r game_players;
+begin
+  foreach c in array kniffel_categories() loop
+    r := async_roll(g);
+    perform t_assert(r.roll_no = 1, 'Bob hat eigenen Stand');
+    perform async_score(g, c);
+  end loop;
+end $$;
+select t_assert((select status from games where id = (select v::uuid from t_ctx where k = 'as')) = 'finished', 'async beendet');
+select t_assert((select bool_and(reward is not null) from game_players where game_id = (select v::uuid from t_ctx where k = 'as')), 'async Belohnung');
+select t_assert((select case when (select count(distinct total) from game_players where game_id = g.id) = 1 then winner is null
+  else winner = (select user_id from game_players where game_id = g.id order by total desc limit 1) end
+  from games g where id = (select v::uuid from t_ctx where k = 'as')), 'async Sieger');
+select t_assert((select count(*) from rolls where game_id = (select v::uuid from t_ctx where k = 'as')) = 39, 'Würfe gezählt (26+13)');
+select t_assert((player_stats()->>'duels')::int >= 2, 'async zählt als Duell');
+-- Revanche bleibt unabhängig
+insert into t_ctx values ('as2', rematch((select v::uuid from t_ctx where k = 'as')));
+select t_assert((select mode = 'async' and current_player is null from games where id = (select v::uuid from t_ctx where k = 'as2')), 'Revanche async');
+-- Code-Einladung async
+insert into t_ctx values ('asc', create_game('async'));
+select t_assert((select status = 'waiting' and code is not null from games where id = (select v::uuid from t_ctx where k = 'asc')), 'async per Code');
+reset role;
