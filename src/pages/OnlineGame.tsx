@@ -26,6 +26,7 @@ export function OnlineGame() {
   const [players, setPlayers] = useState<GamePlayer[]>([])
   const [err, setErr] = useState('')
   const [rolling, setRolling] = useState(false)
+  const [pending, setPending] = useState(false)
   const [rollKey, setRollKey] = useState(0)
   const [held, setHeld] = useState<boolean[]>([false, false, false, false, false])
   const [banner, setBanner] = useState<string | null>(null)
@@ -155,8 +156,10 @@ export function OnlineGame() {
   const score = async (c: Category) => {
     if (!game || busy.current) return
     busy.current = true
+    setPending(true)
     const { data, error } = await supabase.rpc('score_category', { p_game: game.id, p_cat: c })
     busy.current = false
+    setPending(false)
     if (error) { toast(errText(error), 'error'); return }
     const g = data as Game
     if ((g.last_move?.points ?? 0) > 0) fx.score(); else fx.zero()
@@ -224,7 +227,8 @@ export function OnlineGame() {
       <GameView
         players={views}
         currentId={game.current_player}
-        canAct={myTurn}
+        canAct={myTurn && !pending}
+        busy={pending || rolling}
         dice={game.dice}
         held={held}
         rollNo={game.roll_no}

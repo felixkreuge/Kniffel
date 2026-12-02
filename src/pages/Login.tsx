@@ -18,7 +18,9 @@ export function Login() {
   const [err, setErr] = useState('')
   const [spin, setSpin] = useState(0)
 
-  if (session && profile) return <Navigate to={loc.state?.from ?? '/'} replace />
+  // Nach Login nur zu Spiel-/Einladungslinks zurück, sonst Startseite
+  const target = /^\/(game|join)\//.test(loc.state?.from ?? '') ? loc.state!.from! : '/'
+  if (session && profile) return <Navigate to={target} replace />
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -26,7 +28,7 @@ export function Login() {
     try {
       if (mode === 'login') await signIn(u, p)
       else await signUp(u, p)
-      nav(loc.state?.from ?? '/', { replace: true })
+      nav(target, { replace: true })
     } catch (e) {
       setErr(errText(e))
     } finally { setBusy(false) }

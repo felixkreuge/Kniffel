@@ -25,7 +25,8 @@ export function Locker() {
   const [style, setStyle] = useState<DiceStyle>(resolveDice(profile!.dice))
   const [spin, setSpin] = useState(0)
   const [shakeCup, setShakeCup] = useState<string | null>(null)
-  const dirty = JSON.stringify(style) !== JSON.stringify(resolveDice(profile!.dice))
+  const canon = (d: DiceStyle) => JSON.stringify([d.body, d.body2, d.pip, d.finish, d.pipStyle])
+  const dirty = canon(style) !== canon(resolveDice(profile!.dice))
 
   const pickCup = async (id: string) => {
     setShakeCup(id); fx.shake()
@@ -116,10 +117,20 @@ export function Locker() {
               <Seg label="Augen-Stil" items={PIPSTYLES} value={style.pipStyle} onChange={(k) => set({ pipStyle: k })} />
             </section>
 
-            <motion.button whileTap={{ scale: 0.97 }} disabled={!dirty} onClick={saveDice} data-testid="save-dice"
-              className="h-14 rounded-2xl btn-primary font-black text-lg disabled:opacity-40 sticky bottom-28">
-              {dirty ? 'Würfel speichern' : 'Gespeichert ✓'}
-            </motion.button>
+            <div className="h-20" />
+            <div className="fixed inset-x-0 bottom-[88px] z-20 px-4 pointer-events-none">
+              <motion.button
+                initial={false}
+                animate={{ y: dirty ? 0 : 120, opacity: dirty ? 1 : 0 }}
+                whileTap={{ scale: 0.97 }}
+                disabled={!dirty}
+                onClick={saveDice}
+                data-testid="save-dice"
+                className="pointer-events-auto w-full max-w-md mx-auto block h-14 rounded-2xl btn-gold font-black text-lg"
+              >
+                {dirty ? 'Würfel speichern' : 'Gespeichert ✓'}
+              </motion.button>
+            </div>
           </div>
         )}
       </div>

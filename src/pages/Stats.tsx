@@ -32,7 +32,7 @@ export function Stats() {
       <div className="px-4 flex flex-col gap-4" data-testid="stats">
         <div className="grid grid-cols-3 gap-2">
           <Tile label="Spiele" value={s.games} />
-          <Tile label="Siegquote" value={s.duels ? pct(winRate) : '–'} sub={`${s.wins}S · ${s.losses}N${s.draws ? ` · ${s.draws}U` : ''}`} accent />
+          <Tile label="Siegquote" value={s.duels ? pct(winRate) : '–'} sub={s.duels ? `${s.wins}S · ${s.losses}N${s.draws ? ` · ${s.draws}U` : ''}` : 'noch kein Duell'} accent />
           <Tile label="Ø Punkte" value={s.avg ?? '–'} />
           <Tile label="Rekord" value={s.best ?? '–'} gold />
           <Tile label="Kniffel" value={s.kniffels} sub={`${s.kniffelRolls}× gewürfelt`} />

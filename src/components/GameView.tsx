@@ -30,6 +30,8 @@ interface Props {
   rollNo: number
   rollKey: number
   rolling: boolean
+  /** Zug wird gerade zum Server geschickt */
+  busy?: boolean
   rules: Rules
   round: number
   onToggleHold: (i: number) => void
@@ -118,7 +120,7 @@ export function GameView(p: Props) {
   )
 
   return (
-    <div className="h-dvh flex flex-col overflow-hidden">
+    <div className="h-dvh flex flex-col overflow-hidden" data-testid="table" data-rollno={p.rollNo} data-busy={p.busy ?? p.rolling ? '1' : '0'} data-turn={p.canAct ? '1' : '0'}>
       {p.top}
 
       {/* Spieler-Leiste */}
