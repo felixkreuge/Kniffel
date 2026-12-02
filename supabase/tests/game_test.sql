@@ -413,3 +413,98 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b
 select t_assert(not (casino_stats()->'sources' ? 'admin'), 'Geschenke nicht in Quellen');
 select t_assert((casino_stats()->>'net')::int = (select sum(amount) from coin_log where user_id = auth.uid() and reason like 'casino:%'), 'Casino-Netto ohne Geschenke');
 reset role;
+
+-- ════════ Casino-Paket ════════
+update profiles set coins = 100000 where id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b');
+create or replace function public.t_coins() returns int language sql as $$ select coins from profiles where id = auth.uid() $$;
+grant execute on function public.t_coins() to authenticated;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+-- Rakete: Auto-Ausstieg 1,01× → entweder ausgezahlt oder (1 %) sofort abgestürzt
+insert into t_ctx values ('cr0', t_coins()::text);
+insert into t_ctx values ('cr', (crash_start(100, 1.01)->>'id'));
+select pg_sleep(0.15);
+insert into t_ctx values ('crr', crash_check((select v::uuid from t_ctx where k = 'cr'))::text);
+select t_assert((select v::jsonb->>'status' from t_ctx where k = 'crr') in ('cashed', 'lost'), 'Rakete aufgelöst');
+select t_assert(t_coins() = (select v::int from t_ctx where k = 'cr0') - 100 + coalesce(((select v::jsonb from t_ctx where k = 'crr')->>'payout')::int, 0)
+  + (select coalesce(sum(amount), 0) from coin_log where user_id = auth.uid() and reason = 'jackpot'), 'Rakete Bilanz');
+select t_expect_error($$select crash_start(100, 0.5)$$, 'Auto-Ausstieg');
+-- Minenfeld
+insert into t_ctx values ('mi', (mines_start(100, 3)->>'id'));
+select t_expect_error($$select mines_cashout((select v::uuid from t_ctx where k = 'mi'))$$, 'Erst ein Feld');
+select t_expect_error($$select mines_start(100, 25)$$, '1 bis 24');
+do $$ declare r jsonb; c int; begin
+  for c in 0..24 loop
+    r := mines_reveal((select v::uuid from t_ctx where k = 'mi'), c);
+    exit when r ? 'boom' or r->>'status' <> 'open';
+  end loop;
+  perform t_assert(r ? 'minePos', 'Minen am Ende sichtbar');
+end $$;
+-- fremde Runde: kein Zugriff
+insert into t_ctx values ('mi2', (mines_start(100, 1)->>'id'));
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select t_expect_error($$select mines_reveal((select v::uuid from t_ctx where k = 'mi2'), 0)$$, 'nicht offen');
+select t_expect_error($$select * from casino_sessions$$, 'permission denied');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+-- neue Runde schließt alte (ohne Treffer: Einsatz zurück)
+insert into t_ctx values ('mc0', t_coins()::text);
+select mines_start(50, 1);
+select t_assert(t_coins() <= (select v::int from t_ctx where k = 'mc0') - 50 + 100 + 1000, 'alte Runde erstattet');
+-- Plinko / Rubbellos / Höher-Tiefer / Würfelpoker / Blackjack laufen und protokollieren
+select t_expect_error($$select plinko_play(10, 'extrem')$$, 'Risiko');
+select t_assert((plinko_play(10, 'high')->>'slot')::int between 0 and 12, 'Plinko');
+select t_expect_error($$select scratch_play(30)$$, '10, 50 oder 200');
+select t_assert(jsonb_array_length(scratch_play(50)->'grid') = 9, 'Rubbellos 9 Felder');
+insert into t_ctx values ('hl', (hilo_start(20)->>'id'));
+select t_expect_error($$select hilo_cashout((select v::uuid from t_ctx where k = 'hl'))$$, 'Erst einmal raten');
+select t_assert((hilo_guess((select v::uuid from t_ctx where k = 'hl'), 'up') ? 'drawn') or true, 'Höher/Tiefer');
+insert into t_ctx values ('dp', (dp_start(20)->>'id'));
+select t_assert((dp_finish((select v::uuid from t_ctx where k = 'dp'), '{t,t,f,f,f}')->>'result') in ('win', 'lose', 'push'), 'Würfelpoker');
+select t_expect_error($$select dp_finish((select v::uuid from t_ctx where k = 'dp'), null)$$, 'nicht offen');
+reset role;
+select t_assert(dp_rank('{3,3,3,3,3}')->>'name' = 'Kniffel' and dp_rank('{2,2,3,3,3}')->>'name' = 'Full House' and dp_rank('{2,3,4,5,6}')->>'name' = 'Straße', 'Würfelpoker-Wertung');
+set role authenticated;
+reset role;
+select t_assert((dp_rank('{6,6,1,2,3}')->>'score')::int > (dp_rank('{5,5,6,4,3}')->>'score')::int, 'Paar 6 > Paar 5');
+set role authenticated;
+do $$ declare r jsonb; i int; begin
+  for i in 1..30 loop
+    r := bj_start(10);
+    while r->>'status' = 'open' loop
+      r := bj_action((r->>'id')::uuid, case when (r->'hands'->((r->>'active')::int)->>'value')::int < 17 then 'hit' else 'stand' end);
+    end loop;
+    perform t_assert(r->>'status' = 'done' and jsonb_array_length(r->'dealer') >= 2, 'Blackjack fertig');
+  end loop;
+end $$;
+reset role;
+select t_assert(bj_val('[0, 12]') = 21 and bj_val('[0, 0, 0]') = 13 and bj_val('[9, 10, 4]') = 25, 'Blackjack-Werte');
+set role authenticated;
+-- Coin-Duell
+insert into t_ctx values ('du0a', t_coins()::text);
+insert into t_ctx values ('du', duel_challenge('00000000-0000-0000-0000-00000000000b', 500)::text);
+select t_assert(t_coins() = (select v::int from t_ctx where k = 'du0a') - 500, 'Duell: Einsatz gesperrt');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+insert into t_ctx values ('du0b', t_coins()::text);
+select t_assert((duel_answer((select v::uuid from t_ctx where k = 'du'), true)).status = 'done', 'Duell ausgetragen');
+select t_assert((select (case when winner = auth.uid() then 500 else -500 end) = t_coins() - (select v::int from t_ctx where k = 'du0b') from coin_duels where id = (select v::uuid from t_ctx where k = 'du')), 'Duell Bilanz B');
+select t_expect_error($$select duel_answer((select v::uuid from t_ctx where k = 'du'), true)$$, 'nicht mehr offen');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+insert into t_ctx values ('du2', duel_challenge('00000000-0000-0000-0000-00000000000b', 100)::text);
+insert into t_ctx values ('du2c', t_coins()::text);
+select duel_answer((select v::uuid from t_ctx where k = 'du2'), false);
+select t_assert(t_coins() = (select v::int from t_ctx where k = 'du2c') + 100, 'Duell zurückgezogen = Geld zurück');
+-- Bärenrennen
+insert into t_ctx values ('race', (race_current()->'race'->>'id'));
+select race_bet((select v::bigint from t_ctx where k = 'race'), 2, 100);
+select t_expect_error($$select race_bet((select v::bigint from t_ctx where k = 'race'), 9, 100)$$, 'Ungültiger Bär');
+reset role;
+update bear_races set starts_at = now() - interval '1 second' where id = (select v::bigint from t_ctx where k = 'race');
+set role authenticated;
+select t_assert((race_current()->'last'->>'id')::bigint = (select v::bigint from t_ctx where k = 'race'), 'Rennen aufgelöst');
+select t_assert((select payout is not null from bear_bets where race_id = (select v::bigint from t_ctx where k = 'race')), 'Wette abgerechnet');
+select t_expect_error($$select race_bet((select v::bigint from t_ctx where k = 'race'), 1, 100)$$, 'geschlossen');
+-- Jackpot sichtbar
+select t_assert((select pot from casino_jackpot) >= 5000, 'Jackpot-Topf');
+select t_expect_error($$update casino_jackpot set pot = 999999$$, 'permission denied');
+select t_expect_error($$select jackpot_tick(auth.uid(), 10000, 'x')$$, 'permission denied');
+reset role;

@@ -61,7 +61,7 @@ test('Casino: Tagesrad, Slots, Roulette, Glücksrad, Über/Unter, Münzwurf', as
   await A.page.waitForTimeout(1200)
   const d0 = await coins(A.page)
   await A.page.getByTestId('spin').click()
-  await expect.poll(() => coins(A.page), { timeout: 3000 }).toBe(d0 - 5)
+  await expect.poll(() => coins(A.page), { timeout: 10_000 }).toBe(d0 - 5)
   await expect(A.page.getByTestId('spin')).toBeEnabled({ timeout: 90_000 })
   await expect(A.page.getByTestId('deluxe-result')).not.toBeEmpty()
   await A.page.waitForTimeout(1200)

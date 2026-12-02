@@ -13,6 +13,16 @@ import { ProfilePage } from './pages/Profile'
 import { Casino } from './pages/casino/Casino'
 import { Slots } from './pages/casino/Slots'
 import { DeluxeSlots } from './pages/casino/DeluxeSlots'
+import { Crash } from './pages/casino/Crash'
+import { Mines } from './pages/casino/Mines'
+import { Plinko } from './pages/casino/Plinko'
+import { HiLo } from './pages/casino/HiLo'
+import { Blackjack } from './pages/casino/Blackjack'
+import { DicePoker } from './pages/casino/DicePoker'
+import { Scratch } from './pages/casino/Scratch'
+import { CoinDuel } from './pages/casino/CoinDuel'
+import { BearRace } from './pages/casino/BearRace'
+import { JackpotWatcher } from './pages/casino/Jackpot'
 import { Roulette } from './pages/casino/Roulette'
 import { CoinFlip, OverUnder, WheelGame } from './pages/casino/SmallGames'
 
@@ -37,6 +47,7 @@ export function App() {
     <ToastProvider>
       <AuthProvider>
         <Background />
+        <JackpotWatcher />
         <HashRouter>
           <Routes>
             <Route path="/login" element={<Login />} />
@@ -44,6 +55,15 @@ export function App() {
             <Route path="/casino" element={<Guard nav><Casino /></Guard>} />
             <Route path="/casino/slots" element={<Guard><Slots /></Guard>} />
             <Route path="/casino/deluxe" element={<Guard><DeluxeSlots /></Guard>} />
+            <Route path="/casino/crash" element={<Guard><Crash /></Guard>} />
+            <Route path="/casino/mines" element={<Guard><Mines /></Guard>} />
+            <Route path="/casino/plinko" element={<Guard><Plinko /></Guard>} />
+            <Route path="/casino/hilo" element={<Guard><HiLo /></Guard>} />
+            <Route path="/casino/blackjack" element={<Guard><Blackjack /></Guard>} />
+            <Route path="/casino/dicepoker" element={<Guard><DicePoker /></Guard>} />
+            <Route path="/casino/scratch" element={<Guard><Scratch /></Guard>} />
+            <Route path="/casino/duel" element={<Guard><CoinDuel /></Guard>} />
+            <Route path="/casino/bears" element={<Guard><BearRace /></Guard>} />
             <Route path="/casino/roulette" element={<Guard><Roulette /></Guard>} />
             <Route path="/casino/wheel" element={<Guard><WheelGame /></Guard>} />
             <Route path="/casino/overunder" element={<Guard><OverUnder /></Guard>} />
