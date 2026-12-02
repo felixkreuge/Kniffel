@@ -31,6 +31,7 @@ export interface Game {
   created_at: string
   updated_at: string
   finished_at: string | null
+  max_players: number
 }
 
 export interface GamePlayer {
@@ -43,6 +44,7 @@ export interface GamePlayer {
   dice?: number[]
   held?: boolean[]
   roll_no?: number
+  forfeited?: boolean
   reward?: { coins: number; xp: number; levelUp?: number | null; levelBonus?: number; note?: string } | null
   profiles?: Profile
 }

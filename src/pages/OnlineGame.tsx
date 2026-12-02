@@ -253,6 +253,11 @@ export function OnlineGame() {
     const { error } = await supabase.rpc('forfeit_game', { p_game: game!.id })
     if (error) toast(errText(error), 'error')
     else if (game!.status === 'waiting' || game!.mode === 'solo') nav('/')
+    else if (players.filter((p) => !p.forfeited).length > 2) { toast('Du hast aufgegeben – die anderen spielen weiter 🏳️'); nav('/') }
+  }
+  const startGame = async () => {
+    const { error } = await supabase.rpc('start_game', { p_game: game!.id })
+    if (error) toast(errText(error), 'error')
   }
   const rematch = async () => {
     const { data, error } = await supabase.rpc('rematch', { p_game: game!.id })
@@ -279,14 +284,17 @@ export function OnlineGame() {
     level: levelFor(p.profiles?.xp ?? 0),
     online: p.user_id !== me && game.mode !== 'solo' ? online.has(p.user_id) : undefined,
     hidden: isAsync && p.user_id !== me && game.status === 'playing' && myFilled < 13,
+    forfeited: p.forfeited,
   }))
+  const curName = players.find((p) => p.user_id === game.current_player)?.profiles?.display_name ?? 'Gegner'
+  const group = players.length > 2
 
-  if (game.status === 'waiting') return <WaitingRoom game={game} onCancel={forfeit} />
+  if (game.status === 'waiting') return <WaitingRoom game={game} players={players} me={me} onCancel={forfeit} onStart={startGame} />
 
   const top = (
     <TopBar
       back="/"
-      title={<span className="text-base">{game.mode === 'solo' ? 'Solo-Training' : `${isAsync ? '⏳' : '🔴'} vs ${opp?.profiles?.display_name ?? '…'}`}</span>}
+      title={<span className="text-base">{game.mode === 'solo' ? 'Solo-Training' : `${isAsync ? '⏳' : '🔴'} ${group ? `${players.length}er-Runde` : `vs ${opp?.profiles?.display_name ?? '…'}`}`}</span>}
       right={
         <button type="button" aria-label="Menü" data-testid="menu" onClick={() => setMenu(true)} className="h-10 px-3 rounded-full glass font-black">
           {game.mode === 'duel' ? '😎' : '⋯'}
@@ -328,7 +336,7 @@ export function OnlineGame() {
         onScore={score}
         top={top}
         banner={bannerEl}
-        waitingText={game.status === 'finished' ? 'Spiel vorbei' : isAsync ? 'Fertig ✓' : `${opp?.profiles?.display_name ?? 'Gegner'} ist dran`}
+        waitingText={game.status === 'finished' ? 'Spiel vorbei' : isAsync ? 'Fertig ✓' : `${curName} ist dran`}
         onChat={game.mode !== 'solo' ? () => setMenu(true) : undefined}
       />
 
@@ -374,8 +382,10 @@ export function OnlineGame() {
               <div className="font-mono font-black text-5xl text-gold">{mine?.total ?? 0}</div>
               <div className="text-muted">Punkte</div>
               <div className="mt-4 rounded-2xl bg-white/5 p-3 text-sm">
-                <b>{opp?.profiles?.display_name}</b> ist bei <b>{Object.keys(opp?.scores ?? {}).length}/13</b> Feldern.<br />
-                Sobald er fertig ist, gibt’s die Auflösung – hier und auf der Startseite.
+                {players.filter((p) => p.user_id !== me).map((p) => (
+                  <div key={p.user_id}><b>{p.profiles?.display_name}</b>: {p.forfeited ? 'aufgegeben 🏳️' : `${Object.keys(p.scores ?? {}).length}/13 Felder`}</div>
+                ))}
+                <div className="mt-1 text-muted">Sobald alle fertig sind, gibt’s die Auflösung – hier und auf der Startseite.</div>
               </div>
               <button onClick={() => nav('/')} className="w-full h-14 mt-5 rounded-2xl btn-primary font-black text-lg">Zur Startseite</button>
             </motion.div>
@@ -389,33 +399,56 @@ export function OnlineGame() {
   )
 }
 
-function WaitingRoom({ game, onCancel }: { game: Game; onCancel: () => void }) {
+function WaitingRoom({ game, players, me, onCancel, onStart }: { game: Game; players: GamePlayer[]; me: string; onCancel: () => void; onStart: () => void }) {
   const { profile } = useAuth()
   const toast = useToast()
   const url = `${location.origin}${location.pathname}#/join/${game.code}`
-  const text = `🎲 Kniffel-Duell! Komm rein: ${url} (Code ${game.code})`
+  const group = game.max_players > 2
+  const text = `🎲 Kniffel-${group ? 'Runde' : 'Duell'}! Komm rein: ${url} (Code ${game.code})`
+  const isHost = game.created_by === me
   const share = async () => {
     try {
-      if (navigator.share) await navigator.share({ title: 'Kniffel-Duell', text })
+      if (navigator.share) await navigator.share({ title: 'Kniffel', text })
       else { await navigator.clipboard.writeText(text); toast('Link kopiert 📋', 'good') }
     } catch { /* abgebrochen */ }
   }
   return (
-    <div className="h-dvh max-w-md mx-auto flex flex-col">
-      <TopBar back="/" title="Warte auf deinen Kumpel" />
-      <div className="flex-1 flex flex-col items-center justify-center px-6 gap-6 text-center">
-        <Cup id={profile!.cup} size={110} shaking />
+    <div className="min-h-dvh max-w-md mx-auto flex flex-col">
+      <TopBar back="/" title={group ? `Warteraum · ${players.length}/${game.max_players}` : 'Warte auf deinen Kumpel'} />
+      <div className="flex-1 flex flex-col items-center justify-center px-6 gap-5 text-center pb-safe">
+        <Cup id={profile!.cup} size={group ? 80 : 110} shaking />
         <div>
           <div className="text-sm text-muted font-semibold">Spielcode</div>
           <div className="font-mono font-black text-7xl tracking-[.15em] text-glow" data-testid="game-code">{game.code}</div>
         </div>
-        <p className="text-muted text-sm">Dein Kumpel gibt den Code auf der Startseite ein – oder öffnet einfach den Link. Sobald er drin ist, geht’s los.</p>
+        {group && (
+          <div className="w-full glass rounded-2xl p-3 flex flex-col gap-1.5" data-testid="lobby">
+            {Array.from({ length: game.max_players }, (_, i) => players[i]).map((p, i) => (
+              <div key={i} className={`flex items-center gap-2 rounded-xl px-2 py-1.5 ${p ? 'bg-white/8' : 'border border-dashed border-white/15'}`}>
+                <span className={`w-7 h-7 rounded-full grid place-items-center text-sm font-black ${p ? 'bg-hertha' : 'bg-white/5 text-muted'}`}>{p ? p.profiles?.display_name?.[0]?.toUpperCase() : i + 1}</span>
+                <span className={`flex-1 text-left text-sm font-bold ${p ? '' : 'text-muted font-normal'}`}>
+                  {p ? `${p.profiles?.display_name}${p.user_id === game.created_by ? ' 👑' : ''}${p.user_id === me ? ' (du)' : ''}` : 'frei …'}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="text-muted text-sm">
+          {group ? (isHost ? 'Teil den Code. Du kannst starten, sobald mindestens einer drin ist – bei vollem Tisch geht’s automatisch los.' : 'Warte, bis der Gastgeber startet …')
+            : 'Dein Kumpel gibt den Code auf der Startseite ein – oder öffnet einfach den Link. Sobald er drin ist, geht’s los.'}
+        </p>
         <div className="w-full flex flex-col gap-2">
+          {group && isHost && (
+            <motion.button whileTap={{ scale: 0.97 }} disabled={players.length < 2} onClick={onStart} data-testid="start-game"
+              className="h-14 rounded-2xl btn-gold font-black text-lg disabled:opacity-40">
+              {players.length < 2 ? 'Warte auf Mitspieler …' : `Jetzt starten (${players.length} Spieler)`}
+            </motion.button>
+          )}
           <motion.button whileTap={{ scale: 0.97 }} onClick={share} className="h-14 rounded-2xl btn-white font-black text-lg">Link teilen</motion.button>
           <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" className="h-14 rounded-2xl bg-[#25d366] text-[#053d1c] font-black text-lg grid place-items-center">
             Per WhatsApp schicken
           </a>
-          <button onClick={onCancel} className="h-12 text-muted font-semibold">Abbrechen</button>
+          <button onClick={onCancel} className="h-12 text-muted font-semibold">{isHost ? 'Abbrechen' : 'Verlassen'}</button>
         </div>
       </div>
     </div>
@@ -427,7 +460,9 @@ function GameOver({ game, players, me, onRematch, onHome }: { game: Game; player
   const won = game.winner === me
   const mine = players.find((p) => p.user_id === me)
   const draw = game.mode === 'duel' && game.status === 'finished' && !game.winner
-  const title = game.status === 'aborted' ? 'Abgebrochen' : game.mode === 'solo' ? 'Training vorbei' : draw ? 'Unentschieden!' : won ? 'SIEG! 🏆' : 'Verloren 😤'
+  const rank = sorted.findIndex((p) => p.user_id === me) + 1
+  const title = game.status === 'aborted' ? 'Abgebrochen' : game.mode === 'solo' ? 'Training vorbei' : draw ? 'Unentschieden!' : won ? 'SIEG! 🏆'
+    : players.length > 2 && !mine?.forfeited ? `Platz ${rank} von ${players.length}` : 'Verloren 😤'
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/85 backdrop-blur-md grid place-items-center px-6">
       <motion.div initial={{ scale: 0.8, y: 30 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', damping: 15 }} className="w-full max-w-sm glass rounded-[28px] p-6 text-center">
@@ -438,7 +473,7 @@ function GameOver({ game, players, me, onRematch, onHome }: { game: Game; player
             const t = totals(p.scores, p.kniffel_bonus)
             return (
               <div key={p.user_id} className={`rounded-2xl p-3 flex items-center gap-3 ${i === 0 && !draw ? 'bg-gold/15 border border-gold/40' : 'bg-white/5'}`}>
-                <span className="text-xl">{i === 0 && !draw ? '👑' : '🎲'}</span>
+                <span className="text-xl">{p.forfeited ? '🏳️' : i === 0 && !draw ? '👑' : i === 1 ? '🥈' : i === 2 ? '🥉' : '🎲'}</span>
                 <span className="flex-1 text-left font-bold">{p.user_id === me ? 'Du' : p.profiles?.display_name}</span>
                 <span className="text-[11px] text-muted">{t.bonus ? 'Bonus ✓' : ''}</span>
                 <span className="font-mono text-2xl font-black">{p.total}</span>

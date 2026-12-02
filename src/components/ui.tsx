@@ -1,5 +1,6 @@
-import { ReactNode, createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { AnimatePresence, animate, motion, useMotionValue } from 'framer-motion'
+import { createPortal } from 'react-dom'
 import { NavLink, useNavigate } from 'react-router-dom'
 
 export function TopBar({ title, back, right }: { title?: ReactNode; back?: string | boolean; right?: ReactNode }) {
@@ -37,31 +38,68 @@ export function Logo({ size = 'lg' }: { size?: 'lg' | 'sm' }) {
 }
 
 export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: ReactNode; title?: string }) {
+  // Eigene Wisch-Logik (zuverlässig auf iOS/Android): Griff-Leiste runterziehen schließt
+  const y = useMotionValue(0)
+  const start = useRef<{ y: number; t: number } | null>(null)
+  const onDown = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest('button')) return // ✕ normal antippbar
+    start.current = { y: e.clientY, t: Date.now() }
+    ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
+  }
+  const onMove = (e: React.PointerEvent) => {
+    if (!start.current) return
+    y.set(Math.max(0, e.clientY - start.current.y))
+  }
+  const onUp = (e: React.PointerEvent) => {
+    if (!start.current) return
+    const dy = e.clientY - start.current.y
+    const v = dy / Math.max(1, Date.now() - start.current.t)
+    start.current = null
+    if (dy > 90 || (dy > 30 && v > 0.6)) onClose()
+    else animate(y, 0, { type: 'spring', stiffness: 400, damping: 30 })
+  }
+  useEffect(() => { if (open) y.set(0) }, [open, y])
   useEffect(() => {
     if (!open) return
     const h = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', h)
-    return () => window.removeEventListener('keydown', h)
+    // Hintergrund nicht mitscrollen
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { window.removeEventListener('keydown', h); document.body.style.overflow = prev }
   }, [open, onClose])
-  return (
+  // Portal: direkt an <body>, damit kein animierter Elternteil das Fenster verschiebt
+  return createPortal(
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+        <motion.div className="fixed inset-0 z-[55]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} data-testid="sheet-backdrop" />
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-            className="absolute bottom-0 inset-x-0 max-h-[88dvh] overflow-y-auto rounded-t-[28px] bg-[#04193a] border-t border-white/15 px-4 pt-3 pb-safe"
+            style={{ y }}
+            className="absolute bottom-0 inset-x-0 max-w-md mx-auto max-h-[88dvh] flex flex-col rounded-t-[28px] bg-[#04193a] border-t border-white/15"
           >
-            <div className="mx-auto w-10 h-1.5 rounded-full bg-white/25 mb-3" />
-            {title && <div className="text-xl font-black mb-3">{title}</div>}
-            {children}
+            {/* Griff-Leiste: hier runterwischen */}
+            <div onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} className="shrink-0 px-4 pt-3 pb-2 cursor-grab touch-none select-none" data-testid="sheet-handle">
+              <div className="mx-auto w-12 h-1.5 rounded-full bg-white/30 mb-2" />
+              <div className="flex items-center gap-2 min-h-8">
+                <div className="flex-1 text-xl font-black">{title}</div>
+                <button type="button" onClick={onClose} aria-label="Schließen" data-testid="sheet-close"
+                  className="w-9 h-9 rounded-full bg-white/10 grid place-items-center text-lg font-black">✕</button>
+              </div>
+            </div>
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-safe">{children}</div>
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   )
 }
 
@@ -148,8 +186,8 @@ export function BottomNav() {
 export function Page({ children, nav = true }: { children: ReactNode; nav?: boolean }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
       className={`min-h-dvh max-w-md mx-auto ${nav ? 'pb-28' : ''}`}
     >
       {children}

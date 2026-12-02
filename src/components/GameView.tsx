@@ -22,6 +22,7 @@ export interface PlayerView {
   online?: boolean
   /** Unabhängiges Duell: Punkte verdeckt, nur Fortschritt */
   hidden?: boolean
+  forfeited?: boolean
 }
 
 interface Props {
@@ -193,6 +194,7 @@ export function GameView(p: Props) {
   }
 
   const t = totals(viewed.scores, viewed.bonus)
+  const compact = p.players.length > 2
   const showDice = p.rollNo > 0
   const openCount = 13 - Object.keys(viewed.scores).length
   const anyHeld = showDice && p.held.some(Boolean)
@@ -359,6 +361,7 @@ export function GameView(p: Props) {
 
       {/* Spieler */}
       <div className="px-3 pb-safe pt-2 flex items-center gap-2 border-t border-white/10 bg-night/40 backdrop-blur">
+        <div className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto no-scrollbar p-1.5 -m-1">
         {p.players.map((pl, i) => {
           const active = pl.id === p.currentId
           const viewing = pl.id === viewed.id
@@ -367,11 +370,11 @@ export function GameView(p: Props) {
               key={pl.id}
               type="button"
               onClick={() => { if (!pl.hidden) setViewId(pl.id) }}
-              className={`flex items-center gap-2 rounded-full pr-3 p-1 min-w-0 transition-colors ${viewing ? 'bg-white/12' : ''}`}
+              className={`shrink-0 flex items-center transition-colors ${compact ? 'flex-col gap-0.5 rounded-2xl px-1.5 py-1' : 'gap-2 rounded-full pr-3 p-1 min-w-0'} ${viewing ? 'bg-white/12' : ''}`}
               aria-label={`Blatt von ${pl.name}`}
             >
-              <span className={`relative w-11 h-11 shrink-0 rounded-full bg-gradient-to-br ${AVATAR_BG[i % 4]} grid place-items-center font-black text-lg ${active ? 'ring-[3px] ring-cyan pulse-ring' : 'ring-2 ring-white/20'}`}>
-                {pl.name[0]?.toUpperCase()}
+              <span className={`relative ${compact ? 'w-9 h-9 text-base' : 'w-11 h-11 text-lg'} shrink-0 rounded-full bg-gradient-to-br ${AVATAR_BG[i % 4]} grid place-items-center font-black ${active ? 'ring-[3px] ring-cyan pulse-ring' : 'ring-2 ring-white/20'} ${pl.forfeited ? 'opacity-40 grayscale' : ''}`}>
+                {pl.forfeited ? '🏳️' : pl.name[0]?.toUpperCase()}
                 {pl.level !== undefined && (
                   <span className="absolute -bottom-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-gold text-night text-[10px] font-black grid place-items-center">{pl.level}</span>
                 )}
@@ -379,16 +382,16 @@ export function GameView(p: Props) {
                   <span className={`absolute -top-0.5 -left-0.5 w-3 h-3 rounded-full border-2 border-night ${pl.online ? 'bg-win' : 'bg-white/30'}`} />
                 )}
               </span>
-              <span className="min-w-0 text-left">
-                <span className="block text-[11px] text-muted font-semibold truncate max-w-[80px]">{pl.name}</span>
-                <span className="block font-mono font-black text-lg leading-none" data-testid={`total-${pl.id}`}>
+              <span className={`min-w-0 ${compact ? 'text-center' : 'text-left'}`}>
+                <span className={`block text-[11px] text-muted font-semibold truncate ${compact ? 'max-w-[52px] text-[10px] leading-tight' : 'max-w-[80px]'}`}>{pl.name}</span>
+                <span className={`block font-mono font-black leading-none ${compact ? "text-sm" : "text-lg"}`} data-testid={`total-${pl.id}`}>
                   {pl.hidden ? <span className="text-sm">🔒 {Object.keys(pl.scores).length}/13</span> : totals(pl.scores, pl.bonus).total}
                 </span>
               </span>
             </button>
           )
         })}
-        <div className="flex-1" />
+        </div>
         <span className="text-[11px] font-bold text-muted whitespace-nowrap">Runde {Math.min(p.round, 13)}/13</span>
         {p.onChat && (
           <button type="button" aria-label="Reaktion senden" onClick={p.onChat} className="w-11 h-11 rounded-full glass grid place-items-center text-xl">💬</button>

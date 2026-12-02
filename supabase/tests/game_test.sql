@@ -321,3 +321,87 @@ select t_assert((select mode = 'async' and current_player is null from games whe
 insert into t_ctx values ('asc', create_game('async'));
 select t_assert((select status = 'waiting' and code is not null from games where id = (select v::uuid from t_ctx where k = 'asc')), 'async per Code');
 reset role;
+
+-- ════════ Gruppen bis 6 ════════
+insert into auth.users(id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000d', 'dora@k.test', '{"username":"dora"}'),
+  ('00000000-0000-0000-0000-00000000000e', 'emil@k.test', '{"username":"emil"}');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select t_expect_error($$select create_group_game('duel', null, array['00000000-0000-0000-0000-00000000000a']::uuid[])$$, 'selbst');
+select t_expect_error($$select create_group_game('duel', null, null, 7)$$, '2 bis 6');
+-- Viererrunde per Code: Ersteller wartet, andere treten bei, Start per Knopf
+insert into t_ctx values ('grp', create_group_game('duel', null, null, 4));
+reset role;
+insert into t_ctx values ('grpcode', (select code from games where id = (select v::uuid from t_ctx where k = 'grp')));
+set role authenticated;
+select t_expect_error($$select start_game((select v::uuid from t_ctx where k = 'grp'))$$, 'Mindestens 2');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select join_game((select v from t_ctx where k = 'grpcode'));
+select t_assert((select status from games where id = (select v::uuid from t_ctx where k = 'grp')) = 'waiting', 'Gruppe wartet weiter');
+select t_expect_error($$select start_game((select v::uuid from t_ctx where k = 'grp'))$$, 'Nur der Ersteller');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select join_game((select v from t_ctx where k = 'grpcode'));
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', false);
+select join_game((select v from t_ctx where k = 'grpcode'));
+select t_assert((select status from games where id = (select v::uuid from t_ctx where k = 'grp')) = 'playing', 'voll = startet automatisch');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000e', false);
+select t_expect_error($$select join_game((select v from t_ctx where k = 'grpcode'))$$, 'nicht gefunden');
+reset role;
+select t_assert((select count(*) = 4 and count(distinct seat) = 4 from game_players where game_id = (select v::uuid from t_ctx where k = 'grp')), '4 Plätze');
+
+-- Komplett durchspielen: Reihenfolge reihum, Carl gibt mittendrin auf
+do $$
+declare g uuid := (select v::uuid from t_ctx where k = 'grp'); cur uuid; prev_seat int; seat_now int; cat text; i int := 0; n int;
+begin
+  loop
+    select current_player into cur from games where id = g;
+    exit when cur is null;
+    i := i + 1; if i > 80 then raise exception 'Endlosschleife'; end if;
+    select seat into seat_now from game_players where game_id = g and user_id = cur;
+    if prev_seat is not null and i < 9 then
+      perform t_assert(seat_now = (prev_seat + 1) % 4 or (i > 6), 'reihum: ' || prev_seat || '→' || seat_now);
+    end if;
+    prev_seat := seat_now;
+    perform set_config('request.jwt.claim.sub', cur::text, true);
+    execute 'set local role authenticated';
+    if i = 6 and cur = '00000000-0000-0000-0000-00000000000c' then
+      perform forfeit_game(g);
+    elsif i = 6 then
+      -- Carl gibt auf, obwohl er nicht dran ist
+      perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', true);
+      perform forfeit_game(g);
+      perform set_config('request.jwt.claim.sub', cur::text, true);
+      perform roll_dice(g);
+      select c into cat from unnest(kniffel_categories()) c where not exists (select 1 from game_players where game_id = g and user_id = cur and scores ? c) limit 1;
+      perform score_category(g, cat);
+    else
+      perform roll_dice(g);
+      select c into cat from unnest(kniffel_categories()) c where not exists (select 1 from game_players where game_id = g and user_id = cur and scores ? c) limit 1;
+      perform score_category(g, cat);
+    end if;
+    execute 'reset role';
+  end loop;
+  select count(*) into n from game_players where game_id = g and forfeited;
+  perform t_assert(n = 1, 'einer aufgegeben');
+end $$;
+select t_assert((select status from games where id = (select v::uuid from t_ctx where k = 'grp')) = 'finished', 'Gruppe fertig');
+select t_assert((select count(*) from rolls r where r.game_id = (select v::uuid from t_ctx where k = 'grp') and r.user_id = '00000000-0000-0000-0000-00000000000c') < 13, 'Carl nach Aufgabe übersprungen');
+select t_assert((select bool_and(reward is not null) from game_players where game_id = (select v::uuid from t_ctx where k = 'grp')), 'alle bewertet');
+select t_assert((select (reward->>'coins')::int from game_players where game_id = (select v::uuid from t_ctx where k = 'grp') and forfeited) = 0, 'Aufgeber bekommt nichts');
+select t_assert((select winner is null or winner <> '00000000-0000-0000-0000-00000000000c' from games where id = (select v::uuid from t_ctx where k = 'grp')), 'Aufgeber gewinnt nicht');
+
+-- Direkt mit 5 Freunden (unabhängig) + Revanche mit allen
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+insert into t_ctx values ('g6', create_group_game('async', null, array['00000000-0000-0000-0000-00000000000b','00000000-0000-0000-0000-00000000000c','00000000-0000-0000-0000-00000000000d','00000000-0000-0000-0000-00000000000e']::uuid[]));
+select t_assert((select status = 'playing' and current_player is null and max_players = 5 from games where id = (select v::uuid from t_ctx where k = 'g6')), '5er unabhängig startet');
+select t_assert((select count(*) from game_players where game_id = (select v::uuid from t_ctx where k = 'g6')) = 5, '5 Spieler');
+reset role;
+-- Revanche der 4er-Runde nimmt alle mit
+set role authenticated;
+insert into t_ctx values ('grp2', rematch((select v::uuid from t_ctx where k = 'grp')));
+select t_assert((select count(*) from game_players where game_id = (select v::uuid from t_ctx where k = 'grp2')) = 4, 'Revanche mit allen 4');
+select t_assert((select current_player is not null from games where id = (select v::uuid from t_ctx where k = 'grp2')), 'Revanche live hat Startspieler');
+select t_assert(jsonb_array_length(player_stats()->'opponents') >= 3, 'Stats: mehrere Gegner');
+reset role;

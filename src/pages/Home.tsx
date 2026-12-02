@@ -25,6 +25,8 @@ export function Home() {
   const toast = useToast()
   const [games, setGames] = useState<GameRow[]>([])
   const [rules, setRules] = useState<Rules>(loadRules)
+  const [maxPlayers, setMaxPlayers] = useState(2)
+  const [picked, setPicked] = useState<{ id: string; name: string }[]>([])
   const [duelMode, setDuelMode] = useState<'duel' | 'async'>(() => { try { return localStorage.getItem('kniffel-duelmode') === 'async' ? 'async' : 'duel' } catch { return 'duel' } })
   useEffect(() => { try { localStorage.setItem('kniffel-duelmode', duelMode) } catch { /* egal */ } }, [duelMode])
   const [sheet, setSheet] = useState<null | 'duel' | 'challenge'>(null)
@@ -85,6 +87,14 @@ export function Home() {
     if (error) throw error
     nav(`/game/${data}`)
   })
+  const createGroup = (mode: 'duel' | 'async', opponents: string[], max = 6) => run(async () => {
+    const { data, error } = await supabase.rpc('create_group_game', { p_mode: mode, p_rules: rules, p_opponents: opponents.length ? opponents : null, p_max: max })
+    if (error) throw error
+    setPicked([])
+    nav(`/game/${data}`)
+  })
+  const togglePick = (f: { id: string; name: string }) => setPicked((ps) =>
+    ps.some((p) => p.id === f.id) ? ps.filter((p) => p.id !== f.id) : ps.length >= 5 ? ps : [...ps, f])
   const join = () => run(async () => {
     const { data, error } = await supabase.rpc('join_game', { p_code: code })
     if (error) throw error
@@ -152,6 +162,7 @@ export function Home() {
             <div className="flex flex-col gap-2">
               {games.map((g) => {
                 const opp = g.game_players.find((p) => p.user_id !== me)
+                const n = g.game_players.length
                 const mine = g.game_players.find((p) => p.user_id === me)
                 const turn = isMyTurn(g)
                 return (
@@ -166,11 +177,12 @@ export function Home() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="font-bold truncate">
-                        {g.mode === 'solo' ? 'Solo-Training' : g.status === 'waiting' ? `Wartet auf Kumpel · ${g.code}` : `${g.mode === 'async' ? 'Unabhängig' : 'Live'} vs ${opp?.profiles.display_name ?? '?'}`}
+                        {g.mode === 'solo' ? 'Solo-Training' : g.status === 'waiting' ? `Wartet auf ${g.max_players > 2 ? 'Mitspieler' : 'Kumpel'} · ${g.code}` : `${g.mode === 'async' ? 'Unabhängig' : 'Live'} ${n > 2 ? `· ${n}er-Runde` : `vs ${opp?.profiles.display_name ?? '?'}`}`}
                       </div>
                       <div className="text-xs text-muted">
                         {g.mode === 'async' && opp
-                          ? `Du ${filled(g, me)}/13 · ${opp.profiles.display_name} ${filled(g, opp.user_id)}/13 · Punkte verdeckt`
+                          ? (n > 2 ? `Du ${filled(g, me)}/13 · ${g.game_players.filter((p) => p.user_id !== me && filled(g, p.user_id) === 13).length}/${n - 1} Gegner fertig` : `Du ${filled(g, me)}/13 · ${opp.profiles.display_name} ${filled(g, opp.user_id)}/13 · Punkte verdeckt`)
+                          : n > 2 ? `Runde ${Math.min(g.round, 13)}/13 · ${g.game_players.map((p) => p.profiles.display_name).join(', ')}`
                           : `Runde ${Math.min(g.round, 13)}/13 · ${mine?.total ?? 0}${opp ? ` : ${opp.total}` : ''} Punkte`}
                       </div>
                     </div>
@@ -203,17 +215,27 @@ export function Home() {
         </button>
       </div>
 
-      <Sheet open={sheet === 'duel'} onClose={() => setSheet(null)} title="Duell mit Code">
-        <p className="text-sm text-muted mb-2">Du bekommst einen 4-stelligen Code – schick ihn deinem Kumpel (oder teil den Link direkt per WhatsApp).</p>
+      <Sheet open={sheet === 'duel'} onClose={() => setSheet(null)} title="Spiel mit Code">
+        <p className="text-sm text-muted mb-2">Du bekommst einen 4-stelligen Code – schick ihn deinen Kumpels (oder teil den Link direkt per WhatsApp).</p>
         <ModePicker mode={duelMode} setMode={setDuelMode} />
+        <div className="mb-3">
+          <div className="text-sm font-bold mb-1.5">Wie viele Spieler?</div>
+          <div className="flex gap-1.5">
+            {[2, 3, 4, 5, 6].map((n) => (
+              <button key={n} type="button" onClick={() => setMaxPlayers(n)} data-testid={`players-${n}`}
+                className={`flex-1 h-11 rounded-xl font-black ${maxPlayers === n ? 'bg-gold text-night' : 'bg-white/10'}`}>{n}</button>
+            ))}
+          </div>
+          {maxPlayers > 2 && <div className="text-[11px] text-muted mt-1">Du startest die Runde, sobald alle drin sind (oder früher).</div>}
+        </div>
         <RulesBox rules={rules} setRules={setRules} />
-        <motion.button whileTap={{ scale: 0.97 }} disabled={busy} onClick={() => create(duelMode)} data-testid="create-duel" className="w-full h-14 mt-4 rounded-2xl btn-primary font-black text-lg">
+        <motion.button whileTap={{ scale: 0.97 }} disabled={busy} onClick={() => createGroup(duelMode, [], maxPlayers)} data-testid="create-duel" className="w-full h-14 mt-4 rounded-2xl btn-primary font-black text-lg">
           Spiel erstellen
         </motion.button>
       </Sheet>
 
       <Sheet open={sheet === 'challenge'} onClose={() => setSheet(null)} title="Kumpel herausfordern">
-        <p className="text-sm text-muted mb-3">Das Spiel startet sofort – er bekommt’s direkt angezeigt.</p>
+        <p className="text-sm text-muted mb-3">Wähl bis zu 5 Kumpels – das Spiel startet sofort, alle bekommen’s direkt angezeigt.</p>
         <ModePicker mode={duelMode} setMode={setDuelMode} />
         <input
           value={q}
@@ -225,16 +247,32 @@ export function Home() {
         />
         <div className="flex flex-col gap-2 mt-3">
           {(q.trim().length >= 2 ? found.map((f) => ({ id: f.id, name: f.display_name })) : recent).map((f) => (
-            <button key={f.id} disabled={busy} onClick={() => create(duelMode, f.id)} data-testid={`challenge-${f.name}`} className="glass rounded-2xl p-3 flex items-center gap-3">
+            <button key={f.id} disabled={busy} onClick={() => togglePick(f)} data-testid={`challenge-${f.name}`}
+              className={`glass rounded-2xl p-3 flex items-center gap-3 ${picked.some((x) => x.id === f.id) ? 'ring-2 ring-cyan' : ''}`}>
               <span className="w-9 h-9 rounded-full bg-hertha grid place-items-center font-black">{f.name[0]?.toUpperCase()}</span>
               <span className="flex-1 text-left font-bold">{f.name}</span>
-              <span className="text-cyan font-black text-sm">⚔️ Los</span>
+              <span className={`w-7 h-7 rounded-full grid place-items-center font-black text-sm ${picked.some((x) => x.id === f.id) ? 'bg-cyan text-night' : 'bg-white/10'}`}>
+                {picked.some((x) => x.id === f.id) ? '✓' : '+'}
+              </span>
             </button>
           ))}
           {q.trim().length >= 2 && found.length === 0 && <div className="text-sm text-muted text-center py-3">Niemand gefunden</div>}
           {q.trim().length < 2 && recent.length === 0 && <div className="text-sm text-muted text-center py-3">Tipp den Namen deines Kumpels ein</div>}
         </div>
         <div className="mt-4"><RulesBox rules={rules} setRules={setRules} /></div>
+        <div className="sticky bottom-0 pt-3 pb-1 bg-gradient-to-t from-[#04193a] via-[#04193a] to-transparent">
+          {picked.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mb-2">
+              {picked.map((p) => (
+                <button key={p.id} onClick={() => togglePick(p)} className="text-xs font-bold bg-cyan/20 border border-cyan/50 rounded-full px-2.5 py-1">{p.name} ✕</button>
+              ))}
+            </div>
+          )}
+          <motion.button whileTap={{ scale: 0.97 }} disabled={busy || picked.length === 0} onClick={() => createGroup(duelMode, picked.map((p) => p.id))}
+            data-testid="challenge-go" className="w-full h-14 rounded-2xl btn-primary font-black text-lg disabled:opacity-40">
+            {picked.length === 0 ? 'Kumpels auswählen' : picked.length === 1 ? `⚔️ Los gegen ${picked[0].name}` : `⚔️ Los – ${picked.length + 1}er-Runde`}
+          </motion.button>
+        </div>
       </Sheet>
     </Page>
   )

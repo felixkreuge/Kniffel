@@ -49,6 +49,7 @@ test('Login, Kabine, Herausforderung, Aufgeben, Logout/Login', async ({ browser 
   await A.page.getByTestId('challenge-btn').click()
   await A.page.getByTestId('search-user').fill(nameB.slice(0, 6))
   await A.page.getByTestId(`challenge-${nameB}`).click()
+  await A.page.getByTestId('challenge-go').click()
   await expect(A.page.getByTestId('roll')).toBeVisible()
   await expect(B.page.getByText(`${nameA} fordert dich heraus`)).toBeVisible()
   await expect(B.page.getByText(`vs ${nameA}`)).toBeVisible()
