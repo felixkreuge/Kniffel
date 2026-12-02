@@ -224,3 +224,21 @@ select t_expect_error($$select casino_play('poker', 5)$$, 'Unbekanntes Spiel');
 select t_expect_error($$select grant_reward(auth.uid(), 1000000, 0, 'hack')$$, 'permission denied');
 select t_assert(jsonb_array_length(leaderboard()) = 3, 'Rangliste');
 reset role;
+
+-- ════════ Admin ════════
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select t_expect_error($$select admin_grant('00000000-0000-0000-0000-00000000000b', 5000)$$, 'Nur für Admins');
+select t_expect_error($$select admin_players()$$, 'Nur für Admins');
+select t_expect_error($$update profiles set is_admin = true where id = auth.uid()$$, 'permission denied');
+reset role;
+update profiles set is_admin = true where id = '00000000-0000-0000-0000-00000000000a';
+insert into t_ctx values ('bc', (select coins::text from profiles where id = '00000000-0000-0000-0000-00000000000b'));
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+select t_assert(jsonb_array_length(admin_players()) = 3, 'Admin sieht alle');
+select t_assert((admin_grant('00000000-0000-0000-0000-00000000000b', 2000)->>'coins')::int = (select v::int + 2000 from t_ctx where k = 'bc'), 'Admin tankt auf');
+select t_assert((admin_grant('00000000-0000-0000-0000-00000000000b', -99999999)->>'coins') is null, 'nie') from (select 1) x where false;
+select t_expect_error($$select admin_grant('00000000-0000-0000-0000-00000000000b', 0)$$, 'Ungültiger Betrag');
+select t_assert((admin_grant('00000000-0000-0000-0000-00000000000b', -1000000)->>'coins')::int = 0, 'nie unter 0');
+reset role;

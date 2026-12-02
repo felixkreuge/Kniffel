@@ -109,6 +109,18 @@ export function GameView(p: Props) {
   // Overlay weg, sobald neu gewürfelt oder der Spieler wechselt
   useEffect(() => { if (p.rolling) setBigKniffel(false) }, [p.rolling])
 
+  // Becher-Animation: scoop = Würfel einsammeln + schütteln, pour = auskippen
+  const [phase, setPhase] = useState<'idle' | 'scoop' | 'pour'>('idle')
+  const rollStartKey = useRef(p.rollKey)
+  useEffect(() => {
+    if (p.rolling) { rollStartKey.current = p.rollKey; setPhase('scoop') }
+    else setPhase('idle')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.rolling])
+  useEffect(() => {
+    if (p.rolling && p.rollKey !== rollStartKey.current) setPhase('pour')
+  }, [p.rollKey, p.rolling])
+
   const isCurView = viewed.id === current.id
   const pots = isCurView && p.rollNo > 0 && !p.rolling ? potentials(p.dice, current.scores, p.rules) : {}
   const extra = p.rollNo > 0 ? extraBonusFor(p.dice, current.scores, p.rules) : 0
@@ -207,7 +219,20 @@ export function GameView(p: Props) {
                 <div className="absolute inset-0 rounded-[14px] bg-navy/70 border border-white/5" />
                 <motion.div
                   className="absolute inset-0"
-                  animate={{ opacity: showDice ? 1 : 0, y: p.held[i] && showDice ? -6 : 0, scale: p.held[i] && showDice ? 0.92 : 1 }}
+                  animate={
+                    (phase === 'scoop' && !p.held[i]) || (!showDice && phase !== 'pour')
+                      ? { opacity: 0, scale: 0.3, y: -70, x: (2 - i) * 34, rotate: (i - 2) * 25 } // in den Becher
+                      : p.held[i] && showDice
+                        ? { opacity: 1, scale: 0.92, y: -6, x: 0, rotate: 0 }
+                        : { opacity: 1, scale: 1, y: 0, x: 0, rotate: 0 }
+                  }
+                  transition={
+                    phase === 'scoop'
+                      ? { duration: 0.28, delay: i * 0.035, ease: 'easeIn' }
+                      : phase === 'pour'
+                        ? { type: 'spring', stiffness: 240, damping: 14, delay: 0.1 + i * 0.06 }
+                        : { type: 'spring', stiffness: 300, damping: 22 }
+                  }
                 >
                   <Die
                     value={v || 1}
@@ -227,6 +252,29 @@ export function GameView(p: Props) {
             ))}
           </div>
           <button type="button" aria-label="Regeln" onClick={() => setHelp(true)} className="absolute -top-3 -right-1 w-8 h-8 rounded-full bg-night border-2 border-white/40 font-black text-sm">?</button>
+          {/* Becher schwingt rein, schüttelt, kippt aus und fliegt raus */}
+          <AnimatePresence>
+            {phase !== 'idle' && (
+              <motion.div
+                key="cup"
+                data-testid="roll-cup"
+                className="absolute left-1/2 -top-[92px] z-20 pointer-events-none"
+                style={{ marginLeft: -48, transformOrigin: '50% 70%' }}
+                initial={{ x: 260, y: 30, rotate: 55, opacity: 0 }}
+                animate={
+                  phase === 'scoop'
+                    ? { x: 0, y: 0, rotate: 0, opacity: 1 }
+                    : { x: -30, y: 46, rotate: -125, opacity: 1 }
+                }
+                exit={{ x: -280, y: -30, rotate: -210, opacity: 0, transition: { duration: 0.45, ease: 'easeIn' } }}
+                transition={phase === 'scoop' ? { type: 'spring', stiffness: 210, damping: 17 } : { duration: 0.3, ease: 'easeOut' }}
+              >
+                <div className={phase === 'scoop' ? 'cup-shaking' : ''}>
+                  <Cup id={current.cup} size={96} />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* Summen + Würfeln */}
@@ -273,10 +321,10 @@ export function GameView(p: Props) {
               <div className="flex gap-1 items-end h-[58px]">
                 {[0, 1, 2].map((i) => {
                   const avail = i < rollsLeft
-                  const shaking = p.rolling && i === rollsLeft - (p.rollNo === 0 ? 1 : 0)
+                  const shaking = p.rolling && i === rollsLeft - 1
                   return (
                     <div key={i} className={`transition-opacity ${avail || shaking ? '' : 'opacity-20 grayscale'}`}>
-                      <Cup id={current.cup} size={36} shaking={shaking} />
+                      <Cup id={current.cup} size={36} />
                     </div>
                   )
                 })}

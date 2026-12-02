@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import { USER_DOMAIN } from '../config'
@@ -18,6 +18,8 @@ interface AuthCtx {
   /** Lokal ändern (z. B. Coins nach Casino-Spiel) */
   patchLocal: (patch: Partial<Profile>) => void
   refreshProfile: () => Promise<void>
+  /** Coins-Updates vom Server zurückhalten (z. B. während Casino-Animation) */
+  holdCoins: (on: boolean) => void
 }
 const Ctx = createContext<AuthCtx>(null as unknown as AuthCtx)
 export const useAuth = () => useContext(Ctx)
@@ -78,6 +80,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) { setProfile(before); throw error }
     setProfile(data as Profile)
   }
+  const coinHold = useRef(false)
+  const holdCoins = useCallback((on: boolean) => { coinHold.current = on }, [])
   const patchLocal = useCallback((patch: Partial<Profile>) => setProfile((p) => (p ? { ...p, ...patch } : p)), [])
   const refreshProfile = useCallback(async () => {
     const uid = session?.user.id
@@ -91,13 +95,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const ch = supabase
       .channel(`me-${uid}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${uid}` }, (p) => {
-        setProfile((old) => (old ? { ...old, ...(p.new as Profile) } : old))
+        const n = p.new as Profile
+        setProfile((old) => (old ? { ...old, ...n, coins: coinHold.current ? old.coins : n.coins } : old))
       })
       .subscribe()
     return () => { supabase.removeChannel(ch) }
   }, [uid])
 
   return (
-    <Ctx.Provider value={{ session, profile, loading, signIn, signUp, signOut, updateProfile, patchLocal, refreshProfile }}>{children}</Ctx.Provider>
+    <Ctx.Provider value={{ session, profile, loading, signIn, signUp, signOut, updateProfile, patchLocal, refreshProfile, holdCoins }}>{children}</Ctx.Provider>
   )
 }

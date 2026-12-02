@@ -58,11 +58,17 @@ export function OnlineGame() {
     gameRef.current = g
     const isNewRoll = prev && g.roll_no > 0 && (g.roll_no !== prev.roll_no || g.current_player !== prev.current_player) && g.last_move?.type === 'roll'
     if (fromRealtime && isNewRoll && g.last_move?.by !== me) {
-      // Gegner hat gewürfelt → animiert zeigen
+      // Gegner hat gewürfelt → erst einsammeln + schütteln, dann auskippen
       setRolling(true)
-      fx.roll()
-      setRollKey((k) => k + 1)
-      setTimeout(() => setRolling(false), ROLL_MS)
+      fx.shake()
+      setTimeout(() => {
+        fx.roll()
+        setRollKey((k) => k + 1)
+        setHeld(g.held)
+        setGame(gameRef.current ?? g)
+        setTimeout(() => setRolling(false), ROLL_MS)
+      }, 800)
+      return
     }
     if (prev && prev.current_player !== g.current_player) {
       if (g.current_player === me && g.status === 'playing' && g.mode === 'duel') fx.turn()
@@ -135,7 +141,7 @@ export function OnlineGame() {
     fx.shake()
     const t0 = Date.now()
     const { data, error } = await supabase.rpc('roll_dice', { p_game: game.id, p_held: game.roll_no === 0 ? null : held })
-    const wait = Math.max(0, 550 - (Date.now() - t0))
+    const wait = Math.max(0, 800 - (Date.now() - t0)) // Becher darf schütteln
     await new Promise((r) => setTimeout(r, wait))
     if (error) { toast(errText(error), 'error'); setRolling(false); busy.current = false; return }
     fx.roll()

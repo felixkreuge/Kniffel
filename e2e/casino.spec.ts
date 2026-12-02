@@ -39,7 +39,24 @@ test('Casino: Tagesrad, Slots, Roulette, Glücksrad, Über/Unter, Münzwurf', as
     expect(after, `${g}: Coins müssen sich ändern oder gleich bleiben, aber nie negativ`).toBeGreaterThanOrEqual(0)
     expect(Math.abs(after - before)).toBeLessThan(10_000)
   }
+  // Roulette: während das Rad dreht, ist nur der Einsatz weg – Gewinn erst nach dem Stopp
+  await A.page.goto('/#/casino/roulette')
+  await A.page.getByRole('button', { name: 'Löschen' }).click()
+  await A.page.waitForTimeout(1200) // Zähl-Animation abwarten
+  const b0 = await coins(A.page)
+  await A.page.getByTestId('bet-red').click()
+  await A.page.getByTestId('bet-black').click()
+  await A.page.getByTestId('spin').click()
+  await expect.poll(() => coins(A.page), { timeout: 2000 }).toBe(b0 - 10) // Einsatz weg
+  for (const wait of [800, 1000]) {
+    await A.page.waitForTimeout(wait)
+    expect(await coins(A.page), 'Coins verraten das Ergebnis nicht vorzeitig').toBe(b0 - 10)
+    await expect(A.page.getByTestId('roulette-result')).toBeEmpty()
+  }
+  await expect(A.page.getByTestId('roulette-result')).not.toBeEmpty({ timeout: 8000 })
+
   // Nach Reload stimmt der Kontostand mit dem Server überein
+  await A.page.waitForTimeout(1200) // Zähl-Animation abwarten
   const local = await coins(A.page)
   await A.page.reload()
   await expect.poll(() => coins(A.page)).toBe(local)

@@ -10,6 +10,7 @@ export interface Profile {
   xp: number
   background: string
   last_daily: string | null
+  is_admin?: boolean
 }
 
 export interface Game {

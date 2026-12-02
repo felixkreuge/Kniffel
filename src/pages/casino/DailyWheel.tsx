@@ -17,7 +17,7 @@ const SEGS: WheelSeg[] = PRIZES.map((p, i) => ({
 export const berlinToday = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date())
 
 export function DailyWheelCard() {
-  const { profile, patchLocal } = useAuth()
+  const { profile, patchLocal, holdCoins } = useAuth()
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const [rot, setRot] = useState(0)
@@ -28,12 +28,14 @@ export function DailyWheelCard() {
   const spin = async () => {
     if (spinning) return
     setSpinning(true); setWon(null); fx.shake()
+    holdCoins(true)
     const { data, error } = await supabase.rpc('claim_daily')
-    if (error) { toast(errText(error), 'error'); setSpinning(false); return }
+    if (error) { holdCoins(false); toast(errText(error), 'error'); setSpinning(false); return }
     setRot((r) => nextRotation(r, data.segment, PRIZES.length))
     setTimeout(() => {
       setWon(data.amount)
       patchLocal({ coins: data.coins, last_daily: berlinToday() })
+      holdCoins(false)
       if (data.amount >= 250) fx.win(); else fx.score()
       if (data.levelUp) toast(`Level ${data.levelUp} erreicht! 🎉`, 'good')
       setSpinning(false)

@@ -56,7 +56,7 @@ export function LocalGame() {
       setRollKey((k) => k + 1)
       fx.roll()
       setTimeout(() => setRolling(false), ROLL_MS)
-    }, 450)
+    }, 750)
   }
 
   const doScore = (c: Category) => {

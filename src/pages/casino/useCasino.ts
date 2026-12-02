@@ -8,7 +8,7 @@ export interface CasinoResult { bet: number; payout: number; coins: number; [k: 
 
 /** Spielt serverseitig; Coins werden erst nach der Animation (revealAfter ms) angezeigt. */
 export function useCasino(game: string) {
-  const { profile, patchLocal } = useAuth()
+  const { profile, patchLocal, holdCoins } = useAuth()
   const toast = useToast()
   const [busy, setBusy] = useState(false)
   const [last, setLast] = useState<CasinoResult | null>(null)
@@ -16,13 +16,15 @@ export function useCasino(game: string) {
     if (busy) return null
     setBusy(true)
     setLast(null)
+    holdCoins(true) // Live-Updates erst nach der Animation zeigen
     const { data, error } = await supabase.rpc('casino_play', { p_game: game, p_bet: bet, p_params: params })
-    if (error) { toast(errText(error), 'error'); setBusy(false); return null }
+    if (error) { holdCoins(false); toast(errText(error), 'error'); setBusy(false); return null }
     const r = data as CasinoResult
     // Einsatz sofort abziehen, Gewinn nach der Animation
     patchLocal({ coins: r.coins - r.payout })
     setTimeout(() => {
       patchLocal({ coins: r.coins })
+      holdCoins(false)
       setLast(r)
       setBusy(false)
       if (r.payout >= r.bet * 5) fx.win()
