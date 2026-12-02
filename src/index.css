@@ -1,0 +1,124 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Outfit', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --color-hertha: #005ca9;
+  --color-hertha-light: #2b8cff;
+  --color-navy: #002d5a;
+  --color-night: #001127;
+  --color-ink: #e8f1ff;
+  --color-muted: #8aa4c8;
+  --color-cyan: #3fd0ff;
+  --color-gold: #ffc83d;
+  --color-win: #34e39a;
+  --color-loss: #ff4d6d;
+}
+
+:root {
+  color-scheme: dark;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-night);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+input { user-select: text; -webkit-user-select: text; }
+
+/* Hertha-Hintergrund: Nachtblau, Lichtkegel, blau-weiße Diagonalstreifen */
+.app-bg {
+  position: fixed; inset: 0; z-index: -1; overflow: hidden;
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(43, 140, 255, .45), transparent 60%),
+    radial-gradient(80% 50% at 100% 110%, rgba(63, 208, 255, .18), transparent 60%),
+    linear-gradient(180deg, #00224a 0%, #001127 55%, #000a18 100%);
+}
+.app-bg::before {
+  content: ''; position: absolute; inset: -50%;
+  background: repeating-linear-gradient(115deg, rgba(255,255,255,.035) 0 38px, transparent 38px 92px);
+  animation: drift 40s linear infinite;
+}
+@keyframes drift { to { transform: translate3d(92px, 0, 0); } }
+
+.glass {
+  background: linear-gradient(160deg, rgba(255,255,255,.10), rgba(255,255,255,.03));
+  border: 1px solid rgba(255,255,255,.12);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 10px 40px -12px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.08);
+}
+.stripes {
+  background: repeating-linear-gradient(90deg, #005ca9 0 14px, #ffffff 14px 28px);
+}
+.text-glow { text-shadow: 0 0 24px rgba(63, 208, 255, .55); }
+.btn-primary {
+  background: linear-gradient(180deg, #2b8cff 0%, #005ca9 100%);
+  box-shadow: 0 10px 30px -8px rgba(43,140,255,.7), inset 0 1px 0 rgba(255,255,255,.35);
+}
+.btn-white {
+  background: linear-gradient(180deg, #ffffff 0%, #d6e6ff 100%);
+  color: #002d5a;
+  box-shadow: 0 10px 30px -10px rgba(255,255,255,.45), inset 0 -2px 0 rgba(0,45,90,.15);
+}
+.btn-gold {
+  background: linear-gradient(180deg, #ffe08a 0%, #ffb800 100%);
+  color: #3a2600;
+  box-shadow: 0 10px 30px -8px rgba(255,200,61,.6), inset 0 1px 0 rgba(255,255,255,.6);
+}
+.pb-safe { padding-bottom: calc(var(--safe-bottom) + 12px); }
+.pt-safe { padding-top: calc(var(--safe-top) + 10px); }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+/* ───────── 3D-Würfel ───────── */
+.die-scene { perspective: 600px; }
+.die {
+  position: relative; width: 100%; height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 900ms cubic-bezier(.2, .9, .25, 1.05);
+}
+.die-face {
+  position: absolute; inset: 0;
+  border-radius: 22%;
+  display: grid; place-items: center;
+  backface-visibility: hidden;
+}
+.pips {
+  width: 78%; height: 78%;
+  display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+}
+.pip { border-radius: 50%; width: 72%; height: 72%; place-self: center; }
+
+@keyframes cup-shake {
+  0%, 100% { transform: rotate(0) translate(0, 0); }
+  20% { transform: rotate(-14deg) translate(-6px, -4px); }
+  40% { transform: rotate(12deg) translate(6px, -8px); }
+  60% { transform: rotate(-10deg) translate(-4px, -2px); }
+  80% { transform: rotate(8deg) translate(4px, -6px); }
+}
+.cup-shaking { animation: cup-shake .32s ease-in-out infinite; }
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(63, 208, 255, .55); }
+  100% { box-shadow: 0 0 0 16px rgba(63, 208, 255, 0); }
+}
+.pulse-ring { animation: pulse-ring 1.6s ease-out infinite; }
+
+@keyframes screen-shake {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-5px, 3px); }
+  50% { transform: translate(4px, -4px); }
+  75% { transform: translate(-3px, -2px); }
+}
+.screen-shake { animation: screen-shake .35s ease-in-out 2; }

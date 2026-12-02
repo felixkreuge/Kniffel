@@ -1,0 +1,57 @@
+export type DiceFinish = 'matte' | 'gloss' | 'metal' | 'glass'
+export type PipStyle = 'pips' | 'numbers' | 'stars'
+
+export interface DiceStyle {
+  preset?: string
+  body: string
+  body2: string
+  pip: string
+  finish: DiceFinish
+  pipStyle: PipStyle
+}
+
+export const DICE_PRESETS: Record<string, { name: string; style: DiceStyle }> = {
+  hertha: { name: 'Blau-Weiß', style: { body: '#0a6fd1', body2: '#004a8f', pip: '#ffffff', finish: 'gloss', pipStyle: 'pips' } },
+  classic: { name: 'Klassik', style: { body: '#ffffff', body2: '#dfe6ef', pip: '#0b1a2e', finish: 'gloss', pipStyle: 'pips' } },
+  neon: { name: 'Neon', style: { body: '#0d0d1a', body2: '#1a0b2e', pip: '#3fd0ff', finish: 'glass', pipStyle: 'pips' } },
+  gold: { name: 'Gold', style: { body: '#ffd76a', body2: '#b8860b', pip: '#3a2600', finish: 'metal', pipStyle: 'pips' } },
+  carbon: { name: 'Carbon', style: { body: '#2a2f38', body2: '#0e1116', pip: '#ff4d6d', finish: 'matte', pipStyle: 'pips' } },
+  ice: { name: 'Eis', style: { body: '#bfe9ff', body2: '#5bb6e8', pip: '#002d5a', finish: 'glass', pipStyle: 'pips' } },
+  ruby: { name: 'Rubin', style: { body: '#e0234e', body2: '#7a0820', pip: '#ffffff', finish: 'gloss', pipStyle: 'pips' } },
+  toxic: { name: 'Toxic', style: { body: '#39ff88', body2: '#0a8f45', pip: '#062b16', finish: 'gloss', pipStyle: 'numbers' } },
+  galaxy: { name: 'Galaxie', style: { body: '#5b2bd6', body2: '#120638', pip: '#ffd76a', finish: 'glass', pipStyle: 'stars' } },
+  chrome: { name: 'Chrom', style: { body: '#f2f5f9', body2: '#7d8794', pip: '#005ca9', finish: 'metal', pipStyle: 'numbers' } },
+}
+
+export const DEFAULT_DICE: DiceStyle = { preset: 'hertha', ...DICE_PRESETS.hertha.style }
+
+export function resolveDice(raw: unknown): DiceStyle {
+  const r = (raw ?? {}) as Partial<DiceStyle>
+  const base = DICE_PRESETS[r.preset ?? '']?.style ?? DEFAULT_DICE
+  return { ...base, ...r } as DiceStyle
+}
+
+export interface CupDef { id: string; name: string; tagline: string }
+export const CUPS: CupDef[] = [
+  { id: 'hertha', name: 'Ostkurve', tagline: 'Blau-weiß gestreift, Leder innen' },
+  { id: 'leder', name: 'Kneipe', tagline: 'Klassisches Leder, abgewetzt' },
+  { id: 'neon', name: 'Neon Nights', tagline: 'Leuchtet im Club' },
+  { id: 'gold', name: 'Pokal', tagline: 'Für Meister' },
+  { id: 'carbon', name: 'Carbon', tagline: 'Leicht. Schnell. Böse.' },
+  { id: 'holz', name: 'Eiche', tagline: 'Handgedrechselt' },
+  { id: 'galaxy', name: 'Galaxie', tagline: 'Würfeln im All' },
+  { id: 'eis', name: 'Eisbecher', tagline: 'Cool bleiben' },
+]
+
+export function finishBackground(s: DiceStyle) {
+  switch (s.finish) {
+    case 'matte':
+      return `linear-gradient(145deg, ${s.body}, ${s.body2})`
+    case 'gloss':
+      return `radial-gradient(120% 90% at 25% 15%, rgba(255,255,255,.55), transparent 42%), linear-gradient(145deg, ${s.body}, ${s.body2})`
+    case 'metal':
+      return `linear-gradient(135deg, rgba(255,255,255,.7) 0%, transparent 28%, rgba(255,255,255,.35) 52%, transparent 70%), linear-gradient(145deg, ${s.body}, ${s.body2})`
+    case 'glass':
+      return `radial-gradient(100% 80% at 30% 20%, rgba(255,255,255,.35), transparent 45%), linear-gradient(145deg, ${s.body}cc, ${s.body2}e6)`
+  }
+}

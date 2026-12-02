@@ -1,0 +1,159 @@
+-- Integrationstests der Spiellogik (lokal, gegen Supabase-Nachbau)
+\set QUIET on
+
+create or replace function public.t_expect_error(q text, pattern text) returns void language plpgsql as $$
+begin
+  begin execute q; exception when others then
+    if sqlerrm ilike '%' || pattern || '%' then return; end if;
+    raise exception 'Falscher Fehler für [%]: % (erwartet: %)', q, sqlerrm, pattern;
+  end;
+  raise exception 'Kein Fehler für [%] (erwartet: %)', q, pattern;
+end $$;
+grant execute on function public.t_expect_error(text, text) to authenticated, anon;
+create or replace function public.t_assert(ok boolean, msg text) returns void language plpgsql as $$
+begin if ok is not true then raise exception 'ASSERT: %', msg; end if; end $$;
+grant execute on function public.t_assert(boolean, text) to authenticated, anon;
+create table public.t_ctx (k text primary key, v text);
+grant all on public.t_ctx to authenticated;
+
+insert into auth.users(id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000a', 'alice@k.test', '{"username":"Alice"}'),
+  ('00000000-0000-0000-0000-00000000000b', 'bob@k.test', '{"username":"bob_99"}'),
+  ('00000000-0000-0000-0000-00000000000c', 'carl@k.test', '{"username":"carl"}');
+
+select t_assert((select count(*) from profiles) = 3, 'Profile per Trigger angelegt');
+select t_assert((select username from profiles where display_name = 'Alice') = 'alice', 'username klein');
+select t_expect_error($$insert into auth.users(email, raw_user_meta_data) values ('x@k.test', '{"username":"a b"}')$$, 'check');
+
+-- ── Alice erstellt Duell ──
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+insert into t_ctx values ('g', create_game('duel', '{"joker":true}'));
+select t_assert((select status from games where id = (select v::uuid from t_ctx where k = 'g')) = 'waiting', 'wartet');
+select t_assert((select length(code) from games where id = (select v::uuid from t_ctx where k = 'g')) = 4, 'Code 4-stellig');
+select t_expect_error($$select roll_dice((select v::uuid from t_ctx where k = 'g'))$$, 'läuft nicht');
+select t_expect_error($$insert into games(mode, created_by) values ('solo', auth.uid())$$, 'permission denied');
+select t_expect_error($$update games set status = 'finished'$$, 'permission denied');
+select t_expect_error($$update profiles set username = 'hacker' where id = auth.uid()$$, 'permission denied');
+update profiles set cup = 'gold', dice = '{"preset":"neon"}' where id = auth.uid();
+select t_assert((select cup from profiles where id = auth.uid()) = 'gold', 'Becher gespeichert');
+update profiles set cup = 'evil' where id <> auth.uid();
+reset role;
+select t_assert((select count(*) from profiles where cup = 'evil') = 0, 'fremdes Profil nicht änderbar');
+
+-- ── Carl sieht nichts, Bob tritt bei ──
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select t_assert((select count(*) from games) = 0, 'RLS: Carl sieht fremdes Spiel nicht');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select t_expect_error($$select join_game('ZZZZ')$$, 'nicht gefunden');
+reset role;
+insert into t_ctx values ('code', (select lower(code) from games where id = (select v::uuid from t_ctx where k = 'g')));
+set role authenticated;
+select t_assert(join_game(' ' || (select v from t_ctx where k = 'code') || ' ') = (select v::uuid from t_ctx where k = 'g'), 'Join per Code (case-insensitive)');
+select t_assert(join_game((select v from t_ctx where k = 'code')) = (select v::uuid from t_ctx where k = 'g'), 'Erneuter Join liefert gleiches Spiel');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select t_expect_error($$select join_game((select v from t_ctx where k = 'code'))$$, 'schon voll');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select t_assert((select status from games) = 'playing', 'läuft');
+select t_assert((select count(*) from game_players) = 2, 'Bob sieht beide Spieler');
+
+-- ── Falscher Spieler / Regelverstöße ──
+reset role;
+insert into t_ctx values ('cur', (select current_player::text from games where id = (select v::uuid from t_ctx where k = 'g')));
+insert into t_ctx values ('oth', (select user_id::text from game_players where game_id = (select v::uuid from t_ctx where k = 'g')
+  and user_id::text <> (select v from t_ctx where k = 'cur')));
+set role authenticated;
+select set_config('request.jwt.claim.sub', (select v from t_ctx where k = 'oth'), false);
+select t_expect_error($$select roll_dice((select v::uuid from t_ctx where k = 'g'))$$, 'nicht dran');
+select set_config('request.jwt.claim.sub', (select v from t_ctx where k = 'cur'), false);
+select t_expect_error($$select score_category((select v::uuid from t_ctx where k = 'g'), 'chance')$$, 'Erst würfeln');
+select roll_dice((select v::uuid from t_ctx where k = 'g'), '{t,t,t,t,t}');
+select t_assert((select held from games) = '{f,f,f,f,f}', 'erster Wurf ignoriert Halten');
+select t_assert((select bool_and(d between 1 and 6) from games, unnest(dice) d), 'Würfel 1-6');
+insert into t_ctx values ('d1', (select dice::text from games));
+select roll_dice((select v::uuid from t_ctx where k = 'g'), '{t,t,f,f,f}');
+select t_assert((select dice[1:2] from games) = ((select v from t_ctx where k = 'd1')::int[])[1:2], 'gehaltene Würfel bleiben');
+select t_expect_error($$select roll_dice((select v::uuid from t_ctx where k = 'g'), '{t,t,t,t,t}')$$, 'Alle Würfel gehalten');
+select roll_dice((select v::uuid from t_ctx where k = 'g'), '{f,f,f,f,f}');
+select t_expect_error($$select roll_dice((select v::uuid from t_ctx where k = 'g'))$$, 'Keine Würfe');
+select t_expect_error($$select score_category((select v::uuid from t_ctx where k = 'g'), 'bogus')$$, 'Unbekannte Kategorie');
+select score_category((select v::uuid from t_ctx where k = 'g'), 'chance');
+select t_assert((select current_player::text from games) = (select v from t_ctx where k = 'oth'), 'Spieler gewechselt');
+select t_assert((select roll_no from games) = 0, 'Wurfzähler zurückgesetzt');
+select t_assert((select count(*) from rolls where user_id = auth.uid()) = 3, '3 Würfe gespeichert');
+reset role;
+
+-- ── Komplettes Spiel durchspielen (Rest) ──
+do $$
+declare g uuid := (select v::uuid from t_ctx where k = 'g'); cur uuid; cat text; r int; i int := 0;
+begin
+  loop
+    select current_player into cur from games where id = g;
+    exit when cur is null;
+    i := i + 1; if i > 30 then raise exception 'Endlosschleife'; end if;
+    perform set_config('request.jwt.claim.sub', cur::text, true);
+    execute 'set local role authenticated';
+    for r in 1..(1 + i % 3) loop perform roll_dice(g, '{t,f,t,f,f}'); end loop;
+    select c into cat from unnest(kniffel_categories()) c
+      where not exists (select 1 from game_players where game_id = g and user_id = cur and scores ? c) limit 1;
+    -- Doppelt eintragen geht nicht (am Ende mit vollem Block testen)
+    perform score_category(g, cat);
+    execute 'reset role';
+  end loop;
+  perform t_assert(i = 25, 'noch 25 Züge nach dem ersten, war ' || i);
+end $$;
+select t_assert((select status from games) = 'finished', 'Spiel beendet');
+select t_assert((select bool_and(total = kniffel_total(scores, kniffel_bonus)) from game_players), 'Summen stimmen');
+select t_assert((select bool_and((select count(*) from jsonb_object_keys(scores)) = 13) from game_players), '13 Felder je Spieler');
+select t_assert((select case when (select count(distinct total) from game_players) = 1 then winner is null
+  else winner = (select user_id from game_players order by total desc limit 1) end from games), 'Sieger korrekt');
+
+-- ── Revanche & Statistik ──
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', false);
+insert into t_ctx values ('r', rematch((select v::uuid from t_ctx where k = 'g')));
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select t_assert(rematch((select v::uuid from t_ctx where k = 'g')) = (select v::uuid from t_ctx where k = 'r'), 'Revanche nur einmal');
+select t_assert((select status from games where id = (select v::uuid from t_ctx where k = 'r')) = 'playing', 'Revanche läuft');
+select t_assert((player_stats()->>'games')::int = 1, 'Stats: 1 Spiel');
+select t_assert((player_stats()->>'rolls')::int > 13, 'Stats: Würfe gezählt');
+select t_assert((select sum(value::text::int) from jsonb_each(player_stats()->'faces')) = (player_stats()->>'diceRolled')::int, 'Stats: Augen');
+select t_assert(jsonb_array_length(player_stats()->'opponents') = 1, 'Stats: Gegner');
+select forfeit_game((select v::uuid from t_ctx where k = 'r'));
+select t_assert((select winner from games where id = (select v::uuid from t_ctx where k = 'r')) = '00000000-0000-0000-0000-00000000000a', 'Aufgeben: Gegner gewinnt');
+select t_assert((player_stats()->>'losses')::int >= 1, 'Aufgabe zählt als Niederlage');
+
+-- ── Direkte Herausforderung + Joker/Extra-Kniffel ──
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
+select t_expect_error($$select create_game('duel', null, '00000000-0000-0000-0000-00000000000c')$$, 'selbst');
+insert into t_ctx values ('s', create_game('solo', '{"joker":true,"extraBonus":true}'));
+select roll_dice((select v::uuid from t_ctx where k = 's'));
+reset role;
+update games set dice = '{4,4,4,4,4}' where id = (select v::uuid from t_ctx where k = 's');
+set role authenticated;
+select score_category((select v::uuid from t_ctx where k = 's'), 'kniffel');
+select t_assert((select total from game_players where game_id = (select v::uuid from t_ctx where k = 's')) = 50, 'Kniffel 50');
+select roll_dice((select v::uuid from t_ctx where k = 's'));
+reset role;
+update games set dice = '{2,2,2,2,2}' where id = (select v::uuid from t_ctx where k = 's');
+set role authenticated;
+select t_expect_error($$select score_category((select v::uuid from t_ctx where k = 's'), 'kniffel')$$, 'schon belegt');
+select score_category((select v::uuid from t_ctx where k = 's'), 'largeStraight');
+select t_assert((select scores->>'largeStraight' from game_players where game_id = (select v::uuid from t_ctx where k = 's')) = '40', 'Joker: große Straße 40');
+select t_assert((select kniffel_bonus from game_players where game_id = (select v::uuid from t_ctx where k = 's')) = 100, 'Extra-Kniffel +100');
+select t_assert((select total from game_players where game_id = (select v::uuid from t_ctx where k = 's')) = 190, 'Summe 190');
+select t_assert((select current_player from games where id = (select v::uuid from t_ctx where k = 's')) = auth.uid(), 'Solo: wieder dran');
+insert into t_ctx values ('ch', create_game('duel', null, '00000000-0000-0000-0000-00000000000a'));
+select t_assert((select status from games where id = (select v::uuid from t_ctx where k = 'ch')) = 'playing', 'Herausforderung startet direkt');
+reset role;
+
+-- ── anon darf nichts ──
+set role anon;
+select t_expect_error($$select create_game('solo')$$, 'permission denied');
+select t_expect_error($$select * from games$$, 'permission denied');
+reset role;
+set role anon;
+select t_assert(username_taken(' ALICE '), 'username_taken (anon)');
+select t_assert(not username_taken('niemand'), 'username frei');
+reset role;

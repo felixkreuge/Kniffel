@@ -1,0 +1,241 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { motion } from 'framer-motion'
+import { useAuth } from '../lib/auth'
+import { errText, supabase } from '../lib/supabase'
+import { Logo, Page, Sheet, Toggle, useToast } from '../components/ui'
+import { DEFAULT_RULES, Rules } from '../lib/scoring'
+import type { Game, Profile } from '../lib/types'
+import { Cup } from '../components/Cup'
+import { fx } from '../lib/fx'
+
+type GameRow = Game & { game_players: { user_id: string; total: number; profiles: Pick<Profile, 'display_name'> }[] }
+
+const RULES_KEY = 'kniffel-rules'
+function loadRules(): Rules {
+  try { return { ...DEFAULT_RULES, ...JSON.parse(localStorage.getItem(RULES_KEY) ?? '{}') } } catch { return DEFAULT_RULES }
+}
+
+export function Home() {
+  const { profile } = useAuth()
+  const nav = useNavigate()
+  const toast = useToast()
+  const [games, setGames] = useState<GameRow[]>([])
+  const [rules, setRules] = useState<Rules>(loadRules)
+  const [sheet, setSheet] = useState<null | 'duel' | 'challenge'>(null)
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [q, setQ] = useState('')
+  const [found, setFound] = useState<Profile[]>([])
+  const [recent, setRecent] = useState<{ id: string; name: string }[]>([])
+
+  const me = profile!.id
+  const load = useCallback(async () => {
+    const { data } = await supabase
+      .from('games')
+      .select('*, game_players(user_id, total, profiles(display_name))')
+      .in('status', ['waiting', 'playing'])
+      .order('updated_at', { ascending: false })
+      .limit(20)
+    setGames((data as GameRow[]) ?? [])
+  }, [])
+
+  useEffect(() => {
+    load()
+    supabase.rpc('player_stats').then(({ data }) => {
+      if (data?.opponents) setRecent((data.opponents as { id: string; name: string }[]).slice(0, 6))
+    })
+    const ch = supabase
+      .channel(`home-${me}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'games' }, () => load())
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'game_players', filter: `user_id=eq.${me}` }, async (p) => {
+        const gid = (p.new as { game_id: string }).game_id
+        const { data } = await supabase.from('games').select('created_by, profiles!games_created_by_fkey(display_name)').eq('id', gid).maybeSingle()
+        const d = data as { created_by: string; profiles: { display_name: string } } | null
+        if (d && d.created_by !== me) { fx.turn(); toast(`⚔️ ${d.profiles.display_name} fordert dich heraus!`, 'good') }
+        load()
+      })
+      .subscribe()
+    return () => { supabase.removeChannel(ch) }
+  }, [me, load, toast])
+
+  useEffect(() => { try { localStorage.setItem(RULES_KEY, JSON.stringify(rules)) } catch { /* egal */ } }, [rules])
+
+  useEffect(() => {
+    if (sheet !== 'challenge' || q.trim().length < 2) { setFound([]); return }
+    const t = setTimeout(async () => {
+      const { data } = await supabase.from('profiles').select('*').ilike('username', `%${q.trim().toLowerCase()}%`).neq('id', me).limit(8)
+      setFound((data as Profile[]) ?? [])
+    }, 250)
+    return () => clearTimeout(t)
+  }, [q, sheet, me])
+
+  const run = async (fn: () => Promise<void>) => {
+    if (busy) return
+    setBusy(true)
+    try { await fn() } catch (e) { toast(errText(e), 'error') } finally { setBusy(false) }
+  }
+  const create = (mode: 'duel' | 'solo', opponent?: string) => run(async () => {
+    const { data, error } = await supabase.rpc('create_game', { p_mode: mode, p_rules: rules, p_opponent: opponent ?? null })
+    if (error) throw error
+    nav(`/game/${data}`)
+  })
+  const join = () => run(async () => {
+    const { data, error } = await supabase.rpc('join_game', { p_code: code })
+    if (error) throw error
+    nav(`/game/${data}`)
+  })
+
+  const myTurn = games.filter((g) => g.status === 'playing' && g.current_player === me).length
+
+  return (
+    <Page>
+      <div className="pt-safe px-5 flex items-center justify-between">
+        <Logo size="sm" />
+        <div className="text-right">
+          <div className="text-[11px] text-muted">Na,</div>
+          <div className="font-black leading-none">{profile!.display_name}</div>
+        </div>
+      </div>
+
+      <div className="px-4 mt-5 flex flex-col gap-3">
+        {/* Hero */}
+        <motion.div
+          initial={{ scale: 0.96, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          className="relative overflow-hidden rounded-[28px] p-5 bg-gradient-to-br from-hertha-light via-hertha to-navy shadow-[0_20px_60px_-20px_rgba(43,140,255,.8)]"
+        >
+          <div className="absolute inset-0 opacity-15" style={{ background: 'repeating-linear-gradient(115deg,#fff 0 18px,transparent 18px 44px)' }} />
+          <div className="absolute -right-4 -bottom-6 rotate-12 opacity-90"><Cup id={profile!.cup} size={110} /></div>
+          <div className="relative">
+            <div className="text-[11px] font-black tracking-[.25em] text-white/80">LIVE · 1 GEGEN 1</div>
+            <div className="text-[34px] font-black italic leading-[1.05] mt-1">Zock gegen<br />deinen Kumpel.</div>
+            <div className="flex gap-2 mt-4 max-w-[230px]">
+              <motion.button whileTap={{ scale: 0.95 }} onClick={() => setSheet('challenge')} className="flex-1 h-12 rounded-2xl btn-white font-black" data-testid="challenge-btn">
+                Herausfordern
+              </motion.button>
+              <motion.button whileTap={{ scale: 0.95 }} onClick={() => setSheet('duel')} className="h-12 px-4 rounded-2xl bg-white/15 border border-white/30 font-black" data-testid="code-btn">
+                Code
+              </motion.button>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Code eingeben */}
+        <form onSubmit={(e) => { e.preventDefault(); join() }} className="glass rounded-2xl p-2 flex gap-2">
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4))}
+            placeholder="CODE"
+            aria-label="Spielcode"
+            data-testid="code-input"
+            autoCapitalize="characters"
+            className="flex-1 min-w-0 h-12 bg-transparent px-3 text-2xl font-mono font-black tracking-[.4em] outline-none placeholder:text-white/20"
+          />
+          <button disabled={code.length !== 4 || busy} className="h-12 px-5 rounded-xl btn-primary font-black disabled:opacity-40" data-testid="join-btn">
+            Beitreten
+          </button>
+        </form>
+
+        {/* Laufende Spiele */}
+        {games.length > 0 && (
+          <div className="mt-2">
+            <div className="flex items-center justify-between px-1 mb-2">
+              <div className="font-black text-lg">Laufende Spiele</div>
+              {myTurn > 0 && <span className="text-xs font-black bg-cyan text-night rounded-full px-2 py-0.5">{myTurn}× du bist dran</span>}
+            </div>
+            <div className="flex flex-col gap-2">
+              {games.map((g) => {
+                const opp = g.game_players.find((p) => p.user_id !== me)
+                const mine = g.game_players.find((p) => p.user_id === me)
+                const turn = g.status === 'playing' && g.current_player === me
+                return (
+                  <motion.button
+                    key={g.id}
+                    whileTap={{ scale: 0.98 }}
+                    onClick={() => nav(`/game/${g.id}`)}
+                    className={`glass rounded-2xl p-3 flex items-center gap-3 text-left ${turn ? 'ring-2 ring-cyan' : ''}`}
+                  >
+                    <div className="w-11 h-11 rounded-xl bg-hertha/40 grid place-items-center text-xl">
+                      {g.mode === 'solo' ? '🎯' : g.status === 'waiting' ? '⏳' : '⚔️'}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-bold truncate">
+                        {g.mode === 'solo' ? 'Solo-Training' : g.status === 'waiting' ? `Wartet auf Kumpel · ${g.code}` : `vs ${opp?.profiles.display_name ?? '?'}`}
+                      </div>
+                      <div className="text-xs text-muted">
+                        Runde {Math.min(g.round, 13)}/13 · {mine?.total ?? 0}{opp ? ` : ${opp.total}` : ''} Punkte
+                      </div>
+                    </div>
+                    <div className={`text-xs font-black ${turn ? 'text-cyan' : 'text-muted'}`}>{turn ? 'DU BIST DRAN' : g.status === 'waiting' ? '' : 'wartet'}</div>
+                  </motion.button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Weitere Modi */}
+        <div className="font-black text-lg px-1 mt-2">Mehr Modi</div>
+        <div className="grid grid-cols-3 gap-2">
+          {[
+            { k: 'solo', icon: '🎯', t: 'Solo', s: 'zählt in Stats', on: () => create('solo') },
+            { k: 'bot', icon: '🤖', t: 'Gegen Bot', s: 'offline', on: () => nav('/local/bot') },
+            { k: 'pass', icon: '📱', t: 'Pass & Play', s: 'ein Handy', on: () => nav('/local/pass') },
+          ].map((m) => (
+            <motion.button key={m.k} whileTap={{ scale: 0.95 }} onClick={m.on} data-testid={`mode-${m.k}`} className="glass rounded-2xl p-3 flex flex-col items-start gap-1 text-left">
+              <span className="text-2xl">{m.icon}</span>
+              <span className="font-black text-sm">{m.t}</span>
+              <span className="text-[10px] text-muted">{m.s}</span>
+            </motion.button>
+          ))}
+        </div>
+
+        <button onClick={() => setSheet('duel')} className="text-xs text-muted underline underline-offset-4 mt-1 self-center">
+          Regeln: Extra-Kniffel {rules.extraBonus ? 'an' : 'aus'} · Joker {rules.joker ? 'an' : 'aus'}
+        </button>
+      </div>
+
+      <Sheet open={sheet === 'duel'} onClose={() => setSheet(null)} title="Duell mit Code">
+        <p className="text-sm text-muted mb-2">Du bekommst einen 4-stelligen Code – schick ihn deinem Kumpel (oder teil den Link direkt per WhatsApp).</p>
+        <RulesBox rules={rules} setRules={setRules} />
+        <motion.button whileTap={{ scale: 0.97 }} disabled={busy} onClick={() => create('duel')} data-testid="create-duel" className="w-full h-14 mt-4 rounded-2xl btn-primary font-black text-lg">
+          Spiel erstellen
+        </motion.button>
+      </Sheet>
+
+      <Sheet open={sheet === 'challenge'} onClose={() => setSheet(null)} title="Kumpel herausfordern">
+        <p className="text-sm text-muted mb-3">Das Spiel startet sofort – er bekommt’s live angezeigt.</p>
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Benutzername suchen…"
+          data-testid="search-user"
+          autoCapitalize="none"
+          className="w-full h-12 rounded-2xl glass px-4 font-semibold outline-none focus:ring-2 ring-cyan"
+        />
+        <div className="flex flex-col gap-2 mt-3">
+          {(q.trim().length >= 2 ? found.map((f) => ({ id: f.id, name: f.display_name })) : recent).map((f) => (
+            <button key={f.id} disabled={busy} onClick={() => create('duel', f.id)} data-testid={`challenge-${f.name}`} className="glass rounded-2xl p-3 flex items-center gap-3">
+              <span className="w-9 h-9 rounded-full bg-hertha grid place-items-center font-black">{f.name[0]?.toUpperCase()}</span>
+              <span className="flex-1 text-left font-bold">{f.name}</span>
+              <span className="text-cyan font-black text-sm">⚔️ Los</span>
+            </button>
+          ))}
+          {q.trim().length >= 2 && found.length === 0 && <div className="text-sm text-muted text-center py-3">Niemand gefunden</div>}
+          {q.trim().length < 2 && recent.length === 0 && <div className="text-sm text-muted text-center py-3">Tipp den Namen deines Kumpels ein</div>}
+        </div>
+        <div className="mt-4"><RulesBox rules={rules} setRules={setRules} /></div>
+      </Sheet>
+    </Page>
+  )
+}
+
+function RulesBox({ rules, setRules }: { rules: Rules; setRules: (r: Rules) => void }) {
+  return (
+    <div className="glass rounded-2xl px-4 divide-y divide-white/10">
+      <Toggle on={rules.extraBonus} onChange={(v) => setRules({ ...rules, extraBonus: v })} label="Extra-Kniffel-Bonus" hint="Jeder weitere Kniffel +100 (wenn Kniffel-Feld 50 hat)" />
+      <Toggle on={rules.joker} onChange={(v) => setRules({ ...rules, joker: v })} label="Joker-Regel" hint="Weiterer Kniffel zählt als Full House / Straße" />
+    </div>
+  )
+}

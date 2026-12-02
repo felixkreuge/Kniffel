@@ -1,0 +1,67 @@
+// Sound (WebAudio, ohne Dateien), Vibration, Konfetti
+import confetti from 'canvas-confetti'
+
+let ctx: AudioContext | null = null
+const KEY = 'kniffel-sound'
+export const soundOn = () => { try { return localStorage.getItem(KEY) !== 'off' } catch { return true } }
+export const setSoundOn = (on: boolean) => { try { localStorage.setItem(KEY, on ? 'on' : 'off') } catch { /* egal */ } }
+
+function ac() {
+  if (!soundOn()) return null
+  try {
+    ctx ??= new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)()
+    if (ctx.state === 'suspended') ctx.resume()
+    return ctx
+  } catch { return null }
+}
+
+function click(t: number, freq: number, vol = 0.25, dur = 0.05) {
+  const a = ac(); if (!a) return
+  const len = Math.floor(a.sampleRate * dur)
+  const buf = a.createBuffer(1, len, a.sampleRate)
+  const d = buf.getChannelData(0)
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3)
+  const src = a.createBufferSource(); src.buffer = buf
+  const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 2.5
+  const g = a.createGain(); g.gain.value = vol
+  src.connect(f).connect(g).connect(a.destination)
+  src.start(a.currentTime + t)
+}
+
+function tone(t: number, freq: number, dur = 0.12, vol = 0.12, type: OscillatorType = 'triangle') {
+  const a = ac(); if (!a) return
+  const o = a.createOscillator(); o.type = type; o.frequency.value = freq
+  const g = a.createGain()
+  g.gain.setValueAtTime(0, a.currentTime + t)
+  g.gain.linearRampToValueAtTime(vol, a.currentTime + t + 0.01)
+  g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + t + dur)
+  o.connect(g).connect(a.destination)
+  o.start(a.currentTime + t); o.stop(a.currentTime + t + dur + 0.02)
+}
+
+export const vibrate = (p: number | number[]) => { try { navigator.vibrate?.(p) } catch { /* iOS kann's nicht */ } }
+
+export const fx = {
+  shake() { for (let i = 0; i < 6; i++) click(i * 0.055, 1800 + Math.random() * 1500, 0.12, 0.03) },
+  roll() {
+    vibrate([18, 30, 18, 30, 25])
+    for (let i = 0; i < 9; i++) click(0.15 + i * 0.07 + Math.random() * 0.03, 900 + Math.random() * 1600, 0.3 - i * 0.025)
+  },
+  hold() { vibrate(12); click(0, 2600, 0.18, 0.03) },
+  score() { vibrate(20); tone(0, 660); tone(0.08, 990) },
+  zero() { vibrate([30, 40, 30]); tone(0, 220, 0.2, 0.1, 'sawtooth') },
+  turn() { vibrate([10, 60, 10]); tone(0, 880, 0.08); tone(0.1, 1320, 0.1) },
+  kniffel() {
+    vibrate([60, 40, 60, 40, 200])
+    ;[523, 659, 784, 1047, 1319].forEach((f, i) => tone(i * 0.09, f, 0.25, 0.14))
+    const colors = ['#005ca9', '#ffffff', '#3fd0ff', '#ffc83d']
+    confetti({ particleCount: 160, spread: 100, origin: { y: 0.65 }, colors, disableForReducedMotion: true })
+    setTimeout(() => confetti({ particleCount: 90, angle: 60, spread: 70, origin: { x: 0, y: 0.7 }, colors }), 250)
+    setTimeout(() => confetti({ particleCount: 90, angle: 120, spread: 70, origin: { x: 1, y: 0.7 }, colors }), 400)
+  },
+  win() {
+    vibrate([80, 50, 80, 50, 300])
+    ;[392, 523, 659, 784].forEach((f, i) => tone(i * 0.12, f, 0.35, 0.14))
+    confetti({ particleCount: 220, spread: 120, origin: { y: 0.5 }, colors: ['#005ca9', '#ffffff', '#ffc83d'] })
+  },
+}
