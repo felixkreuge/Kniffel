@@ -4,19 +4,22 @@ import { phone, playTurn, register, uniq } from './helpers'
 const OUT = process.env.SHOTS
 test.skip(!OUT, 'nur für Screenshots')
 
-test('Becher-Animation Einzelbilder', async ({ browser }) => {
+test('Würfelschale & Becher-Animation', async ({ browser }) => {
   const A = await phone(browser)
   await register(A.page, uniq('e2eA'))
   await A.page.getByTestId('mode-solo').click()
-  await playTurn(A.page, 1)
+  for (let i = 0; i < 3; i++) await playTurn(A.page, 1)
   await A.page.getByTestId('roll').click()
   await expect(A.page.getByTestId('table')).toHaveAttribute('data-busy', '0', { timeout: 15000 })
-  await A.page.getByTestId('dice').getByRole('button').nth(0).click()
-  await A.page.getByTestId('dice').getByRole('button').nth(2).click()
   await A.page.waitForTimeout(300)
+  await A.page.screenshot({ path: `${OUT}/tray-0.png` })
+  await A.page.getByTestId('dice').getByRole('button').nth(1).click()
+  await A.page.getByTestId('dice').getByRole('button').nth(3).click()
+  await A.page.waitForTimeout(500)
+  await A.page.screenshot({ path: `${OUT}/tray-1.png` })
   await A.page.getByTestId('roll').click()
-  for (const t of [150, 350, 250, 250, 300, 500]) {
+  for (const t of [200, 300, 500, 400]) {
     await A.page.waitForTimeout(t)
-    await A.page.screenshot({ path: `${OUT}/anim-${Date.now()}.png`, clip: { x: 0, y: 330, width: 390, height: 330 } })
+    await A.page.screenshot({ path: `${OUT}/anim-${Date.now()}.png`, clip: { x: 0, y: 300, width: 390, height: 300 } })
   }
 })

@@ -45,6 +45,8 @@ interface Props {
   onChat?: () => void
 }
 
+/** Festwerte als Erinnerung in offenen Feldern */
+const GHOST: Partial<Record<Category, string>> = { fullHouse: '25', smallStraight: '30', largeStraight: '40', kniffel: '50' }
 const LOWER_GRID: Category[] = ['threeKind', 'fourKind', 'fullHouse', 'smallStraight', 'largeStraight', 'chance']
 const AVATAR_BG = ['from-hertha-light to-hertha', 'from-[#ff4d6d] to-[#a4133c]', 'from-[#ffc83d] to-[#c77d00]', 'from-[#39ff88] to-[#0a8f45]']
 
@@ -67,14 +69,16 @@ function CatIcon({ cat, dice }: { cat: Category; dice: DiceStyle }) {
       )
     case 'smallStraight':
     case 'largeStraight': {
-      const n = cat === 'smallStraight' ? 4 : 5
+      // Straße in Perspektive: Asphalt, Randlinien, gestrichelter Mittelstreifen + Länge als Schild
+      const big = cat === 'largeStraight'
+      const top = big ? 2 : 8
       return (
-        <svg viewBox="0 0 28 28" className={cls} aria-hidden>
-          {Array.from({ length: n }, (_, i) => {
-            const w = 22 / n
-            const h = 6 + (i * 16) / (n - 1)
-            return <rect key={i} x={3 + i * w} y={24 - h} width={w - 1.6} height={h} rx="1" fill="currentColor" />
-          })}
+        <svg viewBox="0 0 32 28" className="w-8 h-7" aria-hidden>
+          <path d={`M${big ? 13.5 : 12.5} ${top} L${big ? 18.5 : 19.5} ${top} L29 27 L3 27 Z`} fill="currentColor" fillOpacity=".28" />
+          <path d={`M${big ? 13.5 : 12.5} ${top} L3 27 M${big ? 18.5 : 19.5} ${top} L29 27`} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          <path d={`M16 ${top + 1} L16 27`} stroke="currentColor" strokeWidth="2" strokeDasharray={big ? '2.6 2.4' : '2.6 2.6'} />
+          <circle cx="26.5" cy="6" r="5.5" fill="currentColor" />
+          <text x="26.5" y="8.4" textAnchor="middle" fontSize="7.5" fontWeight="900" fill="#001127" fontFamily="Outfit">{big ? 5 : 4}</text>
         </svg>
       )
     }
@@ -150,20 +154,25 @@ export function GameView(p: Props) {
         aria-label={`${LABELS[c]}${filled ? `: ${v}` : pot !== undefined ? `, möglich ${pot}` : ''}`}
         disabled={!selectable}
         onClick={() => pick(c)}
-        className={`relative flex items-stretch h-[46px] rounded-[14px] p-[3px] transition-colors
+        className={`relative flex items-stretch h-[42px] rounded-[13px] p-[3px] transition-all
           ${wide ? 'w-[46%] mx-auto' : ''}
-          ${isSel ? 'bg-gold shadow-[0_0_24px_rgba(255,200,61,.6)]' : filled ? 'bg-white/10' : 'bg-hertha-light/35'}
-          ${selectable && pot && pot > 0 && !isSel ? 'ring-1 ring-cyan/70' : ''}`}
+          ${isSel ? 'bg-gold shadow-[0_0_24px_rgba(255,200,61,.6)]'
+            : filled ? 'bg-black/25 opacity-60'
+            : 'bg-hertha-light/45 shadow-[0_0_0_1px_rgba(255,255,255,.25)_inset]'}
+          ${selectable && pot && pot > 0 && !isSel ? 'ring-2 ring-cyan/80' : ''}`}
       >
-        <span className={`w-[42px] shrink-0 grid place-items-center rounded-[11px] ${isSel ? 'text-night' : filled ? 'text-white/45' : 'text-white'}`}>
+        <span className={`w-[40px] shrink-0 grid place-items-center rounded-[10px] ${isSel ? 'text-night' : filled ? 'text-white/35 grayscale' : 'text-white'}`}>
           <CatIcon cat={c} dice={viewed.dice} />
         </span>
         <span
-          className={`flex-1 grid place-items-center rounded-[11px] font-mono text-[19px] font-bold
-            ${isSel ? 'bg-night/85 text-gold' : filled ? 'bg-navy/70 text-white' : 'bg-navy/80'}`}
+          className={`relative flex-1 grid place-items-center rounded-[10px] font-mono text-[18px] font-bold
+            ${isSel ? 'bg-night/85 text-gold' : filled ? 'bg-transparent text-white/80' : 'bg-navy/85'}`}
         >
           {filled ? (
-            <span className={v === 0 ? 'text-white/35' : ''}>{v}</span>
+            <>
+              <span className={v === 0 ? 'text-white/35' : ''}>{v === 0 ? '–' : v}</span>
+              <span className="absolute top-0.5 right-1 text-[9px] text-win font-sans font-black">✓</span>
+            </>
           ) : pot !== undefined ? (
             <motion.span
               key={`${p.rollKey}-${pot}`}
@@ -173,7 +182,9 @@ export function GameView(p: Props) {
             >
               {pot}
             </motion.span>
-          ) : null}
+          ) : (
+            <span className="text-white/25 text-[13px]">{GHOST[c] ?? ''}</span>
+          )}
         </span>
       </motion.button>
     )
@@ -181,6 +192,8 @@ export function GameView(p: Props) {
 
   const t = totals(viewed.scores, viewed.bonus)
   const showDice = p.rollNo > 0
+  const openCount = 13 - Object.keys(viewed.scores).length
+  const anyHeld = showDice && p.held.some(Boolean)
 
   return (
     <div
@@ -205,7 +218,8 @@ export function GameView(p: Props) {
           <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
             <motion.div animate={{ width: `${Math.min(100, (t.upper / UPPER_BONUS_THRESHOLD) * 100)}%` }} className={`h-full rounded-full ${t.bonus ? 'bg-win' : 'bg-hertha-light'}`} />
           </div>
-          <span className={t.bonus ? 'text-win' : ''}>{t.bonus ? 'Bonus +35 ✓' : `${t.upper}/63 für Bonus`}</span>
+          <span className={t.bonus ? 'text-win' : ''}>{t.bonus ? 'Bonus +35 ✓' : `noch ${Math.max(0, 63 - t.upper)} bis Bonus`}</span>
+          <span className="px-2 py-0.5 rounded-full bg-white/10 text-white" data-testid="open-count">{openCount} offen</span>
         </div>
         {/* Unterer Teil */}
         <div className="grid grid-cols-3 gap-2">{LOWER_GRID.map((c) => tile(c))}</div>
@@ -213,43 +227,47 @@ export function GameView(p: Props) {
 
         {/* Würfelschale */}
         <div className="relative mt-3">
-          <div className="mx-auto w-full rounded-[22px] bg-hertha-light/25 border border-white/10 p-2 flex justify-between gap-1" data-testid="dice">
-            {p.dice.map((v, i) => (
-              <div key={i} className="relative w-[56px] h-[56px] shrink-0">
-                <div className="absolute inset-0 rounded-[14px] bg-navy/70 border border-white/5" />
-                <motion.div
-                  className="absolute inset-0"
-                  animate={
-                    (phase === 'scoop' && !p.held[i]) || (!showDice && phase !== 'pour')
-                      ? { opacity: 0, scale: 0.3, y: -70, x: (2 - i) * 34, rotate: (i - 2) * 25 } // in den Becher
-                      : p.held[i] && showDice
-                        ? { opacity: 1, scale: 0.92, y: -6, x: 0, rotate: 0 }
-                        : { opacity: 1, scale: 1, y: 0, x: 0, rotate: 0 }
-                  }
-                  transition={
-                    phase === 'scoop'
-                      ? { duration: 0.28, delay: i * 0.035, ease: 'easeIn' }
-                      : phase === 'pour'
-                        ? { type: 'spring', stiffness: 240, damping: 14, delay: 0.1 + i * 0.06 }
-                        : { type: 'spring', stiffness: 300, damping: 22 }
-                  }
-                >
-                  <Die
-                    value={v || 1}
-                    style={current.dice}
-                    size={56}
-                    rollKey={p.rollKey}
-                    held={p.held[i]}
-                    onClick={() => { if (p.canAct && p.rollNo > 0 && p.rollNo < 3 && !p.rolling) p.onToggleHold(i) }}
-                  />
-                </motion.div>
-                {p.held[i] && showDice && (
-                  <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 text-[8.5px] font-black tracking-wider bg-white text-hertha rounded-full px-1.5 py-[1px] pointer-events-none">
-                    HALTEN
-                  </span>
-                )}
-              </div>
-            ))}
+          <div className="relative mx-auto w-full rounded-[22px] bg-hertha-light/20 border border-white/10 p-2" data-testid="dice">
+            {/* Reihe oben: rausgelegt */}
+            <div className="absolute inset-x-2 top-2 h-[50px] rounded-[14px] border-2 border-dashed border-gold/40 bg-gold/5 grid place-items-center pointer-events-none">
+              {!anyHeld && <span className="text-[10px] font-black tracking-[.2em] text-gold/50">{showDice && p.canAct && p.rollNo < 3 ? 'WÜRFEL ANTIPPEN = RAUSLEGEN' : 'RAUSGELEGT'}</span>}
+            </div>
+            <span className="absolute -top-2 left-4 px-1.5 rounded-full bg-night text-[9px] font-black tracking-wider text-gold/80">RAUSGELEGT</span>
+            {/* Reihe unten: im Becher */}
+            <div className="absolute inset-x-2 bottom-2 h-[50px] rounded-[14px] bg-navy/60 pointer-events-none" />
+            <div className="relative flex justify-between gap-1">
+              {p.dice.map((v, i) => (
+                <div key={i} className="relative w-[50px] h-[108px] shrink-0">
+                  <motion.div
+                    className="absolute left-0 bottom-0 w-[50px] h-[50px]"
+                    animate={
+                      (phase === 'scoop' && !p.held[i]) || (!showDice && phase !== 'pour')
+                        ? { opacity: 0, scale: 0.3, y: -10, x: (2 - i) * 34, rotate: (i - 2) * 25 } // in den Becher
+                        : p.held[i] && showDice
+                          ? { opacity: 1, scale: 1, y: -58, x: 0, rotate: 0 } // hoch in die Raus-Reihe
+                          : { opacity: 1, scale: 1, y: 0, x: 0, rotate: 0 }
+                    }
+                    transition={
+                      phase === 'scoop'
+                        ? { duration: 0.28, delay: i * 0.035, ease: 'easeIn' }
+                        : phase === 'pour'
+                          ? { type: 'spring', stiffness: 240, damping: 14, delay: 0.1 + i * 0.06 }
+                          : { type: 'spring', stiffness: 420, damping: 24 }
+                    }
+                  >
+                    <Die
+                      value={v || 1}
+                      style={current.dice}
+                      size={50}
+                      rollKey={p.rollKey}
+                      held={p.held[i]}
+                      label={`Würfel ${v}${p.held[i] ? ', rausgelegt' : ''}`}
+                      onClick={() => { if (p.canAct && p.rollNo > 0 && p.rollNo < 3 && !p.rolling) p.onToggleHold(i) }}
+                    />
+                  </motion.div>
+                </div>
+              ))}
+            </div>
           </div>
           <button type="button" aria-label="Regeln" onClick={() => setHelp(true)} className="absolute -top-3 -right-1 w-8 h-8 rounded-full bg-night border-2 border-white/40 font-black text-sm">?</button>
           {/* Becher schwingt rein, schüttelt, kippt aus und fliegt raus */}
@@ -258,13 +276,13 @@ export function GameView(p: Props) {
               <motion.div
                 key="cup"
                 data-testid="roll-cup"
-                className="absolute left-1/2 -top-[92px] z-20 pointer-events-none"
+                className="absolute left-1/2 top-[2px] z-20 pointer-events-none"
                 style={{ marginLeft: -48, transformOrigin: '50% 70%' }}
                 initial={{ x: 260, y: 30, rotate: 55, opacity: 0 }}
                 animate={
                   phase === 'scoop'
                     ? { x: 0, y: 0, rotate: 0, opacity: 1 }
-                    : { x: -30, y: 46, rotate: -125, opacity: 1 }
+                    : { x: -30, y: 30, rotate: -125, opacity: 1 }
                 }
                 exit={{ x: -280, y: -30, rotate: -210, opacity: 0, transition: { duration: 0.45, ease: 'easeIn' } }}
                 transition={phase === 'scoop' ? { type: 'spring', stiffness: 210, damping: 17 } : { duration: 0.3, ease: 'easeOut' }}
@@ -278,7 +296,7 @@ export function GameView(p: Props) {
         </div>
 
         {/* Summen + Würfeln */}
-        <div className="mt-3 flex gap-3 items-stretch">
+        <div className="mt-2 flex gap-3 items-stretch">
           <div className="flex-1 flex flex-col justify-between py-1 pl-1">
             <div>
               <div className="text-[12px] text-muted font-semibold leading-none">Oberer Teil</div>
@@ -290,7 +308,7 @@ export function GameView(p: Props) {
             </div>
             <div>
               <div className="text-[12px] text-muted font-semibold leading-none">Gesamt</div>
-              <motion.div key={t.total} initial={{ scale: 1.25 }} animate={{ scale: 1 }} className="font-mono text-[34px] leading-none font-black origin-left">{t.total}</motion.div>
+              <motion.div key={t.total} initial={{ scale: 1.25 }} animate={{ scale: 1 }} className="font-mono text-[30px] leading-none font-black origin-left">{t.total}</motion.div>
             </div>
           </div>
 
@@ -318,7 +336,7 @@ export function GameView(p: Props) {
               className={`w-[58%] rounded-[24px] flex flex-col items-center justify-center gap-1 py-2 transition-colors
                 ${canRoll ? 'btn-primary' : 'bg-white/10'}`}
             >
-              <div className="flex gap-1 items-end h-[58px]">
+              <div className="flex gap-1 items-end h-[52px]">
                 {[0, 1, 2].map((i) => {
                   const avail = i < rollsLeft
                   const shaking = p.rolling && i === rollsLeft - 1
