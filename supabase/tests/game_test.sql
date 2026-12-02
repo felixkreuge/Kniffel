@@ -405,3 +405,11 @@ select t_assert((select count(*) from game_players where game_id = (select v::uu
 select t_assert((select current_player is not null from games where id = (select v::uuid from t_ctx where k = 'grp2')), 'Revanche live hat Startspieler');
 select t_assert(jsonb_array_length(player_stats()->'opponents') >= 3, 'Stats: mehrere Gegner');
 reset role;
+
+-- ════════ Admin-Geschenke nicht in Casino-Statistik ════════
+insert into coin_log(user_id, amount, reason) values ('00000000-0000-0000-0000-00000000000b', 12000, 'admin');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', false);
+select t_assert(not (casino_stats()->'sources' ? 'admin'), 'Geschenke nicht in Quellen');
+select t_assert((casino_stats()->>'net')::int = (select sum(amount) from coin_log where user_id = auth.uid() and reason like 'casino:%'), 'Casino-Netto ohne Geschenke');
+reset role;

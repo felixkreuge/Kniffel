@@ -27,7 +27,7 @@ const GAME: Record<string, { name: string; icon: string }> = {
   roulette: { name: 'Roulette', icon: '🎡' }, wheel: { name: 'Glücksrad', icon: '🎯' },
   overunder: { name: 'Über/Unter 7', icon: '🎲' }, coinflip: { name: 'Münzwurf', icon: '🪙' },
 }
-const SRC: Record<string, string> = { games: '🎲 Kniffel-Spiele', daily: '🎡 Tagesrad', levelup: '⭐ Level-Ups', admin: '👑 Geschenke', casino: '🎰 Casino', shop: '🛍️ Shop-Einkäufe' }
+const SRC: Record<string, string> = { games: '🎲 Kniffel-Spiele', daily: '🎡 Tagesrad', levelup: '⭐ Level-Ups', casino: '🎰 Casino', shop: '🛍️ Shop-Einkäufe' }
 const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${fmt(Math.abs(n))}`
 const day = (d: string) => new Date(d).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })
 const time = (d: string) => new Date(d).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
@@ -151,7 +151,7 @@ export function CasinoStats() {
 
       {/* Coin-Quellen */}
       {sources.length > 0 && (
-        <Card title="Woher deine Coins kommen" sub="Alle Ein- und Ausgänge seit Start (500 Startguthaben nicht eingerechnet)">
+        <Card title="Woher deine Coins kommen" sub="Alle Ein- und Ausgänge seit Start (ohne Startguthaben und Admin-Geschenke)">
           <div className="flex flex-col gap-2">
             {sources.map(([k, v]) => (
               <div key={k} className="flex items-center gap-2 text-sm">
