@@ -76,3 +76,57 @@ export function AdminPanel() {
     </section>
   )
 }
+
+interface AdminMatch { id: string; game: string; status: string; mode: string; vsBot: boolean; pot: number; updated: string; players: string[] }
+
+export function AdminSaal() {
+  const toast = useToast()
+  const [games, setGames] = useState<{ id: string; name: string; icon: string; enabled: boolean }[]>([])
+  const [list, setList] = useState<AdminMatch[]>([])
+  const load = async () => {
+    const [{ data: g }, { data: l, error }] = await Promise.all([
+      supabase.from('match_games').select('id, name, icon, enabled').order('added_at'),
+      supabase.rpc('match_admin_list'),
+    ])
+    if (error) { toast(errText(error), 'error'); return }
+    setGames((g as typeof games) ?? []); setList((l as AdminMatch[]) ?? [])
+  }
+  useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const toggle = async (id: string, on: boolean) => {
+    if (!on && !confirm('Spiel abschalten? Laufende Partien werden abgebrochen, Einsätze gehen zurück.')) return
+    const { error } = await supabase.rpc('match_game_enable', { p_game: id, p_on: on })
+    if (error) toast(errText(error), 'error'); else { toast(on ? 'Spiel wieder an ✅' : 'Spiel abgeschaltet ⛔', 'good'); load() }
+  }
+  const abort = async (id: string) => {
+    if (!confirm('Partie abbrechen? Einsätze gehen zurück.')) return
+    const { error } = await supabase.rpc('match_admin_abort', { p_id: id })
+    if (error) toast(errText(error), 'error'); else { toast('Partie abgebrochen', 'good'); load() }
+  }
+  return (
+    <section className="glass rounded-3xl p-4 border border-gold/40" data-testid="admin-saal">
+      <div className="flex items-center gap-2 mb-3"><span className="text-xl">🎮</span><span className="font-black text-lg">Admin · Spielesaal</span></div>
+      <div className="flex flex-col gap-1.5 mb-4">
+        {games.map((g) => (
+          <div key={g.id} className="flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2">
+            <span className="text-lg">{g.icon}</span><span className="flex-1 font-bold text-sm">{g.name}</span>
+            <button onClick={() => toggle(g.id, !g.enabled)} data-testid={`admin-game-${g.id}`}
+              className={`h-9 px-3 rounded-xl text-xs font-black ${g.enabled ? 'bg-win/20 text-win' : 'bg-loss/20 text-loss'}`}>{g.enabled ? 'AN' : 'AUS'}</button>
+          </div>
+        ))}
+      </div>
+      <div className="text-xs font-black text-muted mb-1.5">LAUFENDE PARTIEN ({list.length})</div>
+      <div className="flex flex-col gap-1.5">
+        {list.length === 0 && <div className="text-sm text-muted">Gerade nichts los.</div>}
+        {list.map((x) => (
+          <div key={x.id} className="flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2">
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm font-bold truncate">{games.find((g) => g.id === x.game)?.icon} {x.players?.join(', ')}</span>
+              <span className="block text-[11px] text-muted">{x.status === 'waiting' ? 'Warteraum' : x.vsBot ? 'Gegen Bot' : x.mode === 'async' ? 'Nebenbei' : 'Live'}{x.pot ? ` · Pott ${fmt(x.pot)}` : ''} · {new Date(x.updated).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}</span>
+            </span>
+            <button onClick={() => abort(x.id)} className="h-9 px-3 rounded-xl text-xs font-black bg-loss/20 text-loss">Abbrechen</button>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}

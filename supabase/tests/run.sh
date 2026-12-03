@@ -26,8 +26,25 @@ for (const x of v) console.log(`if public.kniffel_score(array[${x.dice}], ${"$c$
 console.log("end $t$;");' > "$WORK/vectors.sql"
 $P -f "$WORK/vectors.sql"
 echo "✓ $(node -e 'console.log(require("./src/lib/vectors.json").length)') Regel-Vektoren identisch zu TypeScript"
+node -e '
+const v = require("./src/games/vectors-saal.json");
+const q = (x) => "$q$" + x + "$q$";
+console.log("do $t$ begin");
+for (const x of v.schocken) console.log(`if public.schocken_hand(array[${x.d}]) <> ${q(JSON.stringify(x.hand))}::jsonb then raise exception $e$Schocken-Vektor falsch: ${x.d}$e$; end if;`);
+for (const x of v.mmPoints) console.log(`if public.mm_points(${x.c}) <> ${x.p} then raise exception $e$Mau-Mau-Punkte falsch: ${x.c}$e$; end if;`);
+for (const x of v.slfNorm) console.log(`if public.slf_norm(${q(x.t)}) <> ${q(x.norm)} or public.slf_first(${q(x.t)}) <> ${q(x.first)} then raise exception $e$SLF-Normalisierung falsch: ${x.t}$e$; end if;`);
+console.log("end $t$;");
+// SLF-Punkte: über eine echte Partie-Wertung (slf_score) mit erfundenen Spielern
+v.slfScore.forEach((x, i) => console.log(`select public.t_slf_vec(${q(JSON.stringify(x))}::jsonb, ${i});`));
+console.log("delete from public.matches where created_by in (select id from auth.users where email like $$vec%$$); delete from auth.users where email like $$vec%$$;");
+' > "$WORK/saal_vectors.sql"
+$P -f supabase/tests/saal_vec_helper.sql
+$P -f "$WORK/saal_vectors.sql" >/dev/null
+echo "✓ $(node -e 'const v=require("./src/games/vectors-saal.json");console.log(v.schocken.length+v.mmPoints.length+v.slfNorm.length+v.slfScore.length)') Saal-Vektoren identisch zu TypeScript"
 $P -f supabase/tests/game_test.sql >/dev/null
 echo "✓ Spiellogik-Tests bestanden"
 $P -f supabase/tests/match_test.sql >/dev/null
 echo "✓ Spielesaal-Tests bestanden"
+$P -t -A -f supabase/tests/fundament_test.sql | sed -n '/^{/p' | sed 's/^/  Balancing: /'
+echo "✓ Fundament-Tests bestanden (Registry, Not-Aus, Bots, Protokoll, Statistik)"
 if [ -n "${EXTRA_SQL:-}" ]; then $P -f "$EXTRA_SQL"; fi

@@ -24,6 +24,7 @@ begin
   update match_hidden set data = jsonb_build_object('deck', deck, 'discard', disc) where match_id = p_id;
   perform mm_sync_counts(p_id);
   update match_players set public = public || jsonb_build_object('drawn', coalesce((public->>'drawn')::int, 0) + got) where match_id = p_id and user_id = p_user;
+  perform match_log(p_id, p_user, 'draw', jsonb_build_object('n', got, 'want', p_n));
   return got;
 end $$;
 
@@ -56,6 +57,8 @@ begin
     k := k + 5;
   end loop;
   top := (deck->>k)::int;
+  perform match_log(p_id, null, 'deal', jsonb_build_object('top', top, 'starter', p_starter,
+    'hands', (select jsonb_object_agg(user_id::text, data->'hand') from match_private where match_id = p_id and data ? 'hand' and jsonb_array_length(data->'hand') > 0)));
   deck := (select coalesce(jsonb_agg(x order by o), '[]'::jsonb) from jsonb_array_elements(deck) with ordinality t(x, o) where o > k + 1);
   insert into match_hidden(match_id, data) values (p_id, jsonb_build_object('deck', deck, 'discard', '[]'::jsonb))
     on conflict (match_id) do update set data = excluded.data;
@@ -104,6 +107,7 @@ begin
   end loop;
   update match_players set public = public || jsonb_build_object('rounds', coalesce((public->>'rounds')::int, 0) + 1)
     where match_id = p_id and user_id = p_winner;
+  perform match_log(p_id, p_winner, 'round', jsonb_build_object('round', m.state->'round', 'points', pts));
   update match_players mp set score = coalesce((pts->>mp.user_id::text)::int, 0) where match_id = p_id;
   update matches set state = state || jsonb_build_object('points', pts, 'lastRound', jsonb_build_object('winner', p_winner, 'hands', hands, 'round', state->'round'))
     where id = p_id returning * into m;
@@ -159,6 +163,7 @@ begin
       'last', jsonb_build_object('by', me, 'card', p_card, 'wish', p_wish))
     where id = p_id;
   left_n := jsonb_array_length(hand);
+  perform match_log(p_id, me, 'play', jsonb_build_object('card', p_card, 'wish', p_wish, 'mau', p_mau, 'left', left_n));
   -- „Mau!“ vergessen → 2 Strafkarten
   if left_n = 1 and not p_mau then
     perform mm_draw_cards(p_id, me, 2); penalty := true;
@@ -202,6 +207,7 @@ declare m matches;
 begin
   m := mm_check(p_id);
   if not (m.state->>'drew')::boolean then raise exception 'Erst ziehen'; end if;
+  perform match_log(p_id, auth.uid(), 'pass');
   perform mm_advance(p_id, auth.uid(), 1);
 end $$;
 

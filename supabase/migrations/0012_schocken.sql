@@ -141,11 +141,13 @@ begin
   r := m.state->'round'; u := r->'order'->>((r->>'idx')::int);
   h := schocken_hand(array[(r->'dice'->>0)::int, (r->'dice'->>1)::int, (r->'dice'->>2)::int]);
   r := jsonb_set(r, array['results', u], h || jsonb_build_object('dice', r->'dice', 'rolls', r->'rollNo'));
+  perform match_log(p_id, u::uuid, 'stand', h || jsonb_build_object('dice', r->'dice', 'rolls', r->'rollNo'));
   if (r->>'idx')::int = 0 then r := jsonb_set(r, '{maxRolls}', r->'rollNo'); end if;
   nidx := (r->>'idx')::int + 1;
   if nidx >= jsonb_array_length(r->'order') then
     update matches set state = jsonb_set(state, '{round}', r) where id = p_id;
     perform schocken_settle(p_id);
+    perform match_log(p_id, null, 'round', (select (state->'last') - 'results'::text from matches where id = p_id));
     return;
   end if;
   r := r || jsonb_build_object('idx', nidx, 'dice', '[0,0,0]'::jsonb, 'held', '[false,false,false]'::jsonb, 'rollNo', 0, 'mustRoll', false);
@@ -167,6 +169,7 @@ begin
   if (r->>'rollNo')::int > 0 and h = '{t,t,t}' then raise exception 'Alle Würfel gehalten – dann lieber stehen bleiben'; end if;
   for i in 1..3 loop if not h[i] then d[i] := 1 + floor(random() * 6)::int; end if; end loop;
   r := r || jsonb_build_object('dice', to_jsonb(d), 'held', to_jsonb(h), 'rollNo', (r->>'rollNo')::int + 1, 'mustRoll', false);
+  perform match_log(p_id, m.turn, 'roll', jsonb_build_object('dice', to_jsonb(d), 'held', to_jsonb(h), 'rollNo', r->'rollNo'));
   update matches set state = jsonb_set(state, '{round}', r), updated_at = now(),
     deadline = case when mode = 'live' then now() + interval '45 seconds' end where id = p_id;
   if (r->>'rollNo')::int >= lim then perform schocken_finish_turn(p_id); end if;
@@ -210,6 +213,7 @@ begin
   for i in 1..3 loop if d[i] = 6 then if a = 0 then a := i; elsif b = 0 then b := i; end if; end if; end loop;
   if b = 0 then raise exception 'Dafür brauchst du zwei Sechsen'; end if;
   d[a] := 1; h[a] := true; h[b] := false;
+  perform match_log(p_id, m.turn, 'flip', jsonb_build_object('dice', to_jsonb(d)));
   r := r || jsonb_build_object('dice', to_jsonb(d), 'held', to_jsonb(h), 'mustRoll', true);
   update matches set state = jsonb_set(state, '{round}', r), updated_at = now() where id = p_id;
 end $$;

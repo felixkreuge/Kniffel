@@ -6,7 +6,7 @@ import { errText, supabase } from '../../lib/supabase'
 import { Sheet, Toggle, useToast } from '../../components/ui'
 import { CoinIcon } from '../../components/Coins'
 import type { Profile } from '../../lib/types'
-import { GAMES, GameKind } from './types'
+import { GAMES, GameKind, PlayMode } from './types'
 
 type Settings = Record<string, unknown>
 const DEFAULTS: Record<GameKind, Settings> = {
@@ -23,7 +23,9 @@ export function NewMatchSheet({ game, onClose }: { game: GameKind | null; onClos
   const nav = useNavigate()
   const toast = useToast()
   const info = game ? GAMES[game] : null
-  const [mode, setMode] = useState<'live' | 'async'>('live')
+  const [mode, setMode] = useState<PlayMode>('live')
+  const [bots, setBots] = useState(1)
+  const [names, setNames] = useState<string[]>([])
   const [rawSettings, setSettings] = useState<Settings>({})
   const [stake, setStake] = useState(0)
   const [max, setMax] = useState(2)
@@ -35,13 +37,13 @@ export function NewMatchSheet({ game, onClose }: { game: GameKind | null; onClos
 
   useEffect(() => {
     if (!game) return
-    setSettings({ ...DEFAULTS[game], __game: game }); setPicked([]); setQ(''); setMax(Math.min(GAMES[game].max, game === 'ships' ? 2 : 4))
+    setSettings({ ...DEFAULTS[game], __game: game }); setBots(1); setNames([profile?.display_name ?? 'Spieler 1', 'Spieler 2']); setMode((md) => (GAMES[game].modes[md] ? md : 'live')); setPicked([]); setQ(''); setMax(Math.min(GAMES[game].max, game === 'ships' ? 2 : 4))
     supabase.rpc('player_stats').then(({ data }) => setRecent(((data?.opponents ?? []) as { id: string; name: string }[]).slice(0, 6)))
   }, [game])
   useEffect(() => {
     if (q.trim().length < 2) { setFound([]); return }
     const t = setTimeout(async () => {
-      const { data } = await supabase.from('profiles').select('*').ilike('username', `%${q.trim().toLowerCase()}%`).neq('id', profile!.id).limit(8)
+      const { data } = await supabase.from('profiles').select('*').ilike('username', `%${q.trim().toLowerCase()}%`).eq('is_bot', false).neq('id', profile!.id).limit(8)
       setFound((data as Profile[]) ?? [])
     }, 250)
     return () => clearTimeout(t)
@@ -53,10 +55,11 @@ export function NewMatchSheet({ game, onClose }: { game: GameKind | null; onClos
   const set = (k: string, v: unknown) => setSettings((s) => ({ ...s, [k]: v }))
   const toggle = (f: { id: string; name: string }) => setPicked((ps) => ps.some((p) => p.id === f.id) ? ps.filter((p) => p.id !== f.id) : ps.length >= info.max - 1 ? ps : [...ps, f])
 
+  const cleanSettings = () => Object.fromEntries(Object.entries(settings).filter(([k]) => k !== '__game'))
   const create = async (withFriends: boolean) => {
     setBusy(true)
     const { data, error } = await supabase.rpc('match_create', {
-      p_game: game, p_mode: mode, p_settings: Object.fromEntries(Object.entries(settings).filter(([k]) => k !== '__game')), p_opponents: withFriends ? picked.map((p) => p.id) : null, p_max: max, p_stake: stake,
+      p_game: game, p_mode: mode, p_settings: cleanSettings(), p_opponents: withFriends ? picked.map((p) => p.id) : null, p_max: max, p_stake: stake,
     })
     setBusy(false)
     if (error) { toast(errText(error), 'error'); return }
@@ -64,15 +67,32 @@ export function NewMatchSheet({ game, onClose }: { game: GameKind | null; onClos
     nav(`/match/${data}`)
   }
 
+  const createBot = async () => {
+    setBusy(true)
+    const { data, error } = await supabase.rpc('match_create', { p_game: game, p_mode: 'bot', p_settings: cleanSettings(), p_opponents: null, p_max: bots + 1, p_stake: 0 })
+    setBusy(false)
+    if (error) { toast(errText(error), 'error'); return }
+    onClose()
+    nav(`/match/${data}`)
+  }
+  const startLocal = () => {
+    const ns = names.map((n, i) => n.trim() || `Spieler ${i + 1}`)
+    try { sessionStorage.setItem('saal-local', JSON.stringify({ game, names: ns, settings: cleanSettings() })) } catch { /* egal */ }
+    onClose()
+    nav(`/play/${game}`)
+  }
+  const MODES: [PlayMode, string, string][] = [['live', '🔴 Live', 'Alle gleichzeitig'], ['async', '⏳ Nebenbei', 'Zug um Zug, wann du willst'],
+    ['bot', '🤖 Gegen Bot', 'Üben ohne Coins'], ['local', '📱 Pass & Play', 'Ein Handy für alle']]
+
   const list = q.trim().length >= 2 ? found.map((f) => ({ id: f.id, name: f.display_name })) : recent
   return (
     <Sheet open={!!game} onClose={onClose} title={`${info.icon} ${info.name}`}>
       <div className="flex flex-col gap-3 pb-2" data-testid="new-match">
         {/* Modus */}
         <div className="grid grid-cols-2 gap-2">
-          {([['live', '🔴 Live', 'Alle gleichzeitig'], ['async', '⏳ Nebenbei', 'Zug um Zug, wann du willst']] as const).map(([k, t, d]) => (
-            <button key={k} type="button" onClick={() => setMode(k)} data-testid={`mode-${k}`}
-              className={`rounded-2xl p-3 text-left border-2 ${mode === k ? 'border-cyan bg-cyan/10' : 'border-white/10 bg-white/5'}`}>
+          {MODES.map(([k, t, d]) => (
+            <button key={k} type="button" onClick={() => setMode(k)} data-testid={`saal-mode-${k}`} disabled={!info.modes[k]}
+              className={`rounded-2xl p-3 text-left border-2 disabled:opacity-30 ${mode === k ? 'border-cyan bg-cyan/10' : 'border-white/10 bg-white/5'}`}>
               <div className="font-black">{t}</div><div className="text-[11px] text-muted">{d}</div>
             </button>
           ))}
@@ -122,6 +142,39 @@ export function NewMatchSheet({ game, onClose }: { game: GameKind | null; onClos
           </>}
         </div>
 
+        {mode === 'bot' && (
+          <div className="glass rounded-2xl p-3 flex flex-col gap-2">
+            <div className="text-sm font-bold">Wie viele Bots? <span className="text-[11px] text-muted font-normal">· keine Coins, halbe XP</span></div>
+            {info.max > 2 && (
+              <div className="flex gap-1.5">
+                {Array.from({ length: info.max - 1 }, (_, i) => i + 1).map((n) => (
+                  <button key={n} type="button" onClick={() => setBots(n)} data-testid={`bots-${n}`} className={`flex-1 h-10 rounded-xl font-black ${bots === n ? 'bg-gold text-night' : 'bg-white/10'}`}>{n}</button>
+                ))}
+              </div>
+            )}
+            <motion.button whileTap={{ scale: 0.97 }} disabled={busy} onClick={createBot} data-testid="match-bot-go" className="h-12 rounded-xl btn-primary font-black disabled:opacity-40">
+              Los gegen {bots === 1 ? 'Kalle 🤖' : `${bots} Bots 🤖`}
+            </motion.button>
+          </div>
+        )}
+        {mode === 'local' && (
+          <div className="glass rounded-2xl p-3 flex flex-col gap-2">
+            <div className="text-sm font-bold">Wer spielt mit? <span className="text-[11px] text-muted font-normal">· ohne Coins und Statistik</span></div>
+            {names.map((n, i) => (
+              <div key={i} className="flex gap-2">
+                <input value={n} maxLength={14} onChange={(e) => setNames((ns) => ns.map((x, j) => (j === i ? e.target.value : x)))} data-testid={`local-name-${i}`}
+                  className="flex-1 h-11 rounded-xl bg-white/10 px-3 font-semibold outline-none focus:ring-2 ring-cyan" />
+                {names.length > info.min && <button type="button" onClick={() => setNames((ns) => ns.filter((_, j) => j !== i))} className="w-11 h-11 rounded-xl bg-white/10 font-black" aria-label="Entfernen">✕</button>}
+              </div>
+            ))}
+            {names.length < info.max && (
+              <button type="button" onClick={() => setNames((ns) => [...ns, `Spieler ${ns.length + 1}`])} data-testid="local-add" className="h-10 rounded-xl border border-dashed border-white/25 font-bold text-sm">+ Mitspieler</button>
+            )}
+            <motion.button whileTap={{ scale: 0.97 }} onClick={startLocal} data-testid="match-local-go" className="h-12 rounded-xl btn-primary font-black">Los – Handy rumgeben 📱</motion.button>
+          </div>
+        )}
+
+        {(mode === 'live' || mode === 'async') && <>
         {/* Einsatz */}
         <div className="glass rounded-2xl p-3">
           <div className="text-sm font-bold mb-2 flex items-center gap-1">Um Coins spielen <CoinIcon size={14} /> <span className="text-[11px] text-muted font-normal">· Sieger nimmt den Pott</span></div>
@@ -166,6 +219,7 @@ export function NewMatchSheet({ game, onClose }: { game: GameKind | null; onClos
           <motion.button whileTap={{ scale: 0.97 }} disabled={busy} onClick={() => create(false)} data-testid="match-code"
             className="h-12 rounded-xl btn-white font-black">Code erstellen</motion.button>
         </div>
+        </>}
       </div>
     </Sheet>
   )

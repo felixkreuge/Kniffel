@@ -119,6 +119,8 @@ begin
   end loop;
   update match_private set data = jsonb_build_object('answers', clean, 'started', started) where match_id = p_id and user_id = me;
   if p_done then
+    perform match_log(p_id, me, case when m.state->>'stopper' is null then 'stop' else 'submit' end,
+      jsonb_build_object('round', m.state->'round', 'letter', m.state->'letter', 'answers', clean));
     done := (m.state->'done') || jsonb_build_object(me::text, true);
     update matches set state = state || jsonb_build_object('done', done, 'stopper', case when state->>'stopper' is null then to_jsonb(me::text) else state->'stopper' end),
       deadline = case when mode = 'live' then least(deadline, now() + interval '10 seconds') end, updated_at = now()
@@ -150,6 +152,7 @@ begin
   if not exists (select 1 from match_players where match_id = p_id and user_id = me) then raise exception 'Nicht dein Spiel'; end if;
   cur := coalesce(m.state->'votes'->p_target::text->p_cat, '[]'::jsonb) - me::text;
   if p_bad then cur := cur || to_jsonb(me::text); end if;
+  perform match_log(p_id, me, 'vote', jsonb_build_object('target', p_target, 'cat', p_cat, 'bad', p_bad));
   update matches set state = jsonb_set(state, '{votes}',
       coalesce(state->'votes', '{}') || jsonb_build_object(p_target::text, coalesce(state->'votes'->p_target::text, '{}') || jsonb_build_object(p_cat, cur))),
     updated_at = now() where id = p_id;

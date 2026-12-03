@@ -4,7 +4,7 @@ import { Page, Toggle, TopBar, useToast } from '../components/ui'
 import { setSoundOn, soundOn, fx } from '../lib/fx'
 import { disableShake, enableShake, shakeEnabled } from '../lib/useShake'
 import { Cup } from '../components/Cup'
-import { AdminPanel } from '../components/AdminPanel'
+import { AdminPanel, AdminSaal } from '../components/AdminPanel'
 
 export function ProfilePage() {
   const { profile, signOut } = useAuth()
@@ -42,6 +42,7 @@ export function ProfilePage() {
           iPhone: Teilen-Symbol → „Zum Home-Bildschirm“. Android: Menü ⋮ → „App installieren“. Dann läuft Kniffel im Vollbild.
         </div>
         {profile!.is_admin && <AdminPanel />}
+        {profile!.is_admin && <AdminSaal />}
         <button onClick={signOut} data-testid="logout" className="h-12 rounded-2xl border border-white/20 font-bold">Ausloggen</button>
       </div>
     </Page>

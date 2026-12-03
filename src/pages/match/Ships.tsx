@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useToast } from '../../components/ui'
 import { fx } from '../../lib/fx'
 import type { GameProps } from './types'
+import { useGear } from '../../lib/gear'
+import { FLEETS } from '../../lib/cosmetics'
 
 interface Ship { len: number; x: number; y: number; dir: 'h' | 'v' }
 const FLEET = [
@@ -55,6 +57,7 @@ function Board({ size, children, onCell, testid, mark }: { size: number; childre
 
 export function Ships({ m, players, me, priv, act, top }: GameProps) {
   const toast = useToast()
+  const hull = FLEETS[useGear('fleet')]
   const touch = !!m.settings.touch
   const phase = m.state.phase as 'place' | 'battle' | 'over'
   const opp = players.find((p) => p.user_id !== me)!
@@ -126,7 +129,7 @@ export function Ships({ m, players, me, priv, act, top }: GameProps) {
           {ready ? (
             <>
               <div className="font-black text-lg mt-2">Flotte steht ✓</div>
-              <Board size={30}>{(c) => (myCells.has(c) ? <span className="absolute inset-0.5 rounded-[3px] bg-gradient-to-br from-[#c0c8d4] to-[#5a6575]" /> : null)}</Board>
+              <Board size={30}>{(c) => (myCells.has(c) ? <span className="absolute inset-0.5 rounded-[3px]" style={{ background: hull.hull }} /> : null)}</Board>
               <div className="text-muted text-sm">Warte, bis {oppName} seine Schiffe platziert hat …{left ? ` (${left}s)` : ''}</div>
             </>
           ) : (
@@ -135,7 +138,7 @@ export function Ships({ m, players, me, priv, act, top }: GameProps) {
               <Board size={30} onCell={tapPlace} testid="place">
                 {(c) => {
                   const idx = fleet.findIndex((s) => s && cellsOf(s).includes(c))
-                  return idx >= 0 ? <motion.span layoutId={`ship-${idx}-${c}`} className={`absolute inset-0.5 rounded-[3px] ${idx === sel ? 'bg-gold' : 'bg-gradient-to-br from-[#c0c8d4] to-[#5a6575]'}`} /> : null
+                  return idx >= 0 ? <motion.span layoutId={`ship-${idx}-${c}`} className={`absolute inset-0.5 rounded-[3px] ${idx === sel ? 'bg-gold' : ''}`} style={idx === sel ? undefined : { background: hull.hull }} /> : null
                 }}
               </Board>
               <div className="flex gap-1.5 flex-wrap justify-center">
@@ -196,7 +199,7 @@ export function Ships({ m, players, me, priv, act, top }: GameProps) {
                 const r = oppShotMap.get(c)
                 return (
                   <>
-                    {myCells.has(c) && <span className={`absolute inset-0 rounded-[2px] ${r && r !== 'miss' ? 'bg-loss' : 'bg-[#c0c8d4]'}`} />}
+                    {myCells.has(c) && <span className={`absolute inset-0 rounded-[2px] ${r && r !== 'miss' ? 'bg-loss' : ''}`} style={r && r !== 'miss' ? undefined : { background: hull.flat }} />}
                     {r === 'miss' && <span className="w-1 h-1 rounded-full bg-white/70" />}
                   </>
                 )

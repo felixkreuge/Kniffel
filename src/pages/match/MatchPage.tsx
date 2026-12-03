@@ -81,6 +81,33 @@ export function MatchPage() {
     load()
     return data as T
   }, [toast, load])
+  const rpc = useCallback(async <T,>(fn: string, args: Record<string, unknown>): Promise<T | null> => {
+    const { data, error } = await supabase.rpc(fn, args)
+    return error ? null : (data as T)
+  }, [])
+
+  // Bots ziehen lassen: im Takt fragen, solange ein Bot dran ist
+  const botTimer = useRef<ReturnType<typeof setTimeout>>()
+  useEffect(() => {
+    if (!m?.vs_bot || m.status !== 'playing') return
+    let stop = false
+    const step = async () => {
+      const { data } = await supabase.rpc('match_bot_step', { p_id: id })
+      if (stop) return
+      if (data === 'acted') load()
+      if (data === 'acted' || data === 'wait') botTimer.current = setTimeout(step, 900)
+    }
+    botTimer.current = setTimeout(step, 900)
+    return () => { stop = true; clearTimeout(botTimer.current) }
+  }, [m?.vs_bot, m?.status, m?.updated_at, id, load])
+
+  // Regeln: beim ersten Spiel automatisch zeigen
+  const [rulesOpen, setRulesOpen] = useState(false)
+  useEffect(() => {
+    if (!m || m.status !== 'playing') return
+    const k = `saal-rules-${m.game}`
+    try { if (!localStorage.getItem(k)) { localStorage.setItem(k, '1'); setRulesOpen(true) } } catch { /* egal */ }
+  }, [m?.game, m?.status]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const leave = async () => {
     setMenu(false)
@@ -100,7 +127,10 @@ export function MatchPage() {
   const Game = COMPONENTS[m.game]
   const top = (
     <TopBar back="/" title={<span className="text-base">{info.icon} {info.name}{m.pot > 0 ? <span className="ml-2 text-xs text-gold">· Pott {fmt(m.pot)}</span> : null}</span>}
-      right={<button type="button" aria-label="Menü" data-testid="menu" onClick={() => setMenu(true)} className="w-10 h-10 rounded-full glass font-black">💬</button>} />
+      right={<div className="flex gap-1.5">
+        <button type="button" aria-label="Regeln" data-testid="rules" onClick={() => setRulesOpen(true)} className="w-10 h-10 rounded-full glass font-black">?</button>
+        <button type="button" aria-label="Menü" data-testid="menu" onClick={() => setMenu(true)} className="w-10 h-10 rounded-full glass font-black">💬</button>
+      </div>} />
   )
 
   return (
@@ -108,7 +138,7 @@ export function MatchPage() {
       {m.status === 'waiting' ? (
         <Lobby m={m} players={players} me={me} online={online} onStart={() => act('match_start', { p_id: id })} onLeave={leave} />
       ) : Game ? (
-        <Game m={m} players={players} me={me} priv={priv} act={act} top={top} />
+        <Game m={m} players={players} me={me} priv={priv} act={act} rpc={rpc} top={top} />
       ) : (
         <div className="p-8 text-center">Dieses Spiel kommt bald.</div>
       )}
@@ -119,10 +149,50 @@ export function MatchPage() {
           <button onClick={leave} data-testid="forfeit" className="w-full h-12 rounded-2xl border border-loss/50 text-loss font-bold mb-2">Aufgeben 🏳️</button>
         )}
       </Sheet>
+      <RulesSheet open={rulesOpen} onClose={() => setRulesOpen(false)} m={m} />
       <AnimatePresence>
         {(m.status === 'finished' || m.status === 'aborted') && <Result m={m} players={players} me={me} onRematch={rematch} onHome={() => nav('/')} />}
       </AnimatePresence>
     </>
+  )
+}
+
+const SETTING_LABELS: Record<string, (v: unknown) => string | null> = {
+  touch: (v) => (v ? 'Schiffe dürfen sich berühren' : 'Schiffe berühren sich nicht'),
+  again: (v) => (v ? 'Treffer = nochmal schießen' : null),
+  salvo: (v) => (v ? 'Salve: ein Schuss pro schwimmendem Schiff' : null),
+  halves: (v) => (v === 1 ? 'Kurzvariante: eine Halbzeit' : 'Zwei Halbzeiten + Finale'),
+  flip6: (v) => (v ? 'Sechsen drehen erlaubt' : null),
+  seven: (v) => (v ? '7: Nächster zieht 2' : null),
+  stack7: (v) => (v ? '7er stapeln' : null),
+  eight: (v) => (v ? '8: Aussetzen' : null),
+  jack: (v) => (v ? 'Bube wünscht' : null),
+  ace: (v) => (v ? 'Ass: nochmal legen' : null),
+  rounds: (v) => (v === 'single' ? 'Eine Runde' : v === 'multi' ? 'Bis 100 Punkte' : `${v} Runden`),
+  time: (v) => `${v} Sekunden pro Runde`,
+  cats: (v) => `Kategorien: ${(v as string[]).join(', ')}`,
+}
+
+export function RulesSheet({ open, onClose, m }: { open: boolean; onClose: () => void; m: Pick<Match, 'game' | 'settings' | 'mode' | 'vs_bot'> }) {
+  const info = GAMES[m.game]
+  const active = Object.entries(m.settings ?? {}).map(([k, v]) => SETTING_LABELS[k]?.(v)).filter(Boolean) as string[]
+  return (
+    <Sheet open={open} onClose={onClose} title={`${info.icon} So geht ${info.name}`}>
+      <div className="flex flex-col gap-3 pb-2" data-testid="rules-sheet">
+        <ol className="flex flex-col gap-2">
+          {info.rules.map((r, i) => (
+            <li key={i} className="flex gap-3 text-sm leading-snug"><span className="w-6 h-6 shrink-0 rounded-full bg-hertha grid place-items-center text-xs font-black">{i + 1}</span><span>{r}</span></li>
+          ))}
+        </ol>
+        {active.length > 0 && (
+          <div className="glass rounded-2xl p-3">
+            <div className="text-xs font-black text-muted mb-1.5">IN DIESER PARTIE</div>
+            <div className="flex flex-wrap gap-1.5">{active.map((a) => <span key={a} className="text-xs font-bold rounded-full bg-white/10 px-2.5 py-1">{a}</span>)}</div>
+          </div>
+        )}
+        <motion.button whileTap={{ scale: 0.97 }} onClick={onClose} className="h-12 rounded-2xl btn-primary font-black">Alles klar</motion.button>
+      </div>
+    </Sheet>
   )
 }
 

@@ -3,7 +3,8 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Die } from '../../components/Die'
 import { Cup } from '../../components/Cup'
 import { Sheet } from '../../components/ui'
-import { resolveDice } from '../../lib/cosmetics'
+import { DECKEL, resolveDice } from '../../lib/cosmetics'
+import { useGear } from '../../lib/gear'
 import { fx } from '../../lib/fx'
 import type { GameProps } from './types'
 
@@ -12,11 +13,12 @@ interface Res { score: number; deckel: number; name: string; dice: number[]; rol
 function Deckel({ n, size = 18 }: { n: number; size?: number }) {
   // Stapel aus Bierdeckeln
   const show = Math.min(n, 13)
+  const d = DECKEL[useGear('deckel')]
   return (
     <div className="relative" style={{ width: size + 4, height: size + show * 2.2 }}>
       {Array.from({ length: show }, (_, i) => (
-        <span key={i} className="absolute left-0 rounded-full border border-[#7a4a1a] bg-[radial-gradient(circle_at_40%_35%,#f5deb3,#d2a46a)]"
-          style={{ width: size, height: size * 0.55, bottom: i * 2.2 }} />
+        <span key={i} className="absolute left-0 rounded-full border"
+          style={{ width: size, height: size * 0.55, bottom: i * 2.2, background: d.bg, borderColor: d.rim }} />
       ))}
     </div>
   )

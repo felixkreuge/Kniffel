@@ -12,7 +12,7 @@ import { CoinPill } from '../components/Coins'
 import { levelProgress, fmt } from '../lib/levels'
 import { berlinToday } from './casino/DailyWheel'
 import { NewMatchSheet } from './match/NewMatch'
-import { GAMES, GameKind, Match } from './match/types'
+import { GAMES, GameKind, Match, isNewGame } from './match/types'
 
 type MatchRow = Match & { match_players: { user_id: string; forfeited: boolean; profiles: { display_name: string } }[] }
 
@@ -23,13 +23,17 @@ function loadRules(): Rules {
   try { return { ...DEFAULT_RULES, ...JSON.parse(localStorage.getItem(RULES_KEY) ?? '{}') } } catch { return DEFAULT_RULES }
 }
 
+const NEWS_KEY = 'news-saal2'
 export function Home() {
   const { profile } = useAuth()
   const nav = useNavigate()
+  const [news, setNews] = useState(() => { try { return !localStorage.getItem(NEWS_KEY) } catch { return false } })
+  const closeNews = () => { setNews(false); try { localStorage.setItem(NEWS_KEY, '1') } catch { /* egal */ } }
   const toast = useToast()
   const [games, setGames] = useState<GameRow[]>([])
   const [matches, setMatches] = useState<MatchRow[]>([])
   const [newGame, setNewGame] = useState<GameKind | null>(null)
+  const [disabled, setDisabled] = useState<Set<string>>(new Set())
   const [rules, setRules] = useState<Rules>(loadRules)
   const [maxPlayers, setMaxPlayers] = useState(2)
   const [picked, setPicked] = useState<{ id: string; name: string }[]>([])
@@ -57,6 +61,12 @@ export function Home() {
   }, [])
 
   useEffect(() => {
+    supabase.from('match_games').select('id, enabled').then(({ data }) => {
+      if (data) setDisabled(new Set((data as { id: string; enabled: boolean }[]).filter((g) => !g.enabled).map((g) => g.id)))
+    })
+  }, [])
+
+  useEffect(() => {
     load()
     supabase.rpc('player_stats').then(({ data }) => {
       if (data?.opponents) setRecent((data.opponents as { id: string; name: string }[]).slice(0, 6))
@@ -81,7 +91,7 @@ export function Home() {
   useEffect(() => {
     if (sheet !== 'challenge' || q.trim().length < 2) { setFound([]); return }
     const t = setTimeout(async () => {
-      const { data } = await supabase.from('profiles').select('*').ilike('username', `%${q.trim().toLowerCase()}%`).neq('id', me).limit(8)
+      const { data } = await supabase.from('profiles').select('*').ilike('username', `%${q.trim().toLowerCase()}%`).eq('is_bot', false).neq('id', me).limit(8)
       setFound((data as Profile[]) ?? [])
     }, 250)
     return () => clearTimeout(t)
@@ -113,7 +123,7 @@ export function Home() {
 
   const filled = (g: GameRow, uid: string) => Object.keys(g.game_players.find((p) => p.user_id === uid)?.scores ?? {}).length
   const isMyTurn = (g: GameRow) => g.status === 'playing' && (g.mode === 'async' ? filled(g, me) < 13 : g.current_player === me)
-  const myTurn = games.filter(isMyTurn).length + matches.filter((mt) => mt.status === 'playing' && mt.turn === me).length
+  const myTurn = games.filter(isMyTurn).length + matches.filter((mt) => GAMES[mt.game]?.homeTurn(mt, me)).length
 
   return (
     <Page>
@@ -165,11 +175,22 @@ export function Home() {
         {/* Spielesaal */}
         <div>
           <div className="font-black text-lg px-1 mb-2">🎮 Spielesaal</div>
+          {news && (
+            <div className="glass rounded-2xl p-3 mb-2 flex gap-3 items-start bg-gold/10" data-testid="whats-new">
+              <span className="text-2xl">✨</span>
+              <div className="flex-1 text-sm">
+                <div className="font-black">Was ist neu im Saal</div>
+                <div className="text-muted text-xs leading-snug">🤖 Gegen Bots üben · 📱 Pass & Play an einem Handy · 📊 Statistik pro Spiel · 🛍️ Kartenrücken, Flotten, Bierdeckel & Kacheln im Shop</div>
+              </div>
+              <button onClick={closeNews} className="w-12 h-12 -m-2 grid place-items-center text-muted" data-testid="whats-new-close" aria-label="Schließen">✕</button>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2">
-            {(Object.keys(GAMES) as GameKind[]).map((k) => (
+            {(Object.keys(GAMES) as GameKind[]).filter((k) => !disabled.has(k)).map((k) => (
               <motion.button key={k} whileTap={{ scale: 0.95 }} onClick={() => setNewGame(k)} data-testid={`saal-${k}`}
                 className={`relative overflow-hidden rounded-2xl p-3 h-24 text-left bg-gradient-to-br ${GAMES[k].grad} shadow-lg`}>
                 <div className="absolute right-2 top-1 text-4xl">{GAMES[k].icon}</div>
+                {isNewGame(GAMES[k]) && <span className="absolute left-2 top-2 text-[10px] font-black rounded-full bg-gold text-night px-1.5 py-0.5" data-testid={`new-${k}`}>NEU</span>}
                 <div className="absolute bottom-2 left-3 right-2">
                   <div className="font-black leading-tight">{GAMES[k].name}</div>
                   <div className="text-[10px] text-white/75 leading-tight">{GAMES[k].min === GAMES[k].max ? `${GAMES[k].min} Spieler` : `${GAMES[k].min}–${GAMES[k].max} Spieler`}</div>
@@ -184,7 +205,8 @@ export function Home() {
         {matches.length > 0 && (
           <div className="flex flex-col gap-2" data-testid="matches-list">
             {matches.map((mt) => {
-              const turn = mt.status === 'playing' && (mt.turn === me || (mt.game === 'ships' && mt.state?.phase === 'place' && !mt.state?.ready?.[me]))
+              if (!GAMES[mt.game]) return null
+              const turn = GAMES[mt.game].homeTurn(mt, me)
               const others = mt.match_players.filter((p) => p.user_id !== me).map((p) => p.profiles.display_name)
               return (
                 <motion.button key={mt.id} whileTap={{ scale: 0.98 }} onClick={() => nav(`/match/${mt.id}`)}
@@ -192,7 +214,7 @@ export function Home() {
                   <div className={`w-11 h-11 rounded-xl grid place-items-center text-xl bg-gradient-to-br ${GAMES[mt.game].grad}`}>{GAMES[mt.game].icon}</div>
                   <div className="flex-1 min-w-0">
                     <div className="font-bold truncate">{GAMES[mt.game].name}{others.length ? ` vs ${others.join(', ')}` : ''}</div>
-                    <div className="text-xs text-muted">{mt.status === 'waiting' ? `Warteraum · Code ${mt.code}` : mt.mode === 'async' ? 'Nebenbei' : 'Live'}{mt.pot ? ` · Pott ${mt.pot}` : ''}</div>
+                    <div className="text-xs text-muted">{mt.status === 'waiting' ? `Warteraum · Code ${mt.code}` : mt.vs_bot ? 'Gegen Bot 🤖' : mt.mode === 'async' ? 'Nebenbei' : 'Live'}{mt.pot ? ` · Pott ${mt.pot}` : ''}</div>
                   </div>
                   <div className={`text-xs font-black ${turn ? 'text-cyan' : 'text-muted'}`}>{turn ? 'DU BIST DRAN' : ''}</div>
                 </motion.button>

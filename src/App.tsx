@@ -24,6 +24,7 @@ import { CoinDuel } from './pages/casino/CoinDuel'
 import { BearRace } from './pages/casino/BearRace'
 import { JackpotWatcher } from './pages/casino/Jackpot'
 import { MatchPage } from './pages/match/MatchPage'
+import { LocalMatch } from './pages/match/LocalMatch'
 import { Roulette } from './pages/casino/Roulette'
 import { CoinFlip, OverUnder, WheelGame } from './pages/casino/SmallGames'
 
@@ -75,6 +76,7 @@ export function App() {
             <Route path="/game/:id" element={<Guard><OnlineGame /></Guard>} />
             <Route path="/join/:code" element={<Guard><Join /></Guard>} />
             <Route path="/match/:id" element={<Guard><MatchPage /></Guard>} />
+            <Route path="/play/:game" element={<Guard><LocalMatch /></Guard>} />
             <Route path="/local/:mode" element={<Guard><LocalGame /></Guard>} />
             <Route path="/locker" element={<Navigate to="/shop" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />

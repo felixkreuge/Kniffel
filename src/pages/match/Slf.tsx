@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { supabase } from '../../lib/supabase'
 import { fx } from '../../lib/fx'
 import type { GameProps } from './types'
+import { useGear } from '../../lib/gear'
+import { TILES } from '../../lib/cosmetics'
 
 const norm = (t: string) => t.trim().toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '')
 const first = (t: string) => t.trim().charAt(0).toLowerCase().replace('ä', 'a').replace('ö', 'o').replace('ü', 'u')
 
-export function Slf({ m, players, me, priv, act, top }: GameProps) {
+export function Slf({ m, players, me, priv, act, rpc, top }: GameProps) {
   const st = m.state
   const cats: string[] = (m.settings.cats as string[]) ?? []
   const phase = st.phase as 'answer' | 'review' | 'scored'
   const letter: string = st.letter ?? '?'
+  const tile = useGear('tiles')
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [left, setLeft] = useState(0)
   const [start, setStart] = useState<number | null>(null)
@@ -47,7 +49,7 @@ export function Slf({ m, players, me, priv, act, top }: GameProps) {
   // Nebenbei: eigene Uhr starten
   useEffect(() => {
     if (m.mode === 'async' && phase === 'answer' && !done && start === null) {
-      supabase.rpc('slf_begin', { p_id: m.id }).then(({ data }) => { if (data) setStart(new Date(data as string).getTime()) })
+      rpc<string>('slf_begin', { p_id: m.id }).then((data) => { if (data) setStart(new Date(data).getTime()) })
     }
   }, [m.mode, phase, done, start, m.id])
 
@@ -71,7 +73,7 @@ export function Slf({ m, players, me, priv, act, top }: GameProps) {
 
   const save = (a: Record<string, string>) => {
     clearTimeout(saveTimer.current)
-    saveTimer.current = setTimeout(() => { supabase.rpc('slf_save', { p_id: m.id, p_answers: a, p_done: false }) }, 700)
+    saveTimer.current = setTimeout(() => { rpc('slf_save', { p_id: m.id, p_answers: a, p_done: false }) }, 700)
   }
   const submit = async (stop: boolean) => {
     clearTimeout(saveTimer.current)
@@ -105,7 +107,7 @@ export function Slf({ m, players, me, priv, act, top }: GameProps) {
         {/* Buchstabe + Uhr */}
         <div className="glass rounded-3xl p-4 flex items-center gap-4">
           <motion.div key={letter} initial={{ rotateY: 720, scale: 0.3 }} animate={{ rotateY: 0, scale: 1 }} transition={{ duration: 0.9, ease: 'easeOut' }}
-            className="w-20 h-20 rounded-2xl bg-gradient-to-br from-gold to-[#ff8a00] text-night grid place-items-center text-5xl font-black shadow-xl" data-testid="slf-letter">{letter}</motion.div>
+            className={`w-20 h-20 rounded-2xl ${TILES[tile]} grid place-items-center text-5xl font-black shadow-xl`} data-testid="slf-letter">{letter}</motion.div>
           <div className="flex-1">
             <div className="font-black text-lg">Runde {st.round}/{String(m.settings.rounds)}</div>
             <div className="text-xs text-muted">{phase === 'answer' ? (st.stopper ? `🛑 ${nameOf(st.stopper)} hat Stopp gerufen!` : 'Alles mit diesem Buchstaben') : 'Antworten prüfen – 👎 bei Quatsch'}</div>

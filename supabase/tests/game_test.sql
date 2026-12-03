@@ -21,7 +21,7 @@ insert into auth.users(id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000000b', 'bob@k.test', '{"username":"bob_99"}'),
   ('00000000-0000-0000-0000-00000000000c', 'carl@k.test', '{"username":"carl"}');
 
-select t_assert((select count(*) from profiles) = 3, 'Profile per Trigger angelegt');
+select t_assert((select count(*) from profiles where not is_bot) = 3, 'Profile per Trigger angelegt');
 select t_assert((select username from profiles where display_name = 'Alice') = 'alice', 'username klein');
 select t_expect_error($$insert into auth.users(email, raw_user_meta_data) values ('x@k.test', '{"username":"a b"}')$$, 'check');
 

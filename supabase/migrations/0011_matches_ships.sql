@@ -96,7 +96,10 @@ begin
   select * into m from matches where id = p_id for update;
   insert into match_private(match_id, user_id) select p_id, user_id from match_players where match_id = p_id on conflict do nothing;
   insert into match_hidden(match_id) values (p_id) on conflict do nothing;
-  update matches set status = 'playing', updated_at = now(), code = null where id = p_id;
+  if not coalesce((select enabled from match_games where id = m.game), true) then raise exception 'Dieses Spiel ist gerade abgeschaltet'; end if;
+  update matches set status = 'playing', updated_at = now(), code = null, started_at = now() where id = p_id;
+  perform match_log(p_id, null, 'start', jsonb_build_object('players', (select jsonb_agg(user_id order by seat) from match_players where match_id = p_id),
+    'mode', case when m.vs_bot then 'bot' else m.mode end, 'settings', m.settings));
   case m.game
     when 'ships' then perform ships_init(p_id);
     else execute format('select %I($1)', m.game || '_init') using p_id;
@@ -119,11 +122,25 @@ end $$;
 create or replace function public.match_create(p_game text, p_mode text default 'live', p_settings jsonb default '{}'::jsonb,
   p_opponents uuid[] default null, p_max int default null, p_stake int default 0)
 returns uuid language plpgsql security definer set search_path = public as $$
-declare me uuid := auth.uid(); v_id uuid; n int := coalesce(array_length(p_opponents, 1), 0); o uuid; i int := 0; mx int;
+declare me uuid := auth.uid(); v_id uuid; n int := coalesce(array_length(p_opponents, 1), 0); o uuid; i int := 0; mx int; g record;
 begin
   if me is null then raise exception 'Nicht eingeloggt'; end if;
-  if p_game not in ('ships', 'schocken', 'maumau', 'slf') then raise exception 'Unbekanntes Spiel'; end if;
-  if p_mode not in ('live', 'async') then raise exception 'Unbekannter Modus'; end if;
+  select * into g from match_games where id = p_game;
+  if not found then raise exception 'Unbekanntes Spiel'; end if;
+  if not g.enabled then raise exception 'Dieses Spiel ist gerade abgeschaltet'; end if;
+  if p_mode not in ('live', 'async', 'bot') then raise exception 'Unbekannter Modus'; end if;
+  -- Gegen Bots: sofort los, ohne Einsatz und ohne Coins
+  if p_mode = 'bot' then
+    if not g.has_bot then raise exception 'Für dieses Spiel gibt es noch keinen Bot'; end if;
+    mx := greatest(2, least(g.max_players, coalesce(p_max, 2)));
+    insert into matches(game, mode, vs_bot, settings, created_by, max_players, stake)
+      values (p_game, 'live', true, coalesce(p_settings, '{}'::jsonb), me, mx, 0) returning matches.id into v_id;
+    insert into match_players(match_id, user_id, seat) values (v_id, me, 0);
+    insert into match_players(match_id, user_id, seat, is_bot)
+      select v_id, b.id, row_number() over (order by b.id), true from (select id from profiles where is_bot order by id limit mx - 1) b;
+    perform match_init(v_id);
+    return v_id;
+  end if;
   if p_stake is null or p_stake < 0 or p_stake > 10000 then raise exception 'Einsatz 0 bis 10.000'; end if;
   mx := least(match_max(p_game), coalesce(p_max, match_max(p_game)));
   if n + 1 > match_max(p_game) then raise exception 'Maximal % Spieler', match_max(p_game); end if;
@@ -197,8 +214,17 @@ begin
   select count(*) into n from match_players where match_id = p_id;
   update matches set status = 'finished', winners = p_winners, turn = null, deadline = null, finished_at = now(), updated_at = now() where id = p_id;
   share := case when w > 0 then m.pot / w else 0 end;
+  perform match_log(p_id, null, 'end', jsonb_build_object('winners', to_jsonb(p_winners), 'paid', p_paid,
+    'minutes', round(extract(epoch from now() - coalesce(m.started_at, m.created_at)) / 60.0, 1)));
   for p in select * from match_players where match_id = p_id and reward is null loop
-    if p.forfeited then
+    if p.is_bot then
+      update match_players set reward = jsonb_build_object('coins', 0, 'xp', 0) where match_id = p_id and user_id = p.user_id;
+    elsif m.vs_bot then -- gegen Bots: keine Coins, halbe XP
+      update match_players set reward = case when p.forfeited then jsonb_build_object('coins', 0, 'xp', 0)
+        else grant_reward(p.user_id, 0, case when p.user_id = any(p_winners) and p_paid then 60 else 20 end, 'game',
+          jsonb_build_object('match', p_id, 'game', m.game, 'win', p.user_id = any(p_winners), 'bot', true)) end
+        where match_id = p_id and user_id = p.user_id;
+    elsif p.forfeited then
       update match_players set reward = jsonb_build_object('coins', 0, 'xp', 0) where match_id = p_id and user_id = p.user_id;
     elsif p.user_id = any(p_winners) and not p_paid then
       update match_players set reward = jsonb_build_object('coins', 0, 'xp', 0, 'note', 'zu früh aufgegeben', 'pot', case when w > 0 then m.pot / w else 0 end)
@@ -240,7 +266,12 @@ begin
     return;
   end if;
   update match_players set forfeited = true where match_id = p_id and user_id = me;
+  perform match_log(p_id, me, 'leave', jsonb_build_object('progress', coalesce((m.state->>'progress')::int, 0)));
   select array_agg(user_id) into left_ids from match_players where match_id = p_id and not forfeited;
+  -- gegen Bots: Mensch weg = Partie vorbei
+  if m.vs_bot and not exists (select 1 from match_players where match_id = p_id and not forfeited and not is_bot) then
+    perform match_finish(p_id, left_ids, false); return;
+  end if;
   if coalesce(array_length(left_ids, 1), 0) <= 1 then
     perform match_finish(p_id, left_ids, coalesce((m.state->>'progress')::int, 0) >= 10);
   else
@@ -256,10 +287,10 @@ begin
   if not found or not exists (select 1 from match_players where match_id = p_id and user_id = me) then raise exception 'Spiel nicht gefunden'; end if;
   if m.status <> 'finished' then raise exception 'Spiel läuft noch'; end if;
   if m.rematch_id is not null then return m.rematch_id; end if;
-  insert into matches(game, mode, settings, created_by, max_players, stake)
-    values (m.game, m.mode, m.settings, me, (select count(*) from match_players where match_id = p_id), m.stake) returning matches.id into v_id;
+  insert into matches(game, mode, vs_bot, settings, created_by, max_players, stake)
+    values (m.game, m.mode, m.vs_bot, m.settings, me, (select count(*) from match_players where match_id = p_id), m.stake) returning matches.id into v_id;
   for p in select * from match_players where match_id = p_id order by seat loop
-    insert into match_players(match_id, user_id, seat) values (v_id, p.user_id, p.seat);
+    insert into match_players(match_id, user_id, seat, is_bot) values (v_id, p.user_id, p.seat, p.is_bot);
     begin perform match_take_stake(v_id, p.user_id);
     exception when others then raise exception '% hat nicht genug Coins für den Einsatz', (select display_name from profiles where profiles.id = p.user_id);
     end;
@@ -336,6 +367,7 @@ begin
   if not exists (select 1 from match_players where match_id = p_id and user_id = me) then raise exception 'Nicht dein Spiel'; end if;
   perform ships_validate(p_ships, (m.settings->>'touch')::boolean);
   update match_private set data = jsonb_build_object('ships', p_ships) where match_id = p_id and user_id = me;
+  perform match_log(p_id, me, 'place', jsonb_build_object('ships', p_ships));
   ready := (m.state->'ready') || jsonb_build_object(me::text, true);
   update matches set state = jsonb_set(state, '{ready}', ready), updated_at = now() where id = p_id;
   if (select count(*) from jsonb_object_keys(ready)) = 2 then
@@ -377,6 +409,7 @@ begin
     end if;
   end loop;
   mine := mine || jsonb_build_array(jsonb_build_array(p_cell, res));
+  perform match_log(p_id, p_user, 'shot', jsonb_build_object('cell', p_cell, 'res', res, 'sunk', sunk));
   update matches set state = jsonb_set(state, array['shots', p_user::text], mine), updated_at = now() where id = p_id returning * into m;
   if sunk is not null then
     update matches set state = jsonb_set(state, array['sunk', opp::text], coalesce(state->'sunk'->(opp::text), '[]'::jsonb) || to_jsonb(sunk)) where id = p_id returning * into m;

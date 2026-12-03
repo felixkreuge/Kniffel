@@ -49,7 +49,7 @@ export function CoinDuel() {
   useEffect(() => {
     if (q.trim().length < 2) { setFound([]); return }
     const t = setTimeout(async () => {
-      const { data } = await supabase.from('profiles').select('*').ilike('username', `%${q.trim().toLowerCase()}%`).neq('id', me.id).limit(6)
+      const { data } = await supabase.from('profiles').select('*').ilike('username', `%${q.trim().toLowerCase()}%`).eq('is_bot', false).neq('id', me.id).limit(6)
       setFound((data as Profile[]) ?? [])
     }, 250)
     return () => clearTimeout(t)

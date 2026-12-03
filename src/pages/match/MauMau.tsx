@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Sheet, useToast } from '../../components/ui'
 import { fx } from '../../lib/fx'
 import type { GameProps } from './types'
+import { useGear } from '../../lib/gear'
+import { CARD_BACKS } from '../../lib/cosmetics'
 
 const RANKS = ['7', '8', '9', '10', 'B', 'D', 'K', 'A']
 const SUITS = ['♥', '♦', '♠', '♣']
@@ -12,8 +14,9 @@ const POINTS = [7, 8, 9, 10, 2, 3, 4, 11]
 
 export function MMCard({ c, w = 62, back, dim, glow }: { c?: number; w?: number; back?: boolean; dim?: boolean; glow?: boolean }) {
   const h = w * 1.45
+  const skin = useGear('cards')
   if (back || c === undefined) {
-    return <div className="rounded-lg border-2 border-white/80 shadow-lg shrink-0" style={{ width: w, height: h, background: 'repeating-linear-gradient(45deg,#005ca9 0 5px,#0a6fd1 5px 10px)' }} />
+    return <div className="rounded-lg border-2 border-white/80 shadow-lg shrink-0" data-skin={skin} style={{ width: w, height: h, background: CARD_BACKS[skin] }} />
   }
   const s = Math.floor(c / 8), r = c % 8
   return (
