@@ -8,7 +8,7 @@ const closeRules = async (p: Page) => {
 
 test('Fundament: Schiffe gegen Bot → Statistik → Shop-Design', async ({ browser }) => {
   test.setTimeout(400_000)
-  const A = await phone(browser)
+  const A = await phone(browser, { rules: true })
   const name = uniq('e2eF')
   await register(A.page, name)
   await expect(A.page.getByTestId('new-ships')).toBeVisible()

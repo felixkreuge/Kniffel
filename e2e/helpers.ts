@@ -2,8 +2,10 @@ import { Browser, Page, expect } from '@playwright/test'
 
 export const uniq = (p: string) => `${p}${Date.now().toString(36).slice(-5)}${Math.floor(Math.random() * 100)}`
 
-export async function phone(browser: Browser) {
+export async function phone(browser: Browser, opts: { rules?: boolean } = {}) {
   const ctx = await browser.newContext({ ...(await import('@playwright/test')).devices['iPhone 13'], baseURL: 'http://localhost:4173' })
+  // Regeln-Sheet öffnet sich beim ersten Spiel automatisch – in Tests standardmäßig schon „gesehen“
+  if (!opts.rules) await ctx.addInitScript(() => { for (const g of ['ships', 'schocken', 'maumau', 'slf']) localStorage.setItem(`saal-rules-${g}`, '1') })
   const page = await ctx.newPage()
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
