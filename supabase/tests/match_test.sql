@@ -93,3 +93,81 @@ select t_expect_error($$select * from match_hidden$$, 'permission denied');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', false);
 select t_assert((match_stats()->'ships'->>'played')::int >= 2, 'Saal-Statistik');
 reset role;
+
+-- ════════ 🍺 Schocken ════════
+reset role;
+select t_assert(schocken_hand('{1,1,1}')->>'name' = 'Schock aus' and (schocken_hand('{1,1,1}')->>'deckel')::int = 13, 'Schock aus');
+select t_assert(schocken_hand('{2,4,1}')->>'name' = 'Jule' and (schocken_hand('{4,1,2}')->>'deckel')::int = 7, 'Jule = 4-2-1, 7 Deckel');
+select t_assert(schocken_hand('{1,2,1}')->>'name' = 'Schock doof' and (schocken_hand('{1,1,2}')->>'deckel')::int = 2, 'Schock doof = 1-1-2');
+select t_assert((schocken_hand('{1,1,6}')->>'deckel')::int = 6 and schocken_hand('{6,1,1}')->>'name' = 'Schock 6', 'Schock 6');
+select t_assert(schocken_hand('{5,5,5}')->>'name' = 'General' and schocken_hand('{3,4,5}')->>'name' = 'Straße', 'General & Straße');
+select t_assert((schocken_hand('{4,2,1}')->>'score')::int > (schocken_hand('{6,1,1}')->>'score')::int, 'Jule schlägt Schock 6');
+select t_assert((schocken_hand('{1,1,6}')->>'score')::int > (schocken_hand('{6,6,6}')->>'score')::int, 'Schock schlägt General');
+select t_assert((schocken_hand('{6,6,6}')->>'score')::int > (schocken_hand('{4,5,6}')->>'score')::int, 'General schlägt Straße');
+select t_assert((schocken_hand('{4,5,6}')->>'score')::int > (schocken_hand('{6,6,5}')->>'score')::int, 'Straße schlägt Zahl');
+select t_assert((schocken_hand('{6,5,3}')->>'score')::int > (schocken_hand('{6,5,2}')->>'score')::int and schocken_hand('{3,6,5}')->>'name' = '6-5-3', 'Zahlen');
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', false);
+insert into t_m values ('sc', match_create('schocken', 'live', '{"halves":2,"flip6":true}', array['00000000-0000-0000-0000-0000000000f2','00000000-0000-0000-0000-0000000000f3']::uuid[]));
+select t_assert((select status = 'playing' and (state->>'pot')::int = 13 and jsonb_array_length(state->'round'->'order') = 3 from matches where id = (select v::uuid from t_m where k = 'sc')), 'Schocken startet');
+reset role;
+insert into t_m values ('sct', (select turn::text from matches where id = (select v::uuid from t_m where k = 'sc')));
+set role authenticated;
+select set_config('request.jwt.claim.sub', (select v from t_m where k = 'sct'), false);
+select t_expect_error($$select schocken_stand((select v::uuid from t_m where k = 'sc'))$$, 'Erst würfeln');
+select schocken_roll((select v::uuid from t_m where k = 'sc'));
+-- Drehen testen: zwei Sechsen erzwingen
+reset role;
+update matches set state = jsonb_set(state, '{round,dice}', '[6,6,3]') where id = (select v::uuid from t_m where k = 'sc');
+set role authenticated;
+select schocken_flip((select v::uuid from t_m where k = 'sc'));
+select t_assert((select state->'round'->'dice'->>0 = '1' and (state->'round'->>'mustRoll')::boolean from matches where id = (select v::uuid from t_m where k = 'sc')), 'Sechs gedreht');
+select t_expect_error($$select schocken_stand((select v::uuid from t_m where k = 'sc'))$$, 'nochmal würfeln');
+select schocken_roll((select v::uuid from t_m where k = 'sc'), '{f,f,f}');
+select t_assert((select state->'round'->'dice'->>0 = '1' from matches where id = (select v::uuid from t_m where k = 'sc')), 'gedrehte Eins bleibt liegen');
+select schocken_stand((select v::uuid from t_m where k = 'sc'));
+select t_assert((select (state->'round'->>'maxRolls')::int = 2 from matches where id = (select v::uuid from t_m where k = 'sc')), 'Erster legt Wurfzahl fest (2)');
+-- Nächster darf höchstens 2×
+reset role;
+insert into t_m values ('sct2', (select turn::text from matches where id = (select v::uuid from t_m where k = 'sc')));
+set role authenticated;
+select set_config('request.jwt.claim.sub', (select v from t_m where k = 'sct2'), false);
+select schocken_roll((select v::uuid from t_m where k = 'sc'));
+select schocken_roll((select v::uuid from t_m where k = 'sc'), '{t,f,f}');
+select t_assert((select turn::text <> (select v from t_m where k = 'sct2') from matches where id = (select v::uuid from t_m where k = 'sc')), 'nach Limit automatisch weiter');
+reset role;
+-- Rest komplett durchspielen
+do $$
+declare g uuid := (select v::uuid from t_m where k = 'sc'); cur uuid; i int := 0; st jsonb; total int;
+begin
+  loop
+    select turn, state into cur, st from matches where id = g;
+    exit when cur is null or (select status from matches where id = g) <> 'playing';
+    i := i + 1; if i > 3000 then raise exception 'Endlosschleife'; end if;
+    -- Deckel-Erhaltung: Mitte + alle Spieler = 13
+    select (st->>'pot')::int + coalesce(sum(value::text::int), 0) into total from jsonb_each(st->'deckel');
+    perform t_assert(total = 13, 'immer 13 Deckel, war ' || total);
+    perform set_config('request.jwt.claim.sub', cur::text, true);
+    execute 'set local role authenticated';
+    perform schocken_roll(g, null);
+    if (select turn = cur and status = 'playing' and (state->'round'->>'rollNo')::int > 0 from matches where id = g) then
+      perform schocken_stand(g);
+    end if;
+    execute 'reset role';
+  end loop;
+end $$;
+select t_assert((select status = 'finished' and array_length(winners, 1) = 2 and state ? 'loser' from matches where id = (select v::uuid from t_m where k = 'sc')), 'Schocken: ein Verlierer, zwei Sieger');
+select t_assert((select jsonb_array_length(state->'halfLosers') between 2 and 3 from matches where id = (select v::uuid from t_m where k = 'sc')), 'Halbzeiten gespielt');
+select t_assert((select bool_and(reward is not null) from match_players where match_id = (select v::uuid from t_m where k = 'sc')), 'Schocken Belohnungen');
+-- Kurzvariante + Zeitablauf
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', false);
+insert into t_m values ('sc2', match_create('schocken', 'live', '{"halves":1}', array['00000000-0000-0000-0000-0000000000f2']::uuid[]));
+reset role;
+update matches set deadline = now() - interval '1 second' where id = (select v::uuid from t_m where k = 'sc2');
+insert into t_m values ('sc2t', (select turn::text from matches where id = (select v::uuid from t_m where k = 'sc2')));
+set role authenticated;
+select match_tick((select v::uuid from t_m where k = 'sc2'));
+select t_assert((select state->'round'->'results' ? (select v from t_m where k = 'sc2t') from matches where id = (select v::uuid from t_m where k = 'sc2')), 'Zeitablauf: automatisch gewürfelt + gestanden');
+reset role;

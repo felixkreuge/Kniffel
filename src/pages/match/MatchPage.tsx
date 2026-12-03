@@ -11,8 +11,9 @@ import { fx } from '../../lib/fx'
 import { fmt } from '../../lib/levels'
 import { GAMES, GameProps, Match, MatchPlayer } from './types'
 import { Ships } from './Ships'
+import { Schocken } from './Schocken'
 
-const COMPONENTS: Partial<Record<Match['game'], (p: GameProps) => JSX.Element>> = { ships: Ships }
+const COMPONENTS: Partial<Record<Match['game'], (p: GameProps) => JSX.Element>> = { ships: Ships, schocken: Schocken }
 export function registerGame(kind: Match['game'], c: (p: GameProps) => JSX.Element) { COMPONENTS[kind] = c }
 
 export function MatchPage() {
@@ -186,7 +187,8 @@ function Result({ m, players, me, onRematch, onHome }: { m: Match; players: Matc
             <div key={p.user_id} className={`rounded-2xl p-3 flex items-center gap-3 ${m.winners?.includes(p.user_id) ? 'bg-gold/15 border border-gold/40' : 'bg-white/5'}`}>
               <span className="text-xl">{p.forfeited ? '🏳️' : m.winners?.includes(p.user_id) ? '👑' : '🎲'}</span>
               <span className="flex-1 text-left font-bold">{p.user_id === me ? 'Du' : p.profiles?.display_name}</span>
-              {m.game !== 'ships' && <span className="font-mono text-xl font-black">{p.score}</span>}
+              {m.game !== 'ships' && m.game !== 'schocken' && <span className="font-mono text-xl font-black">{p.score}</span>}
+              {m.game === 'schocken' && m.state.loser === p.user_id && <span className="text-xs font-black text-loss">zahlt die Runde 🍺</span>}
             </div>
           ))}
         </div>
