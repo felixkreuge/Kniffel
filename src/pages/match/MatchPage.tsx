@@ -12,8 +12,10 @@ import { fmt } from '../../lib/levels'
 import { GAMES, GameProps, Match, MatchPlayer } from './types'
 import { Ships } from './Ships'
 import { Schocken } from './Schocken'
+import { MauMau } from './MauMau'
+import { Slf } from './Slf'
 
-const COMPONENTS: Partial<Record<Match['game'], (p: GameProps) => JSX.Element>> = { ships: Ships, schocken: Schocken }
+const COMPONENTS: Partial<Record<Match['game'], (p: GameProps) => JSX.Element>> = { ships: Ships, schocken: Schocken, maumau: MauMau, slf: Slf }
 export function registerGame(kind: Match['game'], c: (p: GameProps) => JSX.Element) { COMPONENTS[kind] = c }
 
 export function MatchPage() {

@@ -171,3 +171,148 @@ set role authenticated;
 select match_tick((select v::uuid from t_m where k = 'sc2'));
 select t_assert((select state->'round'->'results' ? (select v from t_m where k = 'sc2t') from matches where id = (select v::uuid from t_m where k = 'sc2')), 'Zeitablauf: automatisch gewürfelt + gestanden');
 reset role;
+
+-- ════════ 🃏 Mau-Mau ════════
+create or replace function public.t_mm_cards(g uuid) returns int language sql as $$
+  select (select coalesce(sum(jsonb_array_length(coalesce(data->'hand', '[]'))), 0) from match_private where match_id = g)::int
+       + (select jsonb_array_length(data->'deck') + jsonb_array_length(coalesce(data->'discard', '[]')) from match_hidden where match_id = g) + 1 $$;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', false);
+insert into t_m values ('mm', match_create('maumau', 'live', '{"rounds":"multi","ace":true}', array['00000000-0000-0000-0000-0000000000f2','00000000-0000-0000-0000-0000000000f3']::uuid[]));
+select t_assert((select jsonb_array_length(data->'hand') = 5 from match_private where match_id = (select v::uuid from t_m where k = 'mm')), '5 Karten auf der Hand');
+select t_assert((select count(*) = 1 from match_private where match_id = (select v::uuid from t_m where k = 'mm')), 'nur eigene Hand sichtbar');
+select t_assert((select (state->'counts'->>'00000000-0000-0000-0000-0000000000f2')::int = 5 from matches where id = (select v::uuid from t_m where k = 'mm')), 'Kartenanzahl der anderen öffentlich');
+reset role;
+select t_assert(t_mm_cards((select v::uuid from t_m where k = 'mm')) = 32, '32 Karten');
+-- Regelchecks am aktuellen Spieler
+insert into t_m values ('mmt', (select turn::text from matches where id = (select v::uuid from t_m where k = 'mm')));
+-- Karte, die er nicht hat
+insert into t_m values ('mmx', (select c::text from generate_series(0, 31) c where not exists (select 1 from match_private where match_id = (select v::uuid from t_m where k = 'mm') and data->'hand' @> to_jsonb(c)) and c <> (select (state->>'top')::int from matches where id = (select v::uuid from t_m where k = 'mm')) limit 1));
+set role authenticated;
+select set_config('request.jwt.claim.sub', (select v from t_m where k = 'mmt'), false);
+select t_expect_error($$select maumau_play((select v::uuid from t_m where k = 'mm'), (select v::int from t_m where k = 'mmx'))$$, 'hast du nicht');
+select t_expect_error($$select maumau_pass((select v::uuid from t_m where k = 'mm'))$$, 'Erst ziehen');
+reset role;
+-- 7er-Regel: Top = 7 mit pending7, Spieler hat keine 7 → muss ziehen
+update matches set state = state || '{"pending7": 2}' where id = (select v::uuid from t_m where k = 'mm');
+update match_private set data = '{"hand":[1,2,3,9,10]}' where match_id = (select v::uuid from t_m where k = 'mm') and user_id = (select v::uuid from t_m where k = 'mmt');
+set role authenticated;
+select t_expect_error($$select maumau_play((select v::uuid from t_m where k = 'mm'), 1)$$, 'ziehen');
+select maumau_draw((select v::uuid from t_m where k = 'mm'));
+select t_assert((select jsonb_array_length(data->'hand') = 7 from match_private where match_id = (select v::uuid from t_m where k = 'mm')), '7er: 2 gezogen');
+select t_assert((select turn::text <> (select v from t_m where k = 'mmt') from matches where id = (select v::uuid from t_m where k = 'mm')), 'danach weiter');
+reset role;
+-- Mau vergessen → 2 Strafkarten
+insert into t_m values ('mmt2', (select turn::text from matches where id = (select v::uuid from t_m where k = 'mm')));
+update matches set state = state || '{"top": 8, "wish": null, "pending7": 0}' where id = (select v::uuid from t_m where k = 'mm');  -- 7♦
+update match_private set data = '{"hand":[9,20]}' where match_id = (select v::uuid from t_m where k = 'mm') and user_id = (select v::uuid from t_m where k = 'mmt2'); -- 8♦, 10♠
+set role authenticated;
+select set_config('request.jwt.claim.sub', (select v from t_m where k = 'mmt2'), false);
+select t_assert((maumau_play((select v::uuid from t_m where k = 'mm'), 9)->>'penalty')::boolean, 'Mau vergessen = Strafe');
+select t_assert((select jsonb_array_length(data->'hand') = 3 from match_private where match_id = (select v::uuid from t_m where k = 'mm')), '1 + 2 Strafkarten');
+reset role;
+-- Testmanipulationen ausgleichen: neu geben
+select mm_deal((select v::uuid from t_m where k = 'mm'), (select turn from matches where id = (select v::uuid from t_m where k = 'mm')));
+select t_assert(t_mm_cards((select v::uuid from t_m where k = 'mm')) = 32, '32 Karten nach Neugeben');
+-- Komplettes Spiel bis 100 Punkte
+do $$
+declare g uuid := (select v::uuid from t_m where k = 'mm'); cur uuid; i int := 0; st jsonb; hand jsonb; c int; top int; ok boolean; played boolean; r jsonb;
+begin
+  loop
+    select turn, state into cur, st from matches where id = g;
+    exit when (select status from matches where id = g) <> 'playing';
+    i := i + 1; if i > 6000 then raise exception 'Endlosschleife'; end if;
+    perform t_assert(t_mm_cards(g) = 32, 'immer 32 Karten, Zug ' || i);
+    select data->'hand' into hand from match_private where match_id = g and user_id = cur;
+    top := (st->>'top')::int; played := false;
+    for c in select x::text::int from jsonb_array_elements(hand) x loop
+      ok := case when (st->>'pending7')::int > 0 then c % 8 = 0
+                 when c % 8 = 4 then true
+                 when st->>'wish' is not null then c / 8 = (st->>'wish')::int
+                 else c / 8 = top / 8 or c % 8 = top % 8 end;
+      if ok then
+        perform set_config('request.jwt.claim.sub', cur::text, true); execute 'set local role authenticated';
+        r := maumau_play(g, c, 0, jsonb_array_length(hand) = 2);
+        perform t_assert(not coalesce((r->>'penalty')::boolean, false), 'Mau gesagt → keine Strafe');
+        execute 'reset role'; played := true; exit;
+      end if;
+    end loop;
+    if not played then
+      perform set_config('request.jwt.claim.sub', cur::text, true); execute 'set local role authenticated';
+      r := maumau_draw(g);
+      if not coalesce((r->>'passed')::boolean, false) then perform maumau_pass(g); end if;
+      execute 'reset role';
+    end if;
+  end loop;
+end $$;
+select t_assert((select status = 'finished' and array_length(winners, 1) >= 1 from matches where id = (select v::uuid from t_m where k = 'mm')), 'Mau-Mau beendet');
+select t_assert((select exists (select 1 from jsonb_each_text(state->'points') where value::int >= 100) from matches where id = (select v::uuid from t_m where k = 'mm')), 'bis 100 Punkte');
+select t_assert((select (state->>'round')::int > 1 from matches where id = (select v::uuid from t_m where k = 'mm')), 'mehrere Runden');
+-- Einzelrunde + Zeitablauf
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f2', false);
+insert into t_m values ('mm2', match_create('maumau', 'live', '{"rounds":"single"}', array['00000000-0000-0000-0000-0000000000f3']::uuid[]));
+reset role;
+update matches set deadline = now() - interval '1 second' where id = (select v::uuid from t_m where k = 'mm2');
+insert into t_m values ('mm2t', (select turn::text from matches where id = (select v::uuid from t_m where k = 'mm2')));
+set role authenticated;
+select match_tick((select v::uuid from t_m where k = 'mm2'));
+reset role;
+select t_assert((select turn::text <> (select v from t_m where k = 'mm2t') from matches where id = (select v::uuid from t_m where k = 'mm2')), 'Zeitablauf: gezogen + weiter');
+select t_assert(t_mm_cards((select v::uuid from t_m where k = 'mm2')) = 32, '32 Karten nach Zeitablauf');
+
+-- ════════ ✍️ Stadt-Land-Fluss ════════
+reset role;
+select t_assert(slf_norm(' Bad Tölz ') = slf_norm('bad toelz') and slf_first('Österreich') = 'o', 'Normalisierung & Umlaute');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', false);
+insert into t_m values ('sl', match_create('slf', 'live', '{"cats":["Stadt","Land","Fluss","Name","Tier"],"rounds":3,"time":60}', array['00000000-0000-0000-0000-0000000000f2','00000000-0000-0000-0000-0000000000f3']::uuid[]));
+select t_assert((select state->>'phase' = 'answer' and length(state->>'letter') = 1 and deadline is not null from matches where id = (select v::uuid from t_m where k = 'sl')), 'Runde 1 läuft');
+reset role;
+-- Buchstabe festlegen für planbare Antworten
+update matches set state = state || '{"letter":"B","used":["B"]}' where id = (select v::uuid from t_m where k = 'sl');
+set role authenticated;
+-- f1: Berlin, Belgien, Bode, Bernd, Bär  | f2: berlin (gleich), Brasilien, Bode, Bob, Esel (falscher Buchstabe) | f3: Bonn, Belgien, (leer), Bert, Biber
+select slf_save((select v::uuid from t_m where k = 'sl'), '{"Stadt":"Berlin","Land":"Belgien","Fluss":"Bode","Name":"Bernd","Tier":"Bär"}', false);
+select t_assert((select count(*) from matches where id = (select v::uuid from t_m where k = 'sl') and state->>'reveal' is null) = 1, 'Antworten noch geheim');
+select slf_save((select v::uuid from t_m where k = 'sl'), '{}', true); -- Stopp!
+select t_assert((select deadline <= now() + interval '11 seconds' and state->>'stopper' = '00000000-0000-0000-0000-0000000000f1' from matches where id = (select v::uuid from t_m where k = 'sl')), 'Stopp: noch 10 s');
+select t_expect_error($$select slf_save((select v::uuid from t_m where k = 'sl'), '{}', true)$$, 'schon fertig');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f2', false);
+select t_assert((select count(*) = 0 from match_private where user_id <> auth.uid()), 'fremde Antworten unsichtbar');
+select slf_save((select v::uuid from t_m where k = 'sl'), '{"Stadt":"berlin","Land":"Brasilien","Fluss":"Bode","Name":"Bob","Tier":"Esel"}', true);
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f3', false);
+select slf_save((select v::uuid from t_m where k = 'sl'), '{"Stadt":"Bonn","Land":"Belgien","Fluss":"","Name":"Bert","Tier":"Biber"}', true);
+select t_assert((select state->>'phase' = 'review' and jsonb_typeof(state->'reveal') = 'object' from matches where id = (select v::uuid from t_m where k = 'sl')), 'alle fertig → Auflösung');
+-- f3 und f2 zweifeln „Bert“? Nein: f1 und f2 zweifeln f3s „Biber“ an (Mehrheit 2 von 2)
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', false);
+select t_expect_error($$select slf_vote((select v::uuid from t_m where k = 'sl'), auth.uid(), 'Stadt', true)$$, 'Eigene');
+select slf_vote((select v::uuid from t_m where k = 'sl'), '00000000-0000-0000-0000-0000000000f3', 'Tier', true);
+select slf_ready((select v::uuid from t_m where k = 'sl'));
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f2', false);
+select slf_vote((select v::uuid from t_m where k = 'sl'), '00000000-0000-0000-0000-0000000000f3', 'Tier', true);
+select slf_ready((select v::uuid from t_m where k = 'sl'));
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f3', false);
+select slf_ready((select v::uuid from t_m where k = 'sl'));
+reset role;
+-- Punkte prüfen
+-- Stadt: Berlin/berlin doppelt (5,5), Bonn (10)  | Land: Belgien doppelt (5,5), Brasilien 10 | Fluss: Bode doppelt (5,5), f3 leer 0
+-- Name: Bernd 10, Bob 10, Bert 10 | Tier: Bär einzig gültig (Esel falscher Buchstabe, Biber abgelehnt) → 20, 0, 0
+select t_assert((select state->'history'->0->'points' = '{
+  "00000000-0000-0000-0000-0000000000f1": {"Stadt":5,"Land":5,"Fluss":5,"Name":10,"Tier":20},
+  "00000000-0000-0000-0000-0000000000f2": {"Stadt":5,"Land":10,"Fluss":5,"Name":10,"Tier":0},
+  "00000000-0000-0000-0000-0000000000f3": {"Stadt":10,"Land":5,"Fluss":0,"Name":10,"Tier":0}}'::jsonb
+  from matches where id = (select v::uuid from t_m where k = 'sl')), 'Punkte 20/10/5/0 korrekt');
+select t_assert((select (state->'totals'->>'00000000-0000-0000-0000-0000000000f1')::int = 45 and (state->>'round')::int = 2 and state->>'letter' <> 'B' from matches where id = (select v::uuid from t_m where k = 'sl')), 'Summe & Runde 2 mit neuem Buchstaben');
+-- Restliche Runden per Zeitablauf
+do $$
+declare g uuid := (select v::uuid from t_m where k = 'sl'); i int;
+begin
+  for i in 1..10 loop
+    exit when (select status from matches where id = g) <> 'playing';
+    update matches set deadline = now() - interval '1 second' where id = g;
+    perform slf_timeout(g);
+  end loop;
+end $$;
+select t_assert((select status = 'finished' and jsonb_array_length(state->'history') = 3 and array_length(winners, 1) >= 1 from matches where id = (select v::uuid from t_m where k = 'sl')), 'SLF nach 3 Runden beendet');
+select t_assert((select jsonb_array_length(state->'used') = 3 and (select count(distinct x) from jsonb_array_elements_text(state->'used') x) = 3 from matches where id = (select v::uuid from t_m where k = 'sl')), 'kein Buchstabe doppelt');

@@ -24,7 +24,7 @@ export function NewMatchSheet({ game, onClose }: { game: GameKind | null; onClos
   const toast = useToast()
   const info = game ? GAMES[game] : null
   const [mode, setMode] = useState<'live' | 'async'>('live')
-  const [settings, setSettings] = useState<Settings>({})
+  const [rawSettings, setSettings] = useState<Settings>({})
   const [stake, setStake] = useState(0)
   const [max, setMax] = useState(2)
   const [q, setQ] = useState('')
@@ -35,7 +35,7 @@ export function NewMatchSheet({ game, onClose }: { game: GameKind | null; onClos
 
   useEffect(() => {
     if (!game) return
-    setSettings(DEFAULTS[game]); setPicked([]); setQ(''); setMax(Math.min(GAMES[game].max, game === 'ships' ? 2 : 4))
+    setSettings({ ...DEFAULTS[game], __game: game }); setPicked([]); setQ(''); setMax(Math.min(GAMES[game].max, game === 'ships' ? 2 : 4))
     supabase.rpc('player_stats').then(({ data }) => setRecent(((data?.opponents ?? []) as { id: string; name: string }[]).slice(0, 6)))
   }, [game])
   useEffect(() => {
@@ -48,13 +48,15 @@ export function NewMatchSheet({ game, onClose }: { game: GameKind | null; onClos
   }, [q, profile])
 
   if (!game || !info) return <Sheet open={false} onClose={onClose}>{null}</Sheet>
+  // Erster Render nach Spielwechsel: Effekt hat Defaults evtl. noch nicht gesetzt
+  const settings: Settings = rawSettings.__game === game ? rawSettings : { ...DEFAULTS[game], __game: game }
   const set = (k: string, v: unknown) => setSettings((s) => ({ ...s, [k]: v }))
   const toggle = (f: { id: string; name: string }) => setPicked((ps) => ps.some((p) => p.id === f.id) ? ps.filter((p) => p.id !== f.id) : ps.length >= info.max - 1 ? ps : [...ps, f])
 
   const create = async (withFriends: boolean) => {
     setBusy(true)
     const { data, error } = await supabase.rpc('match_create', {
-      p_game: game, p_mode: mode, p_settings: settings, p_opponents: withFriends ? picked.map((p) => p.id) : null, p_max: max, p_stake: stake,
+      p_game: game, p_mode: mode, p_settings: Object.fromEntries(Object.entries(settings).filter(([k]) => k !== '__game')), p_opponents: withFriends ? picked.map((p) => p.id) : null, p_max: max, p_stake: stake,
     })
     setBusy(false)
     if (error) { toast(errText(error), 'error'); return }
@@ -111,7 +113,7 @@ export function NewMatchSheet({ game, onClose }: { game: GameKind | null; onClos
             </div>
             <div className="py-3 flex items-center gap-2">
               <span className="flex-1 font-semibold">Runden</span>
-              {[3, 5, 7, 10].map((n) => <button key={n} type="button" onClick={() => set('rounds', n)} className={`w-10 h-9 rounded-xl font-black ${settings.rounds === n ? 'bg-gold text-night' : 'bg-white/10'}`}>{n}</button>)}
+              {[3, 5, 7, 10].map((n) => <button key={n} type="button" onClick={() => set('rounds', n)} data-testid={`slf-rounds-${n}`} className={`w-10 h-9 rounded-xl font-black ${settings.rounds === n ? 'bg-gold text-night' : 'bg-white/10'}`}>{n}</button>)}
             </div>
             <div className="py-3 flex items-center gap-2">
               <span className="flex-1 font-semibold">Zeit</span>

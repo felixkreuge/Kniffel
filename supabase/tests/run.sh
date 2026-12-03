@@ -10,7 +10,7 @@ rm -rf -- "${WORK:?}/data"
 mkdir -p "$WORK"
 RUNAS=""
 if [ "$(id -u)" = "0" ]; then chown -R postgres "$WORK"; RUNAS="runuser -u postgres --"; fi
-$RUNAS "$PGBIN/initdb" -D "$WORK/data" -U postgres >/dev/null
+$RUNAS "$PGBIN/initdb" -D "$WORK/data" -U postgres -E UTF8 --locale=C.UTF-8 >/dev/null
 $RUNAS "$PGBIN/pg_ctl" -D "$WORK/data" -o "-p $PORT -k $WORK" -l "$WORK/log" start >/dev/null
 stop() { $RUNAS "$PGBIN/pg_ctl" -D "$WORK/data" stop -m fast >/dev/null 2>&1 || true; }
 trap stop EXIT
