@@ -9,6 +9,7 @@ export interface Profile {
   coins: number
   xp: number
   background: string
+  gear?: Record<string, string>
   last_daily: string | null
   is_admin?: boolean
 }
@@ -49,4 +50,4 @@ export interface GamePlayer {
   profiles?: Profile
 }
 
-export interface ShopItem { id: string; kind: 'cup' | 'dice' | 'bg' | 'feature'; name: string; price: number; min_level: number; sort: number }
+export interface ShopItem { id: string; kind: 'cup' | 'dice' | 'bg' | 'feature' | 'saal'; name: string; price: number; min_level: number; sort: number }

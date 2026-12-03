@@ -14,7 +14,7 @@ interface AuthCtx {
   signIn: (u: string, p: string) => Promise<void>
   signUp: (u: string, p: string) => Promise<void>
   signOut: () => Promise<void>
-  updateProfile: (patch: Partial<Pick<Profile, 'cup' | 'dice' | 'background'>>) => Promise<void>
+  updateProfile: (patch: Partial<Pick<Profile, 'cup' | 'dice' | 'background' | 'gear'>>) => Promise<void>
   /** Lokal ändern (z. B. Coins nach Casino-Spiel) */
   patchLocal: (patch: Partial<Profile>) => void
   refreshProfile: () => Promise<void>
@@ -72,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await loadProfile(data.user!.id)
   }
   const signOut = async () => { await supabase.auth.signOut(); setProfile(null) }
-  const updateProfile = async (patch: Partial<Pick<Profile, 'cup' | 'dice' | 'background'>>) => {
+  const updateProfile = async (patch: Partial<Pick<Profile, 'cup' | 'dice' | 'background' | 'gear'>>) => {
     if (!profile) return
     const before = profile
     setProfile({ ...profile, ...patch })

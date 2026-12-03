@@ -59,6 +59,8 @@ SQL-Fälle, E2E-Szenarien, Balancing-Simulation
 
 ## §2 Fundament 2.0 (einmalig, vor dem ersten neuen Spiel)
 
+✅ **Erledigt 2026-12-03** (`0015_fundament2.sql`, `0016_saal_shop.sql`, `src/games/`, `LocalMatch.tsx`, `SaalStats.tsx`). Neue Spiele hängen sich nur noch ein.
+
 Prüfen, ob vorhanden; sonst als Schritt 0 bauen und separat committen:
 1. **Registry-Tabelle `match_games`** (id, name, min, max, has_bot, has_local, has_secret, enabled, added_at) ersetzt
    die festen `check (game in …)` / `match_max()` aus `0011_matches_ships.sql`. `enabled = false` = Not-Aus:
@@ -160,3 +162,12 @@ SQL: simulierte Partie → erwartete Zahlen (inkl. Bot, Aufgabe). E2E: neue Part
 <!-- Nach jedem Spiel ergänzen: Datum, Spiel, Stolperfalle, wie gelöst. Kurz halten. -->
 - 2026-12 · Schiffe versenken (vor dem Skill gebaut): Platzierungsphase braucht eigene „Du bist dran“-Logik auf der
   Startseite (`state.phase === 'place'`), weil dort beide gleichzeitig dran sind.
+- 2026-12-03 · Fundament 2.0: Bots ziehen über `match_as()` (setzt `request.jwt.claim.sub`), damit alle Zug-Funktionen
+  unverändert bleiben. Immer die alte Identität zurücksetzen. Bei einer Ausnahme greift `<spiel>_timeout`.
+- 2026-12-03 · Bots als echte `auth.users` + `profiles.is_bot` → **überall filtern**: Rangliste, Admin-Liste, Spielersuche,
+  Profil-Zähler in Tests.
+- 2026-12-03 · Pass & Play: TS-Regeln spiegeln SQL 1:1, Gleichheit über Saal-Vektoren. JS-Falle: `null >= 0` ist `true`
+  → `typeof x === 'number'` prüfen.
+- 2026-12-03 · `match_stats` braucht `plpgsql` + Temp-Tabelle (`volatile`), sonst ist `create temp table` verboten.
+  jsonb-Minus mit Literal: `- 'key'::text` casten.
+- 2026-12-03 · `data-testid` im Saal eindeutig präfixen (`saal-mode-*`), Kniffel hat schon `mode-bot`.

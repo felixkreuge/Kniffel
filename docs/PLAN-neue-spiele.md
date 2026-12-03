@@ -1,6 +1,6 @@
 # Plan: Mau-Mau, Stadt-Land-Fluss, Schiffe versenken, Schocken
 
-Status: **zur Genehmigung**
+Status: **alle vier Spiele live** (Dezember 2026) · Fundament 2.0 fertig: Bots, Pass & Play, Statistik pro Spiel, Saal-Designs im Shop, Not-Aus
 
 ## 1. Gemeinsames Fundament („Spielesaal“)
 

@@ -5,7 +5,7 @@ import { Page, Sheet, TopBar, useToast } from '../components/ui'
 import { Cup } from '../components/Cup'
 import { Die } from '../components/Die'
 import { CoinIcon, CoinPill } from '../components/Coins'
-import { DICE_PRESETS, DiceFinish, DiceStyle, PipStyle, resolveDice } from '../lib/cosmetics'
+import { CARD_BACKS, DECKEL, DICE_PRESETS, DiceFinish, DiceStyle, FLEETS, GEAR_SLOTS, PipStyle, TILES, gearOf, resolveDice, type GearSlot } from '../lib/cosmetics'
 import { errText, supabase } from '../lib/supabase'
 import { fx } from '../lib/fx'
 import { fmt, levelFor } from '../lib/levels'
@@ -14,7 +14,7 @@ import type { ShopItem } from '../lib/types'
 const SWATCHES = ['#005ca9', '#0a6fd1', '#ffffff', '#0b1a2e', '#e0234e', '#ffc83d', '#39ff88', '#3fd0ff', '#5b2bd6', '#ff7a00', '#ff4fa3', '#2a2f38']
 const FINISHES: { k: DiceFinish; l: string }[] = [{ k: 'gloss', l: 'Glanz' }, { k: 'matte', l: 'Matt' }, { k: 'metal', l: 'Metall' }, { k: 'glass', l: 'Glas' }]
 const PIPSTYLES: { k: PipStyle; l: string }[] = [{ k: 'pips', l: 'Punkte' }, { k: 'numbers', l: 'Zahlen' }, { k: 'stars', l: 'Sterne' }]
-type Tab = 'cup' | 'dice' | 'bg'
+type Tab = 'cup' | 'dice' | 'bg' | 'saal'
 
 function shade(hex: string, f: number) {
   const n = parseInt(hex.slice(1), 16)
@@ -35,6 +35,21 @@ export function Preview({ item, big }: { item: ShopItem; big?: boolean }) {
         <div className={`app-bg bg-${id}`} style={{ position: 'absolute', zIndex: 0 }} />
       </div>
     )
+  }
+  if (kind === 'cards') {
+    const w = big ? 70 : 40
+    return <div className="flex">{[0, 1, 2].slice(0, big ? 3 : 2).map((i) => <div key={i} className="rounded-lg border-2 border-white/80 shadow-lg" style={{ width: w, height: w * 1.45, marginLeft: i ? -w * 0.45 : 0, transform: `rotate(${(i - 1) * 8}deg)`, background: CARD_BACKS[id] }} />)}</div>
+  }
+  if (kind === 'fleet') {
+    const c = big ? 22 : 13
+    return <div className="flex flex-col gap-1">{[5, 3, 2].map((n) => <div key={n} className="flex gap-0.5">{Array.from({ length: n }, (_, i) => <span key={i} className="rounded-[3px]" style={{ width: c, height: c, background: FLEETS[id]?.hull }} />)}</div>)}</div>
+  }
+  if (kind === 'deckel') {
+    const d = DECKEL[id]; const w = big ? 90 : 52
+    return <div className="relative" style={{ width: w, height: w * 0.55 + 5 * 4 }}>{Array.from({ length: 5 }, (_, i) => <span key={i} className="absolute left-0 rounded-full border-2" style={{ width: w, height: w * 0.55, bottom: i * 4, background: d?.bg, borderColor: d?.rim }} />)}</div>
+  }
+  if (kind === 'tiles') {
+    return <div className={`${big ? 'w-24 h-24 text-6xl' : 'w-14 h-14 text-4xl'} rounded-2xl grid place-items-center font-black shadow-xl ${TILES[id]}`}>B</div>
   }
   return <span className={big ? 'text-7xl' : 'text-5xl'}>🎨</span>
 }
@@ -69,6 +84,7 @@ export function Shop() {
     if (kind === 'cup') return profile!.cup === id
     if (kind === 'bg') return profile!.background === id
     if (kind === 'dice') return myDice.preset === id
+    if (GEAR_SLOTS.some((g) => g.slot === kind)) return gearOf(profile!.gear, kind as GearSlot) === id
     return false
   }
 
@@ -78,6 +94,7 @@ export function Shop() {
       if (kind === 'cup') await updateProfile({ cup: id })
       if (kind === 'bg') await updateProfile({ background: id })
       if (kind === 'dice') { await updateProfile({ dice: { preset: id } }); setStyle(resolveDice({ preset: id })) }
+      if (GEAR_SLOTS.some((g) => g.slot === kind)) await updateProfile({ gear: { ...(profile!.gear ?? {}), [kind]: id } })
       fx.hold()
     } catch (e) { toast(errText(e), 'error') }
   }
@@ -106,18 +123,7 @@ export function Shop() {
   const list = items.filter((i) => i.kind === tab)
   const designer = items.find((i) => i.id === 'feature:designer')
 
-  return (
-    <Page>
-      <TopBar title="Shop" right={<CoinPill value={profile!.coins} />} />
-      <div className="px-4">
-        <div className="glass rounded-3xl p-1 flex mb-4">
-          {([['cup', 'Becher'], ['dice', 'Würfel'], ['bg', 'Hintergrund']] as const).map(([k, l]) => (
-            <button key={k} onClick={() => setTab(k)} data-testid={`tab-${k}`} className={`flex-1 py-2.5 rounded-[20px] font-bold text-sm ${tab === k ? 'bg-white text-navy' : 'text-muted'}`}>{l}</button>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          {list.map((it) => {
+  const card = (it: ShopItem) => {
             const own = owned.has(it.id)
             const eq = own && equipped(it)
             const locked = !own && level < it.min_level
@@ -141,8 +147,30 @@ export function Shop() {
                 )}
               </motion.button>
             )
-          })}
+          }
+
+  return (
+    <Page>
+      <TopBar title="Shop" right={<CoinPill value={profile!.coins} />} />
+      <div className="px-4">
+        <div className="glass rounded-3xl p-1 flex mb-4">
+          {([['cup', 'Becher'], ['dice', 'Würfel'], ['bg', 'Look'], ['saal', '🎮 Saal']] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setTab(k)} data-testid={`tab-${k}`} className={`flex-1 py-2.5 rounded-[20px] font-bold text-sm ${tab === k ? 'bg-white text-navy' : 'text-muted'}`}>{l}</button>
+          ))}
         </div>
+
+        {tab === 'saal' ? (
+          <div className="flex flex-col gap-5" data-testid="shop-saal">
+            {GEAR_SLOTS.map((g) => (
+              <section key={g.slot}>
+                <div className="font-black mb-2">{g.icon} {g.label}</div>
+                <div className="grid grid-cols-2 gap-3">{items.filter((i) => i.id.startsWith(g.slot + ':')).map(card)}</div>
+              </section>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3">{list.map(card)}</div>
+        )}
 
         {tab === 'dice' && designer && (
           <section className="mt-5 mb-4">

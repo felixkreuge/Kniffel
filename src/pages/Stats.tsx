@@ -7,6 +7,7 @@ import { Face } from '../components/Die'
 import { useAuth } from '../lib/auth'
 import { resolveDice } from '../lib/cosmetics'
 import { CasinoStats } from './CasinoStats'
+import { SaalStats } from './SaalStats'
 
 interface StatsData {
   games: number; duels: number; wins: number; losses: number; draws: number
@@ -26,7 +27,7 @@ export function Stats() {
   const { profile } = useAuth()
   const [s, setS] = useState<StatsData | null>(null)
   const [board, setBoard] = useState<{ id: string; name: string; level: number; xp: number; coins: number; wins: number; games: number }[]>([])
-  const [tab, setTab] = useState<'me' | 'casino' | 'board'>('me')
+  const [tab, setTab] = useState<'me' | 'saal' | 'casino' | 'board'>('me')
   useEffect(() => {
     supabase.rpc('player_stats').then(({ data }) => setS(data as StatsData))
     supabase.rpc('leaderboard').then(({ data }) => setBoard(data ?? []))
@@ -39,12 +40,12 @@ export function Stats() {
       <TopBar title="Statistiken" />
       <div className="px-4 mb-4">
         <div className="glass rounded-3xl p-1 flex">
-          {([['me', '🎲 Kniffel'], ['casino', '🎰 Casino'], ['board', '🏆 Rangliste']] as const).map(([k, l]) => (
+          {([['me', '🎲 Kniffel'], ['saal', '🎮 Saal'], ['casino', '🎰 Casino'], ['board', '🏆 Rang']] as const).map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} data-testid={`stats-${k}`} className={`flex-1 py-2.5 rounded-[20px] font-bold text-sm ${tab === k ? 'bg-white text-navy' : 'text-muted'}`}>{l}</button>
           ))}
         </div>
       </div>
-      {tab === 'casino' ? <CasinoStats /> : tab === 'board' ? (
+      {tab === 'saal' ? <SaalStats /> : tab === 'casino' ? <CasinoStats /> : tab === 'board' ? (
         <div className="px-4 flex flex-col gap-2" data-testid="leaderboard">
           {board.map((b, i) => (
             <div key={b.id} className={`glass rounded-2xl p-3 flex items-center gap-3 ${b.id === profile!.id ? 'ring-2 ring-cyan' : ''}`}>
