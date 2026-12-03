@@ -28,4 +28,6 @@ $P -f "$WORK/vectors.sql"
 echo "✓ $(node -e 'console.log(require("./src/lib/vectors.json").length)') Regel-Vektoren identisch zu TypeScript"
 $P -f supabase/tests/game_test.sql >/dev/null
 echo "✓ Spiellogik-Tests bestanden"
+$P -f supabase/tests/match_test.sql >/dev/null
+echo "✓ Spielesaal-Tests bestanden"
 if [ -n "${EXTRA_SQL:-}" ]; then $P -f "$EXTRA_SQL"; fi

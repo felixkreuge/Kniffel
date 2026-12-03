@@ -11,6 +11,10 @@ import { fx } from '../lib/fx'
 import { CoinPill } from '../components/Coins'
 import { levelProgress, fmt } from '../lib/levels'
 import { berlinToday } from './casino/DailyWheel'
+import { NewMatchSheet } from './match/NewMatch'
+import { GAMES, GameKind, Match } from './match/types'
+
+type MatchRow = Match & { match_players: { user_id: string; forfeited: boolean; profiles: { display_name: string } }[] }
 
 type GameRow = Game & { game_players: { user_id: string; total: number; scores: Record<string, number>; profiles: Pick<Profile, 'display_name'> }[] }
 
@@ -24,6 +28,8 @@ export function Home() {
   const nav = useNavigate()
   const toast = useToast()
   const [games, setGames] = useState<GameRow[]>([])
+  const [matches, setMatches] = useState<MatchRow[]>([])
+  const [newGame, setNewGame] = useState<GameKind | null>(null)
   const [rules, setRules] = useState<Rules>(loadRules)
   const [maxPlayers, setMaxPlayers] = useState(2)
   const [picked, setPicked] = useState<{ id: string; name: string }[]>([])
@@ -45,6 +51,9 @@ export function Home() {
       .order('updated_at', { ascending: false })
       .limit(20)
     setGames((data as GameRow[]) ?? [])
+    const { data: ms } = await supabase.from('matches').select('*, match_players(user_id, forfeited, profiles(display_name))')
+      .in('status', ['waiting', 'playing']).order('updated_at', { ascending: false }).limit(20)
+    setMatches((ms as MatchRow[]) ?? [])
   }, [])
 
   useEffect(() => {
@@ -55,6 +64,7 @@ export function Home() {
     const ch = supabase
       .channel(`home-${me}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'games' }, () => load())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'matches' }, () => load())
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'game_players', filter: `user_id=eq.${me}` }, async (p) => {
         const gid = (p.new as { game_id: string }).game_id
         const { data } = await supabase.from('games').select('created_by, profiles!games_created_by_fkey(display_name)').eq('id', gid).maybeSingle()
@@ -96,14 +106,14 @@ export function Home() {
   const togglePick = (f: { id: string; name: string }) => setPicked((ps) =>
     ps.some((p) => p.id === f.id) ? ps.filter((p) => p.id !== f.id) : ps.length >= 5 ? ps : [...ps, f])
   const join = () => run(async () => {
-    const { data, error } = await supabase.rpc('join_game', { p_code: code })
+    const { data, error } = await supabase.rpc('join_any', { p_code: code })
     if (error) throw error
-    nav(`/game/${data}`)
+    nav(data.kind === 'match' ? `/match/${data.id}` : `/game/${data.id}`)
   })
 
   const filled = (g: GameRow, uid: string) => Object.keys(g.game_players.find((p) => p.user_id === uid)?.scores ?? {}).length
   const isMyTurn = (g: GameRow) => g.status === 'playing' && (g.mode === 'async' ? filled(g, me) < 13 : g.current_player === me)
-  const myTurn = games.filter(isMyTurn).length
+  const myTurn = games.filter(isMyTurn).length + matches.filter((mt) => mt.status === 'playing' && mt.turn === me).length
 
   return (
     <Page>
@@ -151,6 +161,45 @@ export function Home() {
             Beitreten
           </button>
         </form>
+
+        {/* Spielesaal */}
+        <div>
+          <div className="font-black text-lg px-1 mb-2">🎮 Spielesaal</div>
+          <div className="grid grid-cols-2 gap-2">
+            {(Object.keys(GAMES) as GameKind[]).map((k) => (
+              <motion.button key={k} whileTap={{ scale: 0.95 }} onClick={() => setNewGame(k)} data-testid={`saal-${k}`}
+                className={`relative overflow-hidden rounded-2xl p-3 h-24 text-left bg-gradient-to-br ${GAMES[k].grad} shadow-lg`}>
+                <div className="absolute right-2 top-1 text-4xl">{GAMES[k].icon}</div>
+                <div className="absolute bottom-2 left-3 right-2">
+                  <div className="font-black leading-tight">{GAMES[k].name}</div>
+                  <div className="text-[10px] text-white/75 leading-tight">{GAMES[k].min === GAMES[k].max ? `${GAMES[k].min} Spieler` : `${GAMES[k].min}–${GAMES[k].max} Spieler`}</div>
+                </div>
+              </motion.button>
+            ))}
+          </div>
+        </div>
+        <NewMatchSheet game={newGame} onClose={() => setNewGame(null)} />
+
+        {/* Laufende Saal-Spiele */}
+        {matches.length > 0 && (
+          <div className="flex flex-col gap-2" data-testid="matches-list">
+            {matches.map((mt) => {
+              const turn = mt.status === 'playing' && (mt.turn === me || (mt.game === 'ships' && mt.state?.phase === 'place' && !mt.state?.ready?.[me]))
+              const others = mt.match_players.filter((p) => p.user_id !== me).map((p) => p.profiles.display_name)
+              return (
+                <motion.button key={mt.id} whileTap={{ scale: 0.98 }} onClick={() => nav(`/match/${mt.id}`)}
+                  className={`glass rounded-2xl p-3 flex items-center gap-3 text-left ${turn ? 'ring-2 ring-cyan' : ''}`}>
+                  <div className={`w-11 h-11 rounded-xl grid place-items-center text-xl bg-gradient-to-br ${GAMES[mt.game].grad}`}>{GAMES[mt.game].icon}</div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold truncate">{GAMES[mt.game].name}{others.length ? ` vs ${others.join(', ')}` : ''}</div>
+                    <div className="text-xs text-muted">{mt.status === 'waiting' ? `Warteraum · Code ${mt.code}` : mt.mode === 'async' ? 'Nebenbei' : 'Live'}{mt.pot ? ` · Pott ${mt.pot}` : ''}</div>
+                  </div>
+                  <div className={`text-xs font-black ${turn ? 'text-cyan' : 'text-muted'}`}>{turn ? 'DU BIST DRAN' : ''}</div>
+                </motion.button>
+              )
+            })}
+          </div>
+        )}
 
         {/* Laufende Spiele */}
         {games.length > 0 && (

@@ -1,0 +1,209 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { AnimatePresence, motion } from 'framer-motion'
+import type { RealtimeChannel } from '@supabase/supabase-js'
+import { useAuth } from '../../lib/auth'
+import { errText, supabase } from '../../lib/supabase'
+import { Sheet, Spinner, TopBar, useToast } from '../../components/ui'
+import { ChatPanel, useFlashChat } from '../../components/GameChat'
+import { CoinIcon } from '../../components/Coins'
+import { fx } from '../../lib/fx'
+import { fmt } from '../../lib/levels'
+import { GAMES, GameProps, Match, MatchPlayer } from './types'
+import { Ships } from './Ships'
+
+const COMPONENTS: Partial<Record<Match['game'], (p: GameProps) => JSX.Element>> = { ships: Ships }
+export function registerGame(kind: Match['game'], c: (p: GameProps) => JSX.Element) { COMPONENTS[kind] = c }
+
+export function MatchPage() {
+  const { id } = useParams<{ id: string }>()
+  const { profile } = useAuth()
+  const me = profile!.id
+  const nav = useNavigate()
+  const toast = useToast()
+  const [m, setM] = useState<Match | null>(null)
+  const [players, setPlayers] = useState<MatchPlayer[]>([])
+  const [priv, setPriv] = useState<Record<string, unknown>>({})
+  const [err, setErr] = useState('')
+  const [menu, setMenu] = useState(false)
+  const [ch, setCh] = useState<RealtimeChannel | null>(null)
+  const [online, setOnline] = useState<Set<string>>(new Set())
+  const lastSeen = useRef<string>('')
+  const chat = useFlashChat(ch, profile!.display_name)
+
+  const load = useCallback(async () => {
+    const [{ data: mm, error }, { data: ps }, { data: pv }] = await Promise.all([
+      supabase.from('matches').select('*').eq('id', id!).maybeSingle(),
+      supabase.from('match_players').select('*, profiles(*)').eq('match_id', id!).order('seat'),
+      supabase.from('match_private').select('data').eq('match_id', id!).eq('user_id', me).maybeSingle(),
+    ])
+    if (error || !mm) { setErr('Spiel nicht gefunden'); return }
+    const prev = lastSeen.current
+    lastSeen.current = (mm as Match).updated_at
+    setM((old) => {
+      const n = mm as Match
+      if (old && old.turn !== n.turn && n.turn === me && n.status === 'playing') fx.turn()
+      if (old && old.status !== 'finished' && n.status === 'finished' && n.winners?.includes(me)) fx.win()
+      if (old && !old.rematch_id && n.rematch_id) toast('Revanche wartet! 🔁', 'good')
+      return n
+    })
+    if (ps) setPlayers(ps as MatchPlayer[])
+    setPriv(((pv as { data: Record<string, unknown> } | null)?.data) ?? {})
+    void prev
+  }, [id, me, toast])
+
+  useEffect(() => {
+    load()
+    const c = supabase.channel(`match-${id}`, { config: { presence: { key: me }, broadcast: { self: false } } })
+    chat.bind(c)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'matches', filter: `id=eq.${id}` }, () => load())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'match_players', filter: `match_id=eq.${id}` }, () => load())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'match_private', filter: `match_id=eq.${id}` }, () => load())
+      .on('presence', { event: 'sync' }, () => setOnline(new Set(Object.keys(c.presenceState()))))
+      .subscribe(async (s) => { if (s === 'SUBSCRIBED') { await c.track({ at: Date.now() }); load() } })
+    setCh(c)
+    // Sicherheitsnetz + Zeitlimits durchsetzen
+    const poll = setInterval(async () => {
+      if (document.visibilityState !== 'visible') return
+      await supabase.rpc('match_tick', { p_id: id })
+      const { data } = await supabase.from('matches').select('updated_at').eq('id', id!).maybeSingle()
+      if (data && (data as { updated_at: string }).updated_at !== lastSeen.current) load()
+    }, 3000)
+    return () => { supabase.removeChannel(c); clearInterval(poll) }
+  }, [id, me]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const act = useCallback(async <T,>(fn: string, args: Record<string, unknown>): Promise<T | null> => {
+    const { data, error } = await supabase.rpc(fn, args)
+    if (error) { toast(errText(error), 'error'); load(); return null }
+    load()
+    return data as T
+  }, [toast, load])
+
+  const leave = async () => {
+    setMenu(false)
+    await act('match_leave', { p_id: id })
+    if (m?.status === 'waiting') nav('/')
+    else if (players.filter((p) => !p.forfeited).length > 2) { toast('Du hast aufgegeben – die anderen spielen weiter 🏳️'); nav('/') }
+  }
+  const rematch = async () => {
+    const r = await act<string>('match_rematch', { p_id: id })
+    if (r) nav(`/match/${r}`)
+  }
+
+  if (err) return <div className="h-dvh grid place-items-center text-center px-8"><div><div className="text-5xl mb-3">🤷</div><div className="font-bold">{err}</div><button onClick={() => nav('/')} className="mt-4 underline">Zur Startseite</button></div></div>
+  if (!m || !players.length) return <div className="h-dvh grid place-items-center"><Spinner /></div>
+
+  const info = GAMES[m.game]
+  const Game = COMPONENTS[m.game]
+  const top = (
+    <TopBar back="/" title={<span className="text-base">{info.icon} {info.name}{m.pot > 0 ? <span className="ml-2 text-xs text-gold">· Pott {fmt(m.pot)}</span> : null}</span>}
+      right={<button type="button" aria-label="Menü" data-testid="menu" onClick={() => setMenu(true)} className="w-10 h-10 rounded-full glass font-black">💬</button>} />
+  )
+
+  return (
+    <>
+      {m.status === 'waiting' ? (
+        <Lobby m={m} players={players} me={me} online={online} onStart={() => act('match_start', { p_id: id })} onLeave={leave} />
+      ) : Game ? (
+        <Game m={m} players={players} me={me} priv={priv} act={act} top={top} />
+      ) : (
+        <div className="p-8 text-center">Dieses Spiel kommt bald.</div>
+      )}
+      {chat.layer}
+      <Sheet open={menu} onClose={() => setMenu(false)} title="Nachricht & Reaktion">
+        <ChatPanel onSend={(t) => { chat.sendChat(t); setMenu(false) }} onEmoji={(e) => { chat.sendEmoji(e); setMenu(false) }} />
+        {m.status === 'playing' && (
+          <button onClick={leave} data-testid="forfeit" className="w-full h-12 rounded-2xl border border-loss/50 text-loss font-bold mb-2">Aufgeben 🏳️</button>
+        )}
+      </Sheet>
+      <AnimatePresence>
+        {(m.status === 'finished' || m.status === 'aborted') && <Result m={m} players={players} me={me} onRematch={rematch} onHome={() => nav('/')} />}
+      </AnimatePresence>
+    </>
+  )
+}
+
+function Lobby({ m, players, me, online, onStart, onLeave }: { m: Match; players: MatchPlayer[]; me: string; online: Set<string>; onStart: () => void; onLeave: () => void }) {
+  const toast = useToast()
+  const info = GAMES[m.game]
+  const url = `${location.origin}${location.pathname}#/join/${m.code}`
+  const text = `${info.icon} ${info.name}! Komm rein: ${url} (Code ${m.code})`
+  const host = m.created_by === me
+  const share = async () => {
+    try { if (navigator.share) await navigator.share({ title: info.name, text }); else { await navigator.clipboard.writeText(text); toast('Link kopiert 📋', 'good') } } catch { /* abgebrochen */ }
+  }
+  return (
+    <div className="min-h-dvh max-w-md mx-auto flex flex-col">
+      <TopBar back="/" title={`${info.name} · ${players.length}/${m.max_players}`} />
+      <div className="flex-1 flex flex-col items-center px-6 gap-4 text-center pb-safe">
+        <div className="text-6xl mt-2">{info.icon}</div>
+        <div>
+          <div className="text-sm text-muted font-semibold">Spielcode</div>
+          <div className="font-mono font-black text-6xl tracking-[.15em] text-glow" data-testid="game-code">{m.code}</div>
+        </div>
+        {m.stake > 0 && <div className="flex items-center gap-1 text-sm font-bold text-gold"><CoinIcon size={16} /> Einsatz {fmt(m.stake)} pro Spieler · Pott {fmt(m.pot)}</div>}
+        <div className="w-full glass rounded-2xl p-3 flex flex-col gap-1.5" data-testid="lobby">
+          {Array.from({ length: m.max_players }, (_, i) => players[i]).map((p, i) => (
+            <div key={i} className={`flex items-center gap-2 rounded-xl px-2 py-1.5 ${p ? 'bg-white/8' : 'border border-dashed border-white/15'}`}>
+              <span className={`relative w-7 h-7 rounded-full grid place-items-center text-sm font-black ${p ? 'bg-hertha' : 'bg-white/5 text-muted'}`}>
+                {p ? p.profiles?.display_name?.[0]?.toUpperCase() : i + 1}
+                {p && online.has(p.user_id) && <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-win border border-night" />}
+              </span>
+              <span className={`flex-1 text-left text-sm font-bold ${p ? '' : 'text-muted font-normal'}`}>
+                {p ? `${p.profiles?.display_name}${p.user_id === m.created_by ? ' 👑' : ''}${p.user_id === me ? ' (du)' : ''}` : 'frei …'}
+              </span>
+            </div>
+          ))}
+        </div>
+        <p className="text-muted text-sm">{host ? 'Teil den Code. Bei vollem Tisch geht’s automatisch los – oder du startest früher.' : 'Warte, bis der Gastgeber startet …'}</p>
+        <div className="w-full flex flex-col gap-2">
+          {host && m.max_players > 2 && (
+            <motion.button whileTap={{ scale: 0.97 }} disabled={players.length < 2} onClick={onStart} data-testid="start-game" className="h-14 rounded-2xl btn-gold font-black text-lg disabled:opacity-40">
+              {players.length < 2 ? 'Warte auf Mitspieler …' : `Jetzt starten (${players.length} Spieler)`}
+            </motion.button>
+          )}
+          <motion.button whileTap={{ scale: 0.97 }} onClick={share} className="h-14 rounded-2xl btn-white font-black text-lg">Link teilen</motion.button>
+          <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" className="h-14 rounded-2xl bg-[#25d366] text-[#053d1c] font-black text-lg grid place-items-center">Per WhatsApp schicken</a>
+          <button onClick={onLeave} className="h-12 text-muted font-semibold">{host ? 'Abbrechen' : 'Verlassen'}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Result({ m, players, me, onRematch, onHome }: { m: Match; players: MatchPlayer[]; me: string; onRematch: () => void; onHome: () => void }) {
+  const won = !!m.winners?.includes(me)
+  const mine = players.find((p) => p.user_id === me)
+  const sorted = [...players].sort((a, b) => Number(!!m.winners?.includes(b.user_id)) - Number(!!m.winners?.includes(a.user_id)) || b.score - a.score)
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/85 backdrop-blur-md grid place-items-center px-6">
+      <motion.div initial={{ scale: 0.8, y: 30 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', damping: 15 }} className="w-full max-w-sm glass rounded-[28px] p-6 text-center">
+        <div className={`text-4xl font-black italic ${won ? 'text-gold' : ''}`} data-testid="result-title">
+          {m.status === 'aborted' ? 'Abgebrochen' : won ? 'SIEG! 🏆' : m.winners?.length ? 'Verloren 😤' : 'Unentschieden'}
+        </div>
+        <div className="flex flex-col gap-2 mt-5">
+          {sorted.map((p) => (
+            <div key={p.user_id} className={`rounded-2xl p-3 flex items-center gap-3 ${m.winners?.includes(p.user_id) ? 'bg-gold/15 border border-gold/40' : 'bg-white/5'}`}>
+              <span className="text-xl">{p.forfeited ? '🏳️' : m.winners?.includes(p.user_id) ? '👑' : '🎲'}</span>
+              <span className="flex-1 text-left font-bold">{p.user_id === me ? 'Du' : p.profiles?.display_name}</span>
+              {m.game !== 'ships' && <span className="font-mono text-xl font-black">{p.score}</span>}
+            </div>
+          ))}
+        </div>
+        {mine?.reward && (
+          <div className="mt-4 rounded-2xl bg-white/5 p-3 flex justify-center gap-6" data-testid="reward">
+            <div><div className="text-2xl font-black text-gold">+{fmt(mine.reward.coins + (mine.reward.pot ?? 0))}</div><div className="text-[11px] text-muted font-bold">COINS{mine.reward.pot ? ' (inkl. Pott)' : ''}</div></div>
+            <div><div className="text-2xl font-black text-cyan">+{fmt(mine.reward.xp)}</div><div className="text-[11px] text-muted font-bold">XP</div></div>
+          </div>
+        )}
+        {mine?.reward?.note && <div className="text-xs text-muted mt-2">Keine Siegprämie: {mine.reward.note}</div>}
+        <div className="flex flex-col gap-2 mt-6">
+          {m.status === 'finished' && <motion.button whileTap={{ scale: 0.97 }} onClick={onRematch} data-testid="rematch" className="h-14 rounded-2xl btn-primary font-black text-lg">{m.rematch_id ? 'Zur Revanche ➜' : 'Revanche 🔁'}</motion.button>}
+          <button onClick={onHome} className="h-12 rounded-2xl bg-white/10 font-bold">Startseite</button>
+        </div>
+      </motion.div>
+    </motion.div>
+  )
+}
+
+export { errText }

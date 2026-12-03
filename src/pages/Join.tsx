@@ -8,9 +8,9 @@ export function Join() {
   const nav = useNavigate()
   const [err, setErr] = useState('')
   useEffect(() => {
-    supabase.rpc('join_game', { p_code: code }).then(({ data, error }) => {
+    supabase.rpc('join_any', { p_code: code }).then(({ data, error }) => {
       if (error) setErr(errText(error))
-      else nav(`/game/${data}`, { replace: true })
+      else nav(data.kind === 'match' ? `/match/${data.id}` : `/game/${data.id}`, { replace: true })
     })
   }, [code, nav])
   return (
