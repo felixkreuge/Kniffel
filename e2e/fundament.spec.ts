@@ -11,7 +11,7 @@ test('Fundament: Schiffe gegen Bot → Statistik → Shop-Design', async ({ brow
   const A = await phone(browser, { rules: true })
   const name = uniq('e2eF')
   await register(A.page, name)
-  await expect(A.page.getByTestId('new-ships')).toBeVisible()
+  await expect(A.page.getByTestId('saal-ships')).toBeVisible()
   if (await A.page.getByTestId('whats-new').isVisible()) await A.page.getByTestId('whats-new-close').click()
   await expect(A.page.getByTestId('whats-new')).toBeHidden()
 

@@ -8,7 +8,7 @@ import type { Game, GamePlayer, Profile } from '../lib/types'
 import { GameView, PlayerView } from '../components/GameView'
 import { Sheet, Spinner, TopBar, useToast } from '../components/ui'
 import { resolveDice } from '../lib/cosmetics'
-import { Category, DEFAULT_RULES, LABELS, totals } from '../lib/scoring'
+import { Category, DEFAULT_RULES, kit, noDice, noHold, totals } from '../lib/scoring'
 import { fx } from '../lib/fx'
 import { fmt, levelFor } from '../lib/levels'
 import { Cup } from '../components/Cup'
@@ -30,7 +30,7 @@ export function OnlineGame() {
   const [rolling, setRolling] = useState(false)
   const [pending, setPending] = useState(false)
   const [rollKey, setRollKey] = useState(0)
-  const [held, setHeld] = useState<boolean[]>([false, false, false, false, false])
+  const [held, setHeld] = useState<boolean[]>(noHold())
   const [banner, setBanner] = useState<string | null>(null)
   const [menu, setMenu] = useState(false)
   const [online, setOnline] = useState<Set<string>>(new Set())
@@ -85,7 +85,7 @@ export function OnlineGame() {
       if (g.current_player === me && g.status === 'playing' && g.mode === 'duel') fx.turn()
       if (g.last_move?.type === 'score' && g.last_move.by !== me) {
         const pl = playersRef.current.find((p) => p.user_id === g.last_move!.by)
-        showBanner(`${pl?.profiles?.display_name ?? 'Gegner'}: ${LABELS[g.last_move.cat as Category]} → ${g.last_move.points}${g.last_move.bonus ? ` +${g.last_move.bonus}` : ''}`)
+        showBanner(`${pl?.profiles?.display_name ?? 'Gegner'}: ${kit(g.rules).labels[g.last_move.cat as Category]} → ${g.last_move.points}${g.last_move.bonus ? ` +${g.last_move.bonus}` : ''}`)
       }
     }
     if (prev && prev.status !== 'finished' && g.status === 'finished') {
@@ -120,7 +120,7 @@ export function OnlineGame() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'game_players', filter: `game_id=eq.${id}` }, (p) => {
         lastEvent.current = Date.now()
         const row = p.new as GamePlayer
-        if (row?.user_id && row.user_id !== me && gameRef.current?.mode === 'async' && Object.keys(row.scores ?? {}).length === 13 && gameRef.current.status === 'playing') {
+        if (row?.user_id && row.user_id !== me && gameRef.current?.mode === 'async' && Object.keys(row.scores ?? {}).length === kit(gameRef.current.rules).cats.length && gameRef.current.status === 'playing') {
           toast('Dein Gegner ist fertig – jetzt du! ⏳', 'good')
         }
         loadPlayers()
@@ -190,8 +190,9 @@ export function OnlineGame() {
 
   const isAsync = game?.mode === 'async'
   const mine = players.find((p) => p.user_id === me)
+  const fields = kit(game?.rules).cats.length
   const myFilled = Object.keys(mine?.scores ?? {}).length
-  const myTurn = game?.status === 'playing' && (isAsync ? myFilled < 13 : game.current_player === me)
+  const myTurn = game?.status === 'playing' && (isAsync ? myFilled < fields : game.current_player === me)
 
   /** Stand komplett neu vom Server holen (nach Netzproblem) */
   const resync = async () => {
@@ -222,7 +223,7 @@ export function OnlineGame() {
     if (isAsync) {
       const row = data as GamePlayer
       setPlayers((ps) => ps.map((p) => (p.user_id === me ? { ...p, dice: row.dice, roll_no: row.roll_no, held: row.held } : p)))
-      setHeld(row.held ?? [false, false, false, false, false])
+      setHeld(row.held ?? noHold(game.rules))
     } else apply(data as Game)
     setConn('ok')
     setTimeout(() => { setRolling(false); busy.current = false }, ROLL_MS)
@@ -258,7 +259,7 @@ export function OnlineGame() {
     if (isAsync) {
       const row = data as GamePlayer
       if (row.total > before) fx.score(); else fx.zero()
-      setHeld([false, false, false, false, false])
+      setHeld(noHold(game.rules))
       const { data: g } = await supabase.from('games').select('*').eq('id', game.id).maybeSingle()
       if (g) apply(g as Game)
     } else {
@@ -304,7 +305,7 @@ export function OnlineGame() {
     cup: p.profiles?.cup ?? 'hertha',
     level: levelFor(p.profiles?.xp ?? 0),
     online: p.user_id !== me && game.mode !== 'solo' ? online.has(p.user_id) : undefined,
-    hidden: isAsync && p.user_id !== me && game.status === 'playing' && myFilled < 13,
+    hidden: isAsync && p.user_id !== me && game.status === 'playing' && myFilled < fields,
     forfeited: p.forfeited,
   }))
   const curName = players.find((p) => p.user_id === game.current_player)?.profiles?.display_name ?? 'Gegner'
@@ -315,7 +316,7 @@ export function OnlineGame() {
   const top = (
     <TopBar
       back="/"
-      title={<span className="text-base">{game.mode === 'solo' ? 'Solo-Training' : `${isAsync ? '⏳' : '🔴'} ${group ? `${players.length}er-Runde` : `vs ${opp?.profiles?.display_name ?? '…'}`}`}</span>}
+      title={<span className="text-base">{game.mode === 'solo' ? `Solo${game.rules.variant === 'six' ? ' · 6er-Kniffel' : '-Training'}` : `${game.rules.variant === 'six' ? '6er · ' : ''}${isAsync ? '⏳' : '🔴'} ${group ? `${players.length}er-Runde` : `vs ${opp?.profiles?.display_name ?? '…'}`}`}</span>}
       right={
         <button type="button" aria-label="Menü" data-testid="menu" onClick={() => setMenu(true)} className="h-10 px-3 rounded-full glass font-black">
           {game.mode === 'duel' ? '😎' : '⋯'}
@@ -345,7 +346,7 @@ export function OnlineGame() {
         currentId={isAsync ? me : game.current_player}
         canAct={myTurn && !pending}
         busy={pending || rolling}
-        dice={isAsync ? mine?.dice ?? [0, 0, 0, 0, 0] : game.dice}
+        dice={isAsync ? mine?.dice ?? noDice(game.rules) : game.dice}
         held={held}
         rollNo={isAsync ? mine?.roll_no ?? 0 : game.roll_no}
         rollKey={rollKey}
@@ -423,7 +424,7 @@ export function OnlineGame() {
       </Sheet>
 
       <AnimatePresence>
-        {isAsync && game.status === 'playing' && myFilled === 13 && (
+        {isAsync && game.status === 'playing' && myFilled === fields && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/85 backdrop-blur-md grid place-items-center px-6" data-testid="async-done">
             <motion.div initial={{ scale: 0.85, y: 20 }} animate={{ scale: 1, y: 0 }} className="w-full max-w-sm glass rounded-[28px] p-6 text-center">
               <div className="text-5xl mb-2">⏳</div>
@@ -433,7 +434,7 @@ export function OnlineGame() {
               <div className="text-muted">Punkte</div>
               <div className="mt-4 rounded-2xl bg-white/5 p-3 text-sm">
                 {players.filter((p) => p.user_id !== me).map((p) => (
-                  <div key={p.user_id}><b>{p.profiles?.display_name}</b>: {p.forfeited ? 'aufgegeben 🏳️' : `${Object.keys(p.scores ?? {}).length}/13 Felder`}</div>
+                  <div key={p.user_id}><b>{p.profiles?.display_name}</b>: {p.forfeited ? 'aufgegeben 🏳️' : `${Object.keys(p.scores ?? {}).length}/${fields} Felder`}</div>
                 ))}
                 <div className="mt-1 text-muted">Sobald alle fertig sind, gibt’s die Auflösung – hier und auf der Startseite.</div>
               </div>
@@ -454,7 +455,7 @@ function WaitingRoom({ game, players, me, onCancel, onStart }: { game: Game; pla
   const toast = useToast()
   const url = `${location.origin}${location.pathname}#/join/${game.code}`
   const group = game.max_players > 2
-  const text = `🎲 Kniffel-${group ? 'Runde' : 'Duell'}! Komm rein: ${url} (Code ${game.code})`
+  const text = `🎲 ${game.rules.variant === 'six' ? '6er-' : ''}Kniffel-${group ? 'Runde' : 'Duell'}! Komm rein: ${url} (Code ${game.code})`
   const isHost = game.created_by === me
   const share = async () => {
     try {
@@ -520,7 +521,7 @@ function GameOver({ game, players, me, onRematch, onHome }: { game: Game; player
         {game.last_move?.type === 'forfeit' && <div className="text-sm text-muted mt-1">{game.last_move.by === me ? 'Du hast aufgegeben' : 'Gegner hat aufgegeben'}</div>}
         <div className="flex flex-col gap-2 mt-5">
           {sorted.map((p, i) => {
-            const t = totals(p.scores, p.kniffel_bonus)
+            const t = totals(p.scores, p.kniffel_bonus, game.rules)
             return (
               <div key={p.user_id} className={`rounded-2xl p-3 flex items-center gap-3 ${i === 0 && !draw ? 'bg-gold/15 border border-gold/40' : 'bg-white/5'}`}>
                 <span className="text-xl">{p.forfeited ? '🏳️' : i === 0 && !draw ? '👑' : i === 1 ? '🥈' : i === 2 ? '🥉' : '🎲'}</span>

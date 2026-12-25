@@ -47,6 +47,7 @@ test('Login, Kabine, Herausforderung, Aufgeben, Logout/Login', async ({ browser 
   // A fordert B direkt heraus → B bekommt Live-Benachrichtigung
   await A.page.goto('/#/')
   await A.page.getByTestId('challenge-btn').click()
+  await A.page.getByTestId('pick-kniffel').click()
   await A.page.getByTestId('search-user').fill(nameB.slice(0, 6))
   await A.page.getByTestId(`challenge-${nameB}`).click()
   await A.page.getByTestId('challenge-go').click()

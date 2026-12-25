@@ -9,6 +9,7 @@ import { LocalGame } from './pages/LocalGame'
 import { Join } from './pages/Join'
 import { Stats } from './pages/Stats'
 import { Shop } from './pages/Shop'
+import { ZettelPage } from './pages/Zettel'
 import { ProfilePage } from './pages/Profile'
 import { Casino } from './pages/casino/Casino'
 import { Slots } from './pages/casino/Slots'
@@ -70,6 +71,7 @@ export function App() {
             <Route path="/casino/wheel" element={<Guard><WheelGame /></Guard>} />
             <Route path="/casino/overunder" element={<Guard><OverUnder /></Guard>} />
             <Route path="/casino/coinflip" element={<Guard><CoinFlip /></Guard>} />
+            <Route path="/zettel" element={<Guard><ZettelPage /></Guard>} />
             <Route path="/shop" element={<Guard nav><Shop /></Guard>} />
             <Route path="/stats" element={<Guard nav><Stats /></Guard>} />
             <Route path="/profil" element={<Guard nav><ProfilePage /></Guard>} />

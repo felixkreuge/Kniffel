@@ -39,6 +39,10 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
 
 ## Wo was liegt
 - Kniffel: `src/pages/OnlineGame.tsx`, `LocalGame.tsx`, `components/GameView.tsx`, `lib/scoring.ts`, `lib/bot.ts`
+- 6er-Kniffel: `rules.variant = 'six'`, alle Unterschiede über `kit(rules)` in `lib/scoring.ts` (SQL: `kniffel_cats`, `kniffel6_score`), Vektoren `lib/vectors6.json`
+- Zettel (am Tisch würfeln, am Handy eintragen): `src/pages/Zettel.tsx`, `lib/zettel.ts`; Stand nur lokal, Wertung am Ende per `paper_submit`/`paper_answer` (Migration 0017)
+- `src/lib/server.ts`: `SERVER_17` erst auf `true`, wenn Migration 0017 live ist
+- Spiel starten: `src/pages/match/NewKniffel.tsx` (Kacheln, Spielauswahl, Kniffel-Fenster), `NewMatch.tsx` (Saal-Spiele)
 - Spielesaal: `src/pages/match/` (`types.ts` = Spiel-Registry `GAMES`, `NewMatch.tsx`, `MatchPage.tsx`, je Spiel eine Komponente),
   Fundament in `supabase/migrations/0011_matches_ships.sql`
 - Casino: `src/pages/casino/`, Shop: `src/pages/Shop.tsx` + Tabelle `shop_items`, Statistik: `src/pages/Stats.tsx`

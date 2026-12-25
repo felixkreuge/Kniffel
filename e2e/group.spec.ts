@@ -39,6 +39,7 @@ test('Dreierrunde per Code: Warteraum, Start, reihum, Aufgeben', async ({ browse
   await register(A.page, names[0]); await register(B.page, names[1]); await register(C.page, names[2])
 
   await A.page.getByTestId('code-btn').click()
+  await A.page.getByTestId('pick-kniffel').click()
   await A.page.getByTestId('duelmode-duel').click()
   await A.page.getByTestId('players-4').click()
   await A.page.getByTestId('create-duel').click()
@@ -86,6 +87,7 @@ test('Chat: Nachricht ploppt beim anderen auf und verschwindet wieder', async ({
   const nameA = uniq('e2eJ'); const nameB = uniq('e2eK')
   await register(A.page, nameA); await register(B.page, nameB)
   await A.page.getByTestId('challenge-btn').click()
+  await A.page.getByTestId('pick-kniffel').click()
   await A.page.getByTestId('duelmode-duel').click()
   await A.page.getByTestId('search-user').fill(nameB.slice(0, 6))
   await A.page.getByTestId(`challenge-${nameB}`).click()

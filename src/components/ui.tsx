@@ -152,6 +152,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 const TABS = [
   { to: '/', label: 'Spielen', icon: '🎲' },
+  { to: '/zettel', label: 'Zettel', icon: '📝' },
   { to: '/casino', label: 'Casino', icon: '🎰' },
   { to: '/shop', label: 'Shop', icon: '🛍️' },
   { to: '/stats', label: 'Stats', icon: '📊' },

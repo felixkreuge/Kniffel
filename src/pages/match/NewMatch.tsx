@@ -6,6 +6,7 @@ import { errText, supabase } from '../../lib/supabase'
 import { Sheet, Toggle, useToast } from '../../components/ui'
 import { CoinIcon } from '../../components/Coins'
 import type { Profile } from '../../lib/types'
+import type { Intent } from './NewKniffel'
 import { GAMES, GameKind, PlayMode } from './types'
 
 type Settings = Record<string, unknown>
@@ -18,7 +19,7 @@ const DEFAULTS: Record<GameKind, Settings> = {
 export const SLF_EXTRA = ['Marke', 'Fußballverein', 'Essen & Trinken', 'Promi', 'Berliner Kiez', 'Film/Serie', 'Sportart']
 const STAKES = [0, 50, 100, 250, 500, 1000]
 
-export function NewMatchSheet({ game, onClose }: { game: GameKind | null; onClose: () => void }) {
+export function NewMatchSheet({ game, intent, onClose }: { game: GameKind | null; intent?: Intent; onClose: () => void }) {
   const { profile } = useAuth()
   const nav = useNavigate()
   const toast = useToast()
@@ -37,9 +38,9 @@ export function NewMatchSheet({ game, onClose }: { game: GameKind | null; onClos
 
   useEffect(() => {
     if (!game) return
-    setSettings({ ...DEFAULTS[game], __game: game }); setBots(1); setNames([profile?.display_name ?? 'Spieler 1', 'Spieler 2']); setMode((md) => (GAMES[game].modes[md] ? md : 'live')); setPicked([]); setQ(''); setMax(Math.min(GAMES[game].max, game === 'ships' ? 2 : 4))
+    setSettings({ ...DEFAULTS[game], __game: game }); setBots(1); setNames([profile?.display_name ?? 'Spieler 1', 'Spieler 2']); setMode((md) => (GAMES[game].modes[md] && !(intent && (md === 'bot' || md === 'local')) ? md : 'live')); setPicked([]); setQ(''); setMax(Math.min(GAMES[game].max, game === 'ships' ? 2 : 4))
     supabase.rpc('player_stats').then(({ data }) => setRecent(((data?.opponents ?? []) as { id: string; name: string }[]).slice(0, 6)))
-  }, [game])
+  }, [game, intent])
   useEffect(() => {
     if (q.trim().length < 2) { setFound([]); return }
     const t = setTimeout(async () => {
@@ -90,7 +91,7 @@ export function NewMatchSheet({ game, onClose }: { game: GameKind | null; onClos
       <div className="flex flex-col gap-3 pb-2" data-testid="new-match">
         {/* Modus */}
         <div className="grid grid-cols-2 gap-2">
-          {MODES.map(([k, t, d]) => (
+          {MODES.filter(([k]) => !intent || k === 'live' || k === 'async').map(([k, t, d]) => (
             <button key={k} type="button" onClick={() => setMode(k)} data-testid={`saal-mode-${k}`} disabled={!info.modes[k]}
               className={`rounded-2xl p-3 text-left border-2 disabled:opacity-30 ${mode === k ? 'border-cyan bg-cyan/10' : 'border-white/10 bg-white/5'}`}>
               <div className="font-black">{t}</div><div className="text-[11px] text-muted">{d}</div>
@@ -187,7 +188,7 @@ export function NewMatchSheet({ game, onClose }: { game: GameKind | null; onClos
         </div>
 
         {/* Kumpels direkt */}
-        <div className="glass rounded-2xl p-3 flex flex-col gap-2">
+        {intent !== 'code' && <div className="glass rounded-2xl p-3 flex flex-col gap-2">
           <div className="text-sm font-bold">Kumpels direkt einladen {info.max > 2 ? `(bis ${info.max - 1})` : ''}</div>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Benutzername suchen…" data-testid="match-search" autoCapitalize="none"
             className="h-11 rounded-xl bg-white/10 px-3 font-semibold outline-none focus:ring-2 ring-cyan" />
@@ -204,11 +205,11 @@ export function NewMatchSheet({ game, onClose }: { game: GameKind | null; onClos
             className="h-12 rounded-xl btn-primary font-black disabled:opacity-40">
             {picked.length === 0 ? 'Kumpels auswählen' : `Los mit ${picked.map((p) => p.name).join(', ')}`}
           </motion.button>
-        </div>
+        </div>}
 
         {/* oder Code */}
-        <div className="glass rounded-2xl p-3 flex flex-col gap-2">
-          <div className="text-sm font-bold">… oder mit Code / Link</div>
+        {intent !== 'friends' && <div className="glass rounded-2xl p-3 flex flex-col gap-2">
+          <div className="text-sm font-bold">{intent ? 'Mit Code / Link' : '… oder mit Code / Link'}</div>
           {info.max > 2 && (
             <div className="flex gap-1.5">
               {Array.from({ length: info.max - 1 }, (_, i) => i + 2).map((n) => (
@@ -218,7 +219,7 @@ export function NewMatchSheet({ game, onClose }: { game: GameKind | null; onClos
           )}
           <motion.button whileTap={{ scale: 0.97 }} disabled={busy} onClick={() => create(false)} data-testid="match-code"
             className="h-12 rounded-xl btn-white font-black">Code erstellen</motion.button>
-        </div>
+        </div>}
         </>}
       </div>
     </Sheet>

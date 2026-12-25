@@ -99,4 +99,4 @@ export const GAMES: Record<GameKind, GameInfo> = {
   },
 }
 
-export const isNewGame = (g: GameInfo) => Date.now() - new Date(g.added).getTime() < 14 * 86_400_000
+export const isNewGame = (g: Pick<GameInfo, 'added'>) => Date.now() - new Date(g.added).getTime() < 14 * 86_400_000

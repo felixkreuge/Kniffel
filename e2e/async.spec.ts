@@ -12,6 +12,7 @@ test('Unabhängiges Duell: jeder spielt für sich, Auflösung am Ende', async ({
 
   // A fordert B unabhängig heraus und spielt sofort alles durch
   await A.page.getByTestId('challenge-btn').click()
+  await A.page.getByTestId('pick-kniffel').click()
   await A.page.getByTestId('duelmode-async').click()
   await A.page.getByTestId('search-user').fill(nameB.slice(0, 6))
   await A.page.getByTestId(`challenge-${nameB}`).click()
@@ -45,6 +46,7 @@ test('Live-Duell übersteht ein Funkloch', async ({ browser }) => {
   await register(A.page, nameA)
   await register(B.page, nameB)
   await A.page.getByTestId('challenge-btn').click()
+  await A.page.getByTestId('pick-kniffel').click()
   await A.page.getByTestId('duelmode-duel').click()
   await A.page.getByTestId('search-user').fill(nameB.slice(0, 6))
   await A.page.getByTestId(`challenge-${nameB}`).click()

@@ -11,6 +11,7 @@ test('Zwei Handys spielen ein komplettes Live-Duell per Code', async ({ browser 
 
   // A erstellt Spiel mit Code
   await A.page.getByTestId('code-btn').click()
+  await A.page.getByTestId('pick-kniffel').click()
   await A.page.getByTestId('create-duel').click()
   const code = (await A.page.getByTestId('game-code').textContent())!.trim()
   expect(code).toMatch(/^[A-Z0-9]{4}$/)

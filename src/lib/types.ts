@@ -17,7 +17,7 @@ export interface Profile {
 export interface Game {
   id: string
   code: string | null
-  mode: 'duel' | 'solo' | 'async'
+  mode: 'duel' | 'solo' | 'async' | 'paper'
   status: 'waiting' | 'playing' | 'finished' | 'aborted'
   rules: Rules
   created_by: string
@@ -33,6 +33,8 @@ export interface Game {
   updated_at: string
   finished_at: string | null
   max_players: number
+  /** Zettel: Gäste ohne Account */
+  guests?: { name: string; total: number }[] | null
 }
 
 export interface GamePlayer {

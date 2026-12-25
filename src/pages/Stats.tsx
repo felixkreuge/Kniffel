@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { Page, Spinner, TopBar } from '../components/ui'
-import { CATEGORIES, LABELS } from '../lib/scoring'
+import { CATEGORIES, kit } from '../lib/scoring'
 import { Face } from '../components/Die'
 import { useAuth } from '../lib/auth'
 import { resolveDice } from '../lib/cosmetics'
@@ -10,6 +10,8 @@ import { CasinoStats } from './CasinoStats'
 import { SaalStats } from './SaalStats'
 
 interface StatsData {
+  /** 6er-Kniffel, extra gezählt */
+  six?: { games: number; duels: number; wins: number; best: number | null; avg: number | null; kniffels: number }
   games: number; duels: number; wins: number; losses: number; draws: number
   best: number | null; avg: number | null; upperBonusRate: number | null
   kniffels: number; kniffelRolls: number; rolls: number; diceRolled: number
@@ -76,7 +78,14 @@ export function Stats() {
           <Tile label="Würfe" value={s.rolls} sub={s.avgRollsPerTurn ? `Ø ${s.avgRollsPerTurn} pro Zug` : undefined} />
         </div>
 
-        {s.games === 0 && s.rolls === 0 && (
+        {!!s.six?.games && (
+          <div className="glass rounded-2xl p-3" data-testid="stats-six">
+            <div className="font-black text-sm mb-1">🎲 6er-Kniffel</div>
+            <div className="text-sm text-muted">{s.six.games} Spiele · {s.six.wins}/{s.six.duels} Siege · Rekord <b className="text-gold">{s.six.best}</b> · Ø {s.six.avg} · {s.six.kniffels}× 6 Gleiche</div>
+          </div>
+        )}
+
+        {s.games === 0 && !s.six?.games && s.rolls === 0 && (
           <div className="glass rounded-3xl p-6 text-center text-muted">
             <div className="text-4xl mb-2">📊</div>
             Noch keine Daten. Spiel eine Runde – jeder Wurf wird gezählt!
@@ -94,7 +103,7 @@ export function Stats() {
                 const rate = d.n ? d.hits / d.n : 0
                 return (
                   <div key={c} className="flex items-center gap-3 py-1.5 border-b border-white/5 last:border-0">
-                    <div className="w-28 text-sm font-semibold truncate">{LABELS[c]}</div>
+                    <div className="w-28 text-sm font-semibold truncate">{kit().labels[c]}</div>
                     <div className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden">
                       <motion.div initial={{ width: 0 }} animate={{ width: pct(rate) }} className="h-full rounded-full bg-hertha-light" />
                     </div>

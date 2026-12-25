@@ -1,7 +1,8 @@
 import { Category, Rules, Scores, bestCategory, potentials, CATEGORIES } from './scoring'
 
 /** Welche Würfel soll der Bot halten? */
-export function botHold(dice: number[], scores: Scores): boolean[] {
+export function botHold(dice: number[], scores: Scores, rules?: Rules): boolean[] {
+  if (rules?.variant === 'six') return sixHold(dice, scores, rules)
   const c = [0, 0, 0, 0, 0, 0, 0]
   dice.forEach((v) => c[v]++)
   const set = new Set(dice)
@@ -29,15 +30,49 @@ export function botHold(dice: number[], scores: Scores): boolean[] {
 
 /** Soll der Bot sofort eintragen? */
 export function botShouldStop(dice: number[], scores: Scores, rules: Rules): boolean {
+  if (rules.variant === 'six') return sixHold(dice, scores, rules).every(Boolean)
   const p = potentials(dice, scores, rules)
   return (p.kniffel ?? 0) > 0 || (p.largeStraight ?? 0) > 0 || ((p.fullHouse ?? 0) > 0 && scores.largeStraight !== undefined)
 }
 
 export function botPick(dice: number[], scores: Scores, rules: Rules): Category {
+  if (rules.variant === 'six') return sixBest(dice, scores, rules).cat
   const p = potentials(dice, scores, rules)
   const best = bestCategory(dice, scores, rules)!
   if ((p[best] ?? 0) > 0) return best
   // Streichen: möglichst billiges Feld opfern
   const order: Category[] = ['ones', 'kniffel', 'twos', 'largeStraight', 'threes', 'fourKind', 'smallStraight', 'fullHouse', 'threeKind', 'fours', 'chance', 'fives', 'sixes']
   return order.find((c) => scores[c] === undefined) ?? CATEGORIES.find((c) => scores[c] === undefined)!
+}
+
+// ───────────── 6er-Kniffel ─────────────
+/** Was ein Feld im Schnitt bringt – der Bot nimmt das Feld, das am meisten darüber liegt. */
+const PAR: Partial<Record<Category, number>> = {
+  ones: 3, twos: 6.5, threes: 10, fours: 13.5, fives: 17, sixes: 20.5,
+  onePair: 10.5, twoPairs: 17, threePairs: 12, threeKind: 13, fourKind: 12, fiveKind: 8,
+  smallStraight: 9, largeStraight: 12, fullStraight: 8, fullHouse: 16, villa: 9, tower: 9, chance: 23, kniffel: 8,
+}
+function sixBest(dice: number[], scores: Scores, rules: Rules): { cat: Category; val: number } {
+  let best: { cat: Category; val: number } | null = null
+  for (const [cat, pts] of Object.entries(potentials(dice, scores, rules)) as [Category, number][]) {
+    const val = pts - (PAR[cat] ?? 0)
+    if (!best || val > best.val) best = { cat, val }
+  }
+  return best!
+}
+/** Alle Halte-Möglichkeiten kurz durchspielen (nur mit offenen Würfeln, kein Blick in die Zukunft). */
+function sixHold(dice: number[], scores: Scores, rules: Rules, tries = 80): boolean[] {
+  let best = dice.map(() => true)
+  let bestVal = sixBest(dice, scores, rules).val
+  const seen = new Set<string>()
+  for (let mask = 0; mask < 63; mask++) {
+    const h = dice.map((_, i) => !!(mask & (1 << i)))
+    const key = dice.filter((_, i) => h[i]).sort().join('')
+    if (seen.has(key)) continue
+    seen.add(key)
+    let sum = 0
+    for (let t = 0; t < tries; t++) sum += sixBest(dice.map((v, i) => (h[i] ? v : 1 + Math.floor(Math.random() * 6))), scores, rules).val
+    if (sum / tries > bestVal) { bestVal = sum / tries; best = h }
+  }
+  return best
 }

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useAuth } from '../lib/auth'
 import { GameView, PlayerView } from '../components/GameView'
 import { TopBar } from '../components/ui'
 import { DICE_PRESETS, resolveDice } from '../lib/cosmetics'
-import { Category, DEFAULT_RULES, Rules, Scores, extraBonusFor, isComplete, jokerActive, scoreFor, totals } from '../lib/scoring'
+import { Category, DEFAULT_RULES, Rules, SIX_RULES, Scores, extraBonusFor, isComplete, jokerActive, noDice, noHold, pointsFor, totals } from '../lib/scoring'
 import { fx } from '../lib/fx'
 import { botHold, botPick, botShouldStop } from '../lib/bot'
 
@@ -17,6 +17,9 @@ const LOCAL_CUPS = ['hertha', 'leder', 'gold', 'neon']
 
 export function LocalGame() {
   const { mode } = useParams<{ mode: 'bot' | 'pass' }>()
+  const [params] = useSearchParams()
+  const rules: Rules = params.get('v') === 'six' ? SIX_RULES : DEFAULT_RULES
+  const six = rules.variant === 'six'
   const { profile } = useAuth()
   const nav = useNavigate()
   const [setup, setSetup] = useState(mode === 'pass')
@@ -30,23 +33,22 @@ export function LocalGame() {
       : [],
   )
   const [cur, setCur] = useState(0)
-  const [dice, setDice] = useState([0, 0, 0, 0, 0])
-  const [held, setHeld] = useState([false, false, false, false, false])
+  const [dice, setDice] = useState(() => noDice(rules))
+  const [held, setHeld] = useState(() => noHold(rules))
   const [rollNo, setRollNo] = useState(0)
   const [rollKey, setRollKey] = useState(0)
   const [rolling, setRolling] = useState(false)
   const [handover, setHandover] = useState<string | null>(null)
-  const rules: Rules = DEFAULT_RULES
   const state = useRef({ dice, held, rollNo, players, cur })
   state.current = { dice, held, rollNo, players, cur }
 
-  const done = players.length > 0 && players.every((p) => isComplete(p.scores))
+  const done = players.length > 0 && players.every((p) => isComplete(p.scores, rules))
   const current = players[cur]
 
   const doRoll = (h: boolean[]) => {
     const s = state.current
     if (s.rollNo >= 3) return
-    const hh = s.rollNo === 0 ? [false, false, false, false, false] : h
+    const hh = s.rollNo === 0 ? noHold(rules) : h
     setRolling(true)
     fx.shake()
     setTimeout(() => {
@@ -63,19 +65,19 @@ export function LocalGame() {
     const s = state.current
     const p = s.players[s.cur]
     if (p.scores[c] !== undefined || s.rollNo === 0) return
-    const pts = scoreFor(s.dice, c, jokerActive(s.dice, p.scores, rules))
+    const pts = pointsFor(s.dice, c, rules, jokerActive(s.dice, p.scores, rules))
     const bon = extraBonusFor(s.dice, p.scores, rules)
     if (pts > 0) fx.score(); else fx.zero()
     const np = s.players.map((x, i) => (i === s.cur ? { ...x, scores: { ...x.scores, [c]: pts }, bonus: x.bonus + bon } : x))
     setPlayers(np)
     setRollNo(0)
-    setHeld([false, false, false, false, false])
+    setHeld(noHold(rules))
     const next = (s.cur + 1) % np.length
     setCur(next)
-    if (mode === 'pass' && !np.every((x) => isComplete(x.scores))) setHandover(np[next].name)
-    if (np.every((x) => isComplete(x.scores))) {
-      const best = Math.max(...np.map((x) => totals(x.scores, x.bonus).total))
-      if (totals(np[0].scores, np[0].bonus).total === best) fx.win()
+    if (mode === 'pass' && !np.every((x) => isComplete(x.scores, rules))) setHandover(np[next].name)
+    if (np.every((x) => isComplete(x.scores, rules))) {
+      const best = Math.max(...np.map((x) => totals(x.scores, x.bonus, rules).total))
+      if (totals(np[0].scores, np[0].bonus, rules).total === best) fx.win()
     }
   }
 
@@ -86,7 +88,7 @@ export function LocalGame() {
       const s = state.current
       if (s.rollNo === 0) return doRoll(s.held)
       if (s.rollNo >= 3 || botShouldStop(s.dice, current.scores, rules)) return doScore(botPick(s.dice, current.scores, rules))
-      const h = botHold(s.dice, current.scores)
+      const h = botHold(s.dice, current.scores, rules)
       setHeld(h)
       setTimeout(() => doRoll(h), 500)
     }, 700)
@@ -97,7 +99,7 @@ export function LocalGame() {
   if (setup) {
     return (
       <div className="min-h-dvh max-w-md mx-auto flex flex-col">
-        <TopBar back="/" title="Pass & Play" />
+        <TopBar back="/" title={six ? '6er-Kniffel · Pass & Play' : 'Pass & Play'} />
         <div className="px-4 flex flex-col gap-3">
           <p className="text-sm text-muted">Ein Handy, mehrere Spieler. Nach jedem Zug wird weitergegeben. (Zählt nicht in die Statistik.)</p>
           {names.map((n, i) => (
@@ -132,7 +134,7 @@ export function LocalGame() {
     id: p.id, name: p.name, scores: p.scores, bonus: p.bonus, cup: p.cup,
     dice: p.preset === 'mine' ? resolveDice(profile!.dice) : { preset: p.preset, ...DICE_PRESETS[p.preset].style },
   }))
-  const sorted = [...players].sort((a, b) => totals(b.scores, b.bonus).total - totals(a.scores, a.bonus).total)
+  const sorted = [...players].sort((a, b) => totals(b.scores, b.bonus, rules).total - totals(a.scores, a.bonus, rules).total)
 
   return (
     <>
@@ -151,7 +153,7 @@ export function LocalGame() {
         onToggleHold={(i) => { fx.hold(); setHeld(held.map((x, j) => (j === i ? !x : x))) }}
         onRoll={() => doRoll(held)}
         onScore={doScore}
-        top={<TopBar back="/" title={<span className="text-base">{mode === 'bot' ? 'Gegen Kalle (Bot)' : 'Pass & Play'}</span>} />}
+        top={<TopBar back="/" title={<span className="text-base">{mode === 'bot' ? 'Gegen Kalle (Bot)' : 'Pass & Play'}{six ? ' · 6er' : ''}</span>} />}
         waitingText={current?.bot ? 'Kalle überlegt…' : '…'}
       />
       <AnimatePresence>
@@ -178,7 +180,7 @@ export function LocalGame() {
                   <div key={p.id} className={`rounded-2xl p-3 flex items-center gap-3 ${i === 0 ? 'bg-gold/15 border border-gold/40' : 'bg-white/5'}`}>
                     <span>{i === 0 ? '👑' : '🎲'}</span>
                     <span className="flex-1 text-left font-bold">{p.name}</span>
-                    <span className="font-mono text-2xl font-black">{totals(p.scores, p.bonus).total}</span>
+                    <span className="font-mono text-2xl font-black">{totals(p.scores, p.bonus, rules).total}</span>
                   </div>
                 ))}
               </div>
