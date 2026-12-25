@@ -204,14 +204,14 @@ begin
     for i in 1..25 loop
       select coins into before from profiles where id = auth.uid();
       r := casino_play(g, 2, case g when 'coinflip' then '{"pick":"kopf"}' when 'overunder' then '{"pick":"seven"}' else '{}' end::jsonb);
-      perform t_assert((r->>'coins')::int = before - 2 + (r->>'payout')::int, 'Bilanz ' || g);
+      perform t_assert((r->>'coins')::int = before - 2 + (r->>'payout')::int + (r->>'jackpot')::int, 'Bilanz ' || g);
       perform t_assert((select coins from profiles where id = auth.uid()) = (r->>'coins')::int, 'gespeichert ' || g);
     end loop;
   end loop;
   select coins into before from profiles where id = auth.uid();
   r := casino_play('roulette', null, '{"bets":[{"type":"red","amount":3},{"type":"number","value":17,"amount":1},{"type":"dozen","value":2,"amount":2}]}');
   perform t_assert((r->>'bet')::int = 6, 'Roulette Einsatz summiert');
-  perform t_assert((r->>'coins')::int = before - 6 + (r->>'payout')::int, 'Bilanz roulette');
+  perform t_assert((r->>'coins')::int = before - 6 + (r->>'payout')::int + (r->>'jackpot')::int, 'Bilanz roulette');
   perform t_assert((r->>'number')::int between 0 and 36, 'Roulette Zahl');
 end $$;
 select t_expect_error($$select casino_play('slots', 0)$$, 'Mindesteinsatz');
@@ -266,7 +266,7 @@ begin
     select coins into before from profiles where id = auth.uid();
     r := casino_deluxe(1, 5);
     perform t_assert((r->>'bet')::int = 5, 'Deluxe Einsatz = Linien × Linieneinsatz');
-    perform t_assert((r->>'coins')::int = before - 5 + (r->>'payout')::int, 'Deluxe Bilanz');
+    perform t_assert((r->>'coins')::int = before - 5 + (r->>'payout')::int + (r->>'jackpot')::int, 'Deluxe Bilanz');
     perform t_assert(jsonb_array_length(r->'grid') = 4 and jsonb_array_length(r->'grid'->0) = 3, 'Raster 4×3');
   end loop;
 end $$;
