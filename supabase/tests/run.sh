@@ -25,6 +25,13 @@ console.log("do $t$ begin");
 for (const x of v) console.log(`if public.kniffel_score(array[${x.dice}], ${"$c$"+x.cat+"$c$"}, ${x.joker}) <> ${x.expected} then raise exception $e$Vektor falsch: ${x.cat} ${x.dice} joker=${x.joker}$e$; end if;`);
 console.log("end $t$;");' > "$WORK/vectors.sql"
 $P -f "$WORK/vectors.sql"
+node -e '
+const v = require("./src/lib/vectors6.json");
+console.log("do $t$ begin");
+for (const x of v) console.log(`if public.kniffel6_score(array[${x.dice}], ${"$c$"+x.cat+"$c$"}) <> ${x.expected} then raise exception $e$6er-Vektor falsch: ${x.cat} ${x.dice}$e$; end if;`);
+console.log("end $t$;");' > "$WORK/vectors6.sql"
+$P -f "$WORK/vectors6.sql"
+echo "✓ $(node -e 'console.log(require("./src/lib/vectors6.json").length)') 6er-Vektoren identisch zu TypeScript"
 echo "✓ $(node -e 'console.log(require("./src/lib/vectors.json").length)') Regel-Vektoren identisch zu TypeScript"
 node -e '
 const v = require("./src/games/vectors-saal.json");
@@ -43,6 +50,8 @@ $P -f "$WORK/saal_vectors.sql" >/dev/null
 echo "✓ $(node -e 'const v=require("./src/games/vectors-saal.json");console.log(v.schocken.length+v.mmPoints.length+v.slfNorm.length+v.slfScore.length)') Saal-Vektoren identisch zu TypeScript"
 $P -f supabase/tests/game_test.sql >/dev/null
 echo "✓ Spiellogik-Tests bestanden"
+$P -f supabase/tests/kniffel6_test.sql >/dev/null
+echo "✓ 6er-Kniffel- und Zettel-Tests bestanden"
 $P -f supabase/tests/match_test.sql >/dev/null
 echo "✓ Spielesaal-Tests bestanden"
 $P -t -A -f supabase/tests/fundament_test.sql | sed -n '/^{/p' | sed 's/^/  Balancing: /'
