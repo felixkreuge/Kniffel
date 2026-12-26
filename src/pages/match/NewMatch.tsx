@@ -6,6 +6,8 @@ import { errText, supabase } from '../../lib/supabase'
 import { Sheet, Toggle, useToast } from '../../components/ui'
 import { CoinIcon } from '../../components/Coins'
 import type { Profile } from '../../lib/types'
+import { Mate, loadMates } from '../../lib/friends'
+import { OnlineDot } from '../../components/Friends'
 import type { Intent } from './NewKniffel'
 import { GAMES, GameKind, PlayMode } from './types'
 
@@ -19,7 +21,7 @@ const DEFAULTS: Record<GameKind, Settings> = {
 export const SLF_EXTRA = ['Marke', 'Fußballverein', 'Essen & Trinken', 'Promi', 'Berliner Kiez', 'Film/Serie', 'Sportart']
 const STAKES = [0, 50, 100, 250, 500, 1000]
 
-export function NewMatchSheet({ game, intent, onClose }: { game: GameKind | null; intent?: Intent; onClose: () => void }) {
+export function NewMatchSheet({ game, intent, friend, onClose }: { game: GameKind | null; intent?: Intent; friend?: Mate; onClose: () => void }) {
   const { profile } = useAuth()
   const nav = useNavigate()
   const toast = useToast()
@@ -32,15 +34,15 @@ export function NewMatchSheet({ game, intent, onClose }: { game: GameKind | null
   const [max, setMax] = useState(2)
   const [q, setQ] = useState('')
   const [found, setFound] = useState<Profile[]>([])
-  const [recent, setRecent] = useState<{ id: string; name: string }[]>([])
+  const [recent, setRecent] = useState<Mate[]>([])
   const [picked, setPicked] = useState<{ id: string; name: string }[]>([])
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     if (!game) return
-    setSettings({ ...DEFAULTS[game], __game: game }); setBots(1); setNames([profile?.display_name ?? 'Spieler 1', 'Spieler 2']); setMode((md) => (GAMES[game].modes[md] && !(intent && (md === 'bot' || md === 'local')) ? md : 'live')); setPicked([]); setQ(''); setMax(Math.min(GAMES[game].max, game === 'ships' ? 2 : 4))
-    supabase.rpc('player_stats').then(({ data }) => setRecent(((data?.opponents ?? []) as { id: string; name: string }[]).slice(0, 6)))
-  }, [game, intent])
+    setSettings({ ...DEFAULTS[game], __game: game }); setBots(1); setNames([profile?.display_name ?? 'Spieler 1', 'Spieler 2']); setMode((md) => (GAMES[game].modes[md] && !(intent && (md === 'bot' || md === 'local')) ? md : 'live')); setPicked(friend ? [friend] : []); setQ(''); setMax(Math.min(GAMES[game].max, game === 'ships' ? 2 : 4))
+    loadMates().then(setRecent)
+  }, [game, intent, friend])
   useEffect(() => {
     if (q.trim().length < 2) { setFound([]); return }
     const t = setTimeout(async () => {
@@ -85,7 +87,7 @@ export function NewMatchSheet({ game, intent, onClose }: { game: GameKind | null
   const MODES: [PlayMode, string, string][] = [['live', '🔴 Live', 'Alle gleichzeitig'], ['async', '⏳ Nebenbei', 'Zug um Zug, wann du willst'],
     ['bot', '🤖 Gegen Bot', 'Üben ohne Coins'], ['local', '📱 Pass & Play', 'Ein Handy für alle']]
 
-  const list = q.trim().length >= 2 ? found.map((f) => ({ id: f.id, name: f.display_name })) : recent
+  const list: Mate[] = q.trim().length >= 2 ? found.map((f) => ({ id: f.id, name: f.display_name })) : recent
   return (
     <Sheet open={!!game} onClose={onClose} title={`${info.icon} ${info.name}`}>
       <div className="flex flex-col gap-3 pb-2" data-testid="new-match">
@@ -195,9 +197,9 @@ export function NewMatchSheet({ game, intent, onClose }: { game: GameKind | null
           {list.map((f) => {
             const on = picked.some((p) => p.id === f.id)
             return (
-              <button key={f.id} type="button" onClick={() => toggle(f)} data-testid={`match-pick-${f.name}`}
+              <button key={f.id} type="button" onClick={() => toggle({ id: f.id, name: f.name })} data-testid={`match-pick-${f.name}`}
                 className={`flex items-center gap-2 rounded-xl px-3 py-2 ${on ? 'bg-cyan/20 ring-1 ring-cyan' : 'bg-white/5'}`}>
-                <span className="flex-1 text-left font-bold">{f.name}</span><span className="font-black">{on ? '✓' : '+'}</span>
+                {f.online && <OnlineDot on />}<span className="flex-1 text-left font-bold">{f.name}</span><span className="font-black">{on ? '✓' : '+'}</span>
               </button>
             )
           })}

@@ -52,6 +52,8 @@ $P -f supabase/tests/game_test.sql >/dev/null
 echo "✓ Spiellogik-Tests bestanden"
 $P -f supabase/tests/kniffel6_test.sql >/dev/null
 echo "✓ 6er-Kniffel- und Zettel-Tests bestanden"
+$P -f supabase/tests/push_test.sql >/dev/null
+echo "✓ Push- und Freunde-Tests bestanden"
 $P -f supabase/tests/match_test.sql >/dev/null
 echo "✓ Spielesaal-Tests bestanden"
 $P -t -A -f supabase/tests/fundament_test.sql | sed -n '/^{/p' | sed 's/^/  Balancing: /'

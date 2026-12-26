@@ -2,6 +2,7 @@ import { ReactNode } from 'react'
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/auth'
 import { BottomNav, Spinner, ToastProvider } from './components/ui'
+import { Presence } from './components/Presence'
 import { Login } from './pages/Login'
 import { Home } from './pages/Home'
 import { OnlineGame } from './pages/OnlineGame'
@@ -51,6 +52,7 @@ export function App() {
       <AuthProvider>
         <Background />
         <JackpotWatcher />
+        <Presence />
         <HashRouter>
           <Routes>
             <Route path="/login" element={<Login />} />

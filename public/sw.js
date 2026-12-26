@@ -14,3 +14,22 @@ self.addEventListener('fetch', (e) => {
   }
   e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => { if (r.ok) { const c = r.clone(); caches.open(CACHE).then((x) => x.put(req, c)) } return r })))
 })
+
+// ── Push: „Du bist dran“ (verschickt von supabase/functions/push) ──
+self.addEventListener('push', (e) => {
+  let d = {}
+  try { d = e.data.json() } catch { /* leer */ }
+  e.waitUntil(self.registration.showNotification(d.title || 'Kniffel', {
+    body: d.body || '', tag: d.tag, renotify: !!d.tag, icon: './icon-192.png', badge: './icon-192.png', vibrate: [60, 40, 60], data: { url: d.url || '/' },
+  }))
+})
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close()
+  const url = (e.notification.data && e.notification.data.url) || '/'
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
+    const c = cs.find((x) => x.url.startsWith(self.registration.scope))
+    if (!c) return self.clients.openWindow(`${self.registration.scope}#${url}`)
+    c.postMessage({ go: url })
+    return c.focus()
+  }))
+})

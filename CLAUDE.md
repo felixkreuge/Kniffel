@@ -42,6 +42,11 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
 - 6er-Kniffel: `rules.variant = 'six'`, alle Unterschiede über `kit(rules)` in `lib/scoring.ts` (SQL: `kniffel_cats`, `kniffel6_score`, Stand Migration 0018; Regeln: yatzy.com/de/regeln#six-dice + Unter 10, Über 33, Kniffel), Vektoren `lib/vectors6.json`
 - Zettel (am Tisch würfeln, am Handy eintragen): `src/pages/Zettel.tsx`, `lib/zettel.ts`; Stand nur lokal, Wertung am Ende per `paper_submit`/`paper_answer` (Migration 0017)
 - `src/lib/server.ts`: Schalter `SERVER_17` (Migration 0017 ist seit 26.12.2026 live, daher `true`)
+- Push: Trigger auf `games`/`matches` → `push_notify` → pg_net → Edge Function `supabase/functions/push` (Migration 0019; Texte in `push_say`),
+  Handy-Seite `src/lib/push.ts`, `components/PushSettings.tsx`, `public/sw.js`. Wer online ist (`seen_ping`), bekommt nichts; `push_tick` (pg_cron, jede Minute) holt nach.
+  Die Edge Function wird **nicht** von GitHub Actions ausgerollt: `POST /v1/projects/{ref}/functions/deploy?slug=push` (Management-API, `verify_jwt: false`).
+  Geheimes nur bei Supabase: Function-Secrets `PUSH_KEY`, `VAPID_PUBLIC`, `VAPID_PRIVATE`, Vault `push_key`, `push_url`
+- Kumpels: `src/lib/friends.ts`, `components/Friends.tsx`, Tabelle `friendships` + `friend_add`/`friend_remove`/`friends_list`
 - Spiel starten: `src/pages/match/NewKniffel.tsx` (Kacheln, Spielauswahl, Kniffel-Fenster), `NewMatch.tsx` (Saal-Spiele)
 - Spielesaal: `src/pages/match/` (`types.ts` = Spiel-Registry `GAMES`, `NewMatch.tsx`, `MatchPage.tsx`, je Spiel eine Komponente),
   Fundament in `supabase/migrations/0011_matches_ships.sql`

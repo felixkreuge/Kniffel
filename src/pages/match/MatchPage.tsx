@@ -32,27 +32,31 @@ export function MatchPage() {
   const [ch, setCh] = useState<RealtimeChannel | null>(null)
   const [online, setOnline] = useState<Set<string>>(new Set())
   const lastSeen = useRef<string>('')
+  const loadNr = useRef(0)
+  const shownNr = useRef(0)
   const chat = useFlashChat(ch, profile!.display_name)
 
   const load = useCallback(async () => {
-    const [{ data: mm, error }, { data: ps }, { data: pv }] = await Promise.all([
-      supabase.from('matches').select('*').eq('id', id!).maybeSingle(),
-      supabase.from('match_players').select('*, profiles(*)').eq('match_id', id!).order('seat'),
+    const nr = ++loadNr.current
+    // Spiel + Mitspieler in EINER Abfrage: sonst kann das Spiel schon laufen, während der Gegner noch fehlt (weißer Bildschirm)
+    const [{ data, error }, { data: pv }] = await Promise.all([
+      supabase.from('matches').select('*, match_players(*, profiles(*))').eq('id', id!).order('seat', { referencedTable: 'match_players' }).maybeSingle(),
       supabase.from('match_private').select('data').eq('match_id', id!).eq('user_id', me).maybeSingle(),
     ])
-    if (error || !mm) { setErr('Spiel nicht gefunden'); return }
-    const prev = lastSeen.current
-    lastSeen.current = (mm as Match).updated_at
+    if (nr < shownNr.current) return // von einer neueren Antwort überholt
+    if (error || !data) { setErr('Spiel nicht gefunden'); return }
+    shownNr.current = nr
+    const { match_players: ps, ...mm } = data as Match & { match_players: MatchPlayer[] }
+    lastSeen.current = mm.updated_at
     setM((old) => {
-      const n = mm as Match
+      const n: Match = mm
       if (old && old.turn !== n.turn && n.turn === me && n.status === 'playing') fx.turn()
       if (old && old.status !== 'finished' && n.status === 'finished' && n.winners?.includes(me)) fx.win()
       if (old && !old.rematch_id && n.rematch_id) toast('Revanche wartet! 🔁', 'good')
       return n
     })
-    if (ps) setPlayers(ps as MatchPlayer[])
+    setPlayers(ps)
     setPriv(((pv as { data: Record<string, unknown> } | null)?.data) ?? {})
-    void prev
   }, [id, me, toast])
 
   useEffect(() => {

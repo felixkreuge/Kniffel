@@ -4,6 +4,7 @@ import { Page, Toggle, TopBar, useToast } from '../components/ui'
 import { setSoundOn, soundOn, fx } from '../lib/fx'
 import { disableShake, enableShake, shakeEnabled } from '../lib/useShake'
 import { Cup } from '../components/Cup'
+import { PushSettings } from '../components/PushSettings'
 import { AdminPanel, AdminSaal } from '../components/AdminPanel'
 
 export function ProfilePage() {
@@ -23,6 +24,7 @@ export function ProfilePage() {
           </div>
         </div>
         <div className="glass rounded-2xl px-4 divide-y divide-white/10">
+          <PushSettings />
           <Toggle on={sound} onChange={(v) => { setSoundOn(v); setSound(v); if (v) fx.score() }} label="Sound & Vibration" hint="Würfelklackern, Kniffel-Fanfare" />
           <Toggle
             on={shake}

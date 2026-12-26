@@ -9,6 +9,7 @@ import { SERVER_17 } from '../lib/server'
 import { ZPlayer, Zettel, allDone, canExtra, enter, extra, loadZettel, newZettel, payload, possible, saveZettel, undo } from '../lib/zettel'
 import type { Profile } from '../lib/types'
 import { fx } from '../lib/fx'
+import { loadMates } from '../lib/friends'
 
 /** Kurzform fürs Feld, damit beim 6er niemand nachschlagen muss */
 const SHORT: Partial<Record<Category, string>> = {
@@ -39,8 +40,7 @@ function Setup({ onStart }: { onStart: (z: Zettel) => void }) {
 
   useEffect(() => {
     if (!SERVER_17) return
-    supabase.rpc('player_stats').then(({ data }) =>
-      setRecent(((data?.opponents ?? []) as { id: string; name: string }[]).slice(0, 6).map((o) => ({ id: o.id, name: o.name, guest: false }))))
+    loadMates(6).then((ms) => setRecent(ms.map((o) => ({ id: o.id, name: o.name, guest: false }))))
   }, [])
   useEffect(() => {
     if (q.trim().length < 2) { setFound([]); return }

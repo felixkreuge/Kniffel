@@ -48,7 +48,7 @@ committen, pushen. Antwortet der Nutzer mit Änderungen, Steckbrief anpassen und
 ## Phase C – Bauen (feste Reihenfolge)
 Lege dir eine Aufgabenliste an und arbeite sie ab.
 1. **Migration** `supabase/migrations/<nächste Nummer>_<id>.sql` (idempotent):
-   Registry-Eintrag, `<id>_init`, Zug-Funktionen (jeder Zug → `match_moves`), `<id>_on_leave`, `<id>_bot_move`,
+   Registry-Eintrag, Name in `push_match` (Push-Texte, 0019), `<id>_init`, Zug-Funktionen (jeder Zug → `match_moves`), `<id>_on_leave`, `<id>_bot_move`,
    Zeitlimit über `match_tick` (abgelaufener Zug = Bot-Zug), Ende über `match_finish`, `state.progress` hochzählen,
    spielspezifische Statistik-Funktion, `revoke`/`grant execute … to authenticated`.
 2. **Regeln in TS** `src/games/<id>/rules.ts` (Anzeige, Pass & Play, Bot) + Vitest `rules.test.ts`.

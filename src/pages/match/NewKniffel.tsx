@@ -7,6 +7,8 @@ import { Sheet, Toggle, useToast } from '../../components/ui'
 import { DEFAULT_RULES, Rules, SIX_RULES } from '../../lib/scoring'
 import { SERVER_17 } from '../../lib/server'
 import type { Profile } from '../../lib/types'
+import { Mate, loadMates } from '../../lib/friends'
+import { OnlineDot } from '../../components/Friends'
 import { GAMES, GameKind, isNewGame } from './types'
 
 export type KniffelKind = 'kniffel' | 'kniffel6'
@@ -52,10 +54,10 @@ export function GameTiles({ disabled, intent, onPick, prefix }: { disabled: Set<
 }
 
 /** Schritt 1 beim Herausfordern / Code: Was wollt ihr zocken? */
-export function GamePicker({ intent, disabled, onPick, onClose }: { intent: Intent | null; disabled: Set<string>; onPick: (k: SaalKind) => void; onClose: () => void }) {
+export function GamePicker({ intent, friend, disabled, onPick, onClose }: { intent: Intent | null; friend?: Mate; disabled: Set<string>; onPick: (k: SaalKind) => void; onClose: () => void }) {
   return (
-    <Sheet open={!!intent} onClose={onClose} title="Was wollt ihr zocken?">
-      <p className="text-sm text-muted mb-3">{intent === 'code' ? 'Spiel aussuchen – danach bekommst du Code und Link zum Verschicken.' : 'Spiel aussuchen – danach wählst du deine Kumpels.'}</p>
+    <Sheet open={!!intent} onClose={onClose} title={friend ? `⚔️ Gegen ${friend.name}` : 'Was wollt ihr zocken?'}>
+      <p className="text-sm text-muted mb-3">{intent === 'code' ? 'Spiel aussuchen – danach bekommst du Code und Link zum Verschicken.' : friend ? 'Was wollt ihr zocken?' : 'Spiel aussuchen – danach wählst du deine Kumpels.'}</p>
       <GameTiles disabled={disabled} intent={intent ?? 'friends'} onPick={onPick} prefix="pick" />
     </Sheet>
   )
@@ -70,7 +72,7 @@ const MODES: { k: KMode; t: string; d: string }[] = [
   { k: 'solo', t: '🎯 Solo', d: 'Allein auf Punktejagd, zählt in Stats' },
 ]
 
-export function NewKniffelSheet({ kind, intent, onClose }: { kind: KniffelKind | null; intent?: Intent; onClose: () => void }) {
+export function NewKniffelSheet({ kind, intent, friend, onClose }: { kind: KniffelKind | null; intent?: Intent; friend?: Mate; onClose: () => void }) {
   const { profile } = useAuth()
   const me = profile!.id
   const nav = useNavigate()
@@ -83,17 +85,17 @@ export function NewKniffelSheet({ kind, intent, onClose }: { kind: KniffelKind |
   const [picked, setPicked] = useState<{ id: string; name: string }[]>([])
   const [q, setQ] = useState('')
   const [found, setFound] = useState<Profile[]>([])
-  const [recent, setRecent] = useState<{ id: string; name: string }[]>([])
+  const [recent, setRecent] = useState<Mate[]>([])
   const [busy, setBusy] = useState(false)
   const rules = six ? SIX_RULES : classic
 
   useEffect(() => {
     if (!kind) return
-    setPicked([]); setQ('')
+    setPicked(friend ? [friend] : []); setQ('')
     if (kind === 'kniffel6' && !SERVER_17) { setMode('bot'); return }
     try { setMode(localStorage.getItem('kniffel-duelmode') === 'async' ? 'async' : 'duel') } catch { setMode('duel') }
-    supabase.rpc('player_stats').then(({ data }) => setRecent(((data?.opponents ?? []) as { id: string; name: string }[]).slice(0, 6)))
-  }, [kind])
+    loadMates().then(setRecent)
+  }, [kind, friend])
   useEffect(() => { try { localStorage.setItem(RULES_KEY, JSON.stringify(classic)) } catch { /* egal */ } }, [classic])
   useEffect(() => {
     if (!kind || q.trim().length < 2) { setFound([]); return }
@@ -128,7 +130,7 @@ export function NewKniffelSheet({ kind, intent, onClose }: { kind: KniffelKind |
 
   const modes = MODES.filter((m) => (m.k === 'duel' || m.k === 'async' ? online : m.k === 'solo' ? online && !intent : !intent))
   const together = mode === 'duel' || mode === 'async'
-  const list = q.trim().length >= 2 ? found.map((f) => ({ id: f.id, name: f.display_name })) : recent
+  const list: Mate[] = q.trim().length >= 2 ? found.map((f) => ({ id: f.id, name: f.display_name })) : recent
   const title = kind ? `${KNIFFEL[kind].icon} ${KNIFFEL[kind].name}` : ''
 
   return (
@@ -176,9 +178,9 @@ export function NewKniffelSheet({ kind, intent, onClose }: { kind: KniffelKind |
             {list.map((f) => {
               const on = picked.some((x) => x.id === f.id)
               return (
-                <button key={f.id} type="button" disabled={busy} onClick={() => toggle(f)} data-testid={`challenge-${f.name}`}
+                <button key={f.id} type="button" disabled={busy} onClick={() => toggle({ id: f.id, name: f.name })} data-testid={`challenge-${f.name}`}
                   className={`h-12 flex items-center gap-2 rounded-xl px-3 ${on ? 'bg-cyan/20 ring-1 ring-cyan' : 'bg-white/5'}`}>
-                  <span className="flex-1 text-left font-bold">{f.name}</span><span className="font-black">{on ? '✓' : '+'}</span>
+                  {f.online && <OnlineDot on />}<span className="flex-1 text-left font-bold">{f.name}</span><span className="font-black">{on ? '✓' : '+'}</span>
                 </button>
               )
             })}

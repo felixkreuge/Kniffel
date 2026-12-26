@@ -2,6 +2,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, u
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import { USER_DOMAIN } from '../config'
+import { logoutPush } from './push'
 import type { Profile } from './types'
 
 export const USERNAME_RE = /^[A-Za-z0-9_.-]{3,20}$/
@@ -71,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     await loadProfile(data.user!.id)
   }
-  const signOut = async () => { await supabase.auth.signOut(); setProfile(null) }
+  const signOut = async () => { await logoutPush(); await supabase.rpc('seen_ping', { p_on: false }); await supabase.auth.signOut(); setProfile(null) }
   const updateProfile = async (patch: Partial<Pick<Profile, 'cup' | 'dice' | 'background' | 'gear'>>) => {
     if (!profile) return
     const before = profile

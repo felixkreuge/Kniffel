@@ -95,8 +95,9 @@ test('Pass & Play: Schiffe mit Übergabe-Bildschirm', async ({ browser }) => {
     await A.page.getByTestId('ships-random').click()
     await A.page.getByTestId('ships-ready').click()
   }
-  await expect(A.page.getByTestId('handover-name')).toHaveText(/Kai|Lea/)
-  await A.page.getByTestId('handover-go').click()
+  // Startet Lea (Zufall), hat sie das Handy schon in der Hand – dann gibt es keine Übergabe
+  await expect(A.page.getByTestId('handover-go').or(A.page.getByTestId('ships-status'))).toBeVisible()
+  if (await A.page.getByTestId('handover-go').isVisible()) await A.page.getByTestId('handover-go').click()
   await expect(A.page.getByTestId('ships-status')).toBeVisible()
   expect(A.errors).toEqual([])
 })

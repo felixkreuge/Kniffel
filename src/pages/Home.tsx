@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useAuth } from '../lib/auth'
 import { errText, supabase } from '../lib/supabase'
@@ -14,12 +14,15 @@ import { berlinToday } from './casino/DailyWheel'
 import { NewMatchSheet } from './match/NewMatch'
 import { GamePicker, GameTiles, Intent, NewKniffelSheet, SaalKind, isKniffelKind, loadRules } from './match/NewKniffel'
 import { GAMES, Match } from './match/types'
+import { Mate, useFriends } from '../lib/friends'
+import { FriendsBar, FriendsSheet } from '../components/Friends'
+import { PushCard } from '../components/PushSettings'
 
 type MatchRow = Match & { match_players: { user_id: string; forfeited: boolean; profiles: { display_name: string } }[] }
 
 type GameRow = Game & { game_players: { user_id: string; total: number; scores: Record<string, number>; profiles: Pick<Profile, 'display_name'> }[] }
 
-const NEWS_KEY = 'news-saal3'
+const NEWS_KEY = 'news-saal4'
 export function Home() {
   const { profile } = useAuth()
   const nav = useNavigate()
@@ -29,22 +32,30 @@ export function Home() {
   const closeNew = useCallback(() => setNewGame(null), [])
   const [games, setGames] = useState<GameRow[]>([])
   const [matches, setMatches] = useState<MatchRow[]>([])
-  const [newGame, setNewGame] = useState<{ kind: SaalKind; intent?: Intent } | null>(null)
+  const [newGame, setNewGame] = useState<{ kind: SaalKind; intent?: Intent; friend?: Mate } | null>(null)
   const [disabled, setDisabled] = useState<Set<string>>(new Set())
-  const [pick, setPick] = useState<Intent | null>(null)
+  const [pick, setPick] = useState<{ intent: Intent; friend?: Mate } | null>(null)
+  const [all, setAll] = useState(false)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const me = profile!.id
+  const friends = useFriends(me)
+  const [params, setParams] = useSearchParams()
+  const [mates, setMates] = useState(false)
+  const closeMates = useCallback(() => setMates(false), [])
+  const challenge = (friend: Mate) => { setMates(false); setPick({ intent: 'friends', friend }) }
+  // aus einer Push-Nachricht (Kumpel-Anfrage)
+  useEffect(() => { if (params.has('kumpels')) { setMates(true); setParams({}, { replace: true }) } }, [params, setParams])
   const load = useCallback(async () => {
     const { data } = await supabase
       .from('games')
       .select('*, game_players(user_id, total, scores, profiles(display_name))')
       .in('status', ['waiting', 'playing'])
       .order('updated_at', { ascending: false })
-      .limit(20)
+      .limit(50)
     setGames((data as GameRow[]) ?? [])
     const { data: ms } = await supabase.from('matches').select('*, match_players(user_id, forfeited, profiles(display_name))')
-      .in('status', ['waiting', 'playing']).order('updated_at', { ascending: false }).limit(20)
+      .in('status', ['waiting', 'playing']).order('updated_at', { ascending: false }).limit(50)
     setMatches((ms as MatchRow[]) ?? [])
   }, [])
 
@@ -98,7 +109,60 @@ export function Home() {
   const running = games.filter((g) => g.mode !== 'paper')
   const fields = (g: GameRow) => kit(g.rules).cats.length
   const isMyTurn = (g: GameRow) => g.status === 'playing' && (g.mode === 'async' ? filled(g, me) < fields(g) : g.current_player === me)
-  const myTurn = running.filter(isMyTurn).length + matches.filter((mt) => GAMES[mt.game]?.homeTurn(mt, me)).length
+
+  const gameCard = (g: GameRow) => {
+    const opp = g.game_players.find((p) => p.user_id !== me)
+    const n = g.game_players.length
+    const mine = g.game_players.find((p) => p.user_id === me)
+    const turn = isMyTurn(g)
+    return (
+      <motion.button
+        key={g.id}
+        whileTap={{ scale: 0.98 }}
+        onClick={() => nav(`/game/${g.id}`)}
+        className={`glass rounded-2xl p-3 flex items-center gap-3 text-left ${turn ? 'ring-2 ring-cyan' : ''}`}
+      >
+        <div className="w-11 h-11 rounded-xl bg-hertha/40 grid place-items-center text-xl">
+          {g.mode === 'solo' ? '🎯' : g.status === 'waiting' ? '⏳' : g.mode === 'async' ? '🕐' : '⚔️'}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="font-bold truncate">
+            {g.rules?.variant === 'six' && <span className="text-gold">6er · </span>}
+            {g.mode === 'solo' ? 'Solo-Training' : g.status === 'waiting' ? `Wartet auf ${g.max_players > 2 ? 'Mitspieler' : 'Kumpel'} · ${g.code}` : `${g.mode === 'async' ? 'Unabhängig' : 'Live'} ${n > 2 ? `· ${n}er-Runde` : `vs ${opp?.profiles.display_name ?? '?'}`}`}
+          </div>
+          <div className="text-xs text-muted">
+            {g.mode === 'async' && opp
+              ? (n > 2 ? `Du ${filled(g, me)}/${fields(g)} · ${g.game_players.filter((p) => p.user_id !== me && filled(g, p.user_id) === fields(g)).length}/${n - 1} Gegner fertig` : `Du ${filled(g, me)}/${fields(g)} · ${opp.profiles.display_name} ${filled(g, opp.user_id)}/${fields(g)} · Punkte verdeckt`)
+              : n > 2 ? `Runde ${Math.min(g.round, fields(g))}/${fields(g)} · ${g.game_players.map((p) => p.profiles.display_name).join(', ')}`
+              : `Runde ${Math.min(g.round, fields(g))}/${fields(g)} · ${mine?.total ?? 0}${opp ? ` : ${opp.total}` : ''} Punkte`}
+          </div>
+        </div>
+        <div className={`text-xs font-black ${turn ? 'text-cyan' : 'text-muted'}`}>{turn ? 'DU BIST DRAN' : g.status === 'waiting' ? '' : 'wartet'}</div>
+      </motion.button>
+    )
+  }
+  const matchCard = (mt: MatchRow) => {
+    const turn = GAMES[mt.game].homeTurn(mt, me)
+    const others = mt.match_players.filter((p) => p.user_id !== me).map((p) => p.profiles.display_name)
+    return (
+      <motion.button key={mt.id} whileTap={{ scale: 0.98 }} onClick={() => nav(`/match/${mt.id}`)}
+        className={`glass rounded-2xl p-3 flex items-center gap-3 text-left ${turn ? 'ring-2 ring-cyan' : ''}`}>
+        <div className={`w-11 h-11 rounded-xl grid place-items-center text-xl bg-gradient-to-br ${GAMES[mt.game].grad}`}>{GAMES[mt.game].icon}</div>
+        <div className="flex-1 min-w-0">
+          <div className="font-bold truncate">{GAMES[mt.game].name}{others.length ? ` vs ${others.join(', ')}` : ''}</div>
+          <div className="text-xs text-muted">{mt.status === 'waiting' ? `Warteraum · Code ${mt.code}` : mt.vs_bot ? 'Gegen Bot 🤖' : mt.mode === 'async' ? 'Nebenbei' : 'Live'}{mt.pot ? ` · Pott ${mt.pot}` : ''}</div>
+        </div>
+        <div className={`text-xs font-black ${turn ? 'text-cyan' : 'text-muted'}`}>{turn ? 'DU BIST DRAN' : ''}</div>
+      </motion.button>
+    )
+  }
+  // Alles Laufende in einer Liste: erst wo ein Kumpel auf mich wartet, dann Solo/Bot, dann der Rest
+  const list = [
+    ...running.map((g) => ({ at: g.updated_at, rank: !isMyTurn(g) ? 2 : g.mode === 'solo' ? 1 : 0, id: g.id, card: () => gameCard(g) })),
+    ...matches.filter((mt) => GAMES[mt.game]).map((mt) => ({ at: mt.updated_at, rank: !GAMES[mt.game].homeTurn(mt, me) ? 2 : mt.vs_bot ? 1 : 0, id: mt.id, card: () => matchCard(mt) })),
+  ].sort((x, y) => x.rank - y.rank || (x.at < y.at ? 1 : -1))
+  const myTurn = list.filter((x) => x.rank === 0).length
+  const shown = all ? list : list.slice(0, Math.max(3, myTurn))
 
   return (
     <Page>
@@ -109,6 +173,39 @@ export function Home() {
       <LevelCard />
 
       <div className="px-4 mt-3 flex flex-col gap-3">
+        {/* Zettel vom Tisch: bestätigen */}
+        {papers.map((g) => {
+          const mineToConfirm = g.created_by !== me
+          return (
+            <div key={g.id} className={`glass rounded-2xl p-3 ${mineToConfirm ? 'ring-2 ring-gold' : ''}`} data-testid="paper-card">
+              <div className="font-black">📝 {mineToConfirm ? 'Stimmt der Zettel?' : 'Zettel wartet auf Bestätigung'}</div>
+              <div className="text-sm text-muted mb-2">
+                {[...g.game_players.map((p) => ({ name: p.user_id === me ? 'Du' : p.profiles.display_name, total: p.total })), ...(g.guests ?? [])]
+                  .sort((a, b) => b.total - a.total).map((p) => `${p.name} ${p.total}`).join(' · ')}
+              </div>
+              <div className="flex gap-2">
+                {mineToConfirm && <button disabled={busy} onClick={() => answer(g, true)} data-testid="paper-yes" className="flex-1 h-12 rounded-xl btn-primary font-black">Passt, zählt ✓</button>}
+                <button disabled={busy} onClick={() => answer(g, false)} data-testid="paper-no" className="flex-1 h-12 rounded-xl bg-white/10 font-bold">{mineToConfirm ? 'Stimmt nicht' : 'Zurückziehen'}</button>
+              </div>
+            </div>
+          )
+        })}
+
+        {/* Laufende Spiele: ganz oben */}
+        {list.length > 0 && (
+          <div data-testid="running">
+            <div className="flex items-center justify-between px-1 mb-2">
+              <div className="font-black text-lg">Laufende Spiele</div>
+              {myTurn > 0 && <span className="text-xs font-black bg-cyan text-night rounded-full px-2 py-0.5" data-testid="my-turns">{myTurn}× du bist dran</span>}
+            </div>
+            <div className="flex flex-col gap-2" data-testid="matches-list">{shown.map((x) => x.card())}</div>
+            {list.length > Math.max(3, myTurn) && (
+              <button type="button" onClick={() => setAll(!all)} data-testid="running-all" className="w-full h-12 font-bold text-sm text-muted">{all ? 'Weniger zeigen' : `Alle ${list.length} zeigen`}</button>
+            )}
+          </div>
+        )}
+        <PushCard />
+
         {/* Hero */}
         <motion.div
           initial={{ scale: 0.96, opacity: 0 }}
@@ -121,15 +218,18 @@ export function Home() {
             <div className="text-[11px] font-black tracking-[.25em] text-white/80">ALLE SPIELE · 2–6 LEUTE</div>
             <div className="text-[34px] font-black italic leading-[1.05] mt-1">Zock gegen<br />deinen Kumpel.</div>
             <div className="flex gap-2 mt-4 max-w-[230px]">
-              <motion.button whileTap={{ scale: 0.95 }} onClick={() => setPick('friends')} className="flex-1 h-12 rounded-2xl btn-white font-black" data-testid="challenge-btn">
+              <motion.button whileTap={{ scale: 0.95 }} onClick={() => setPick({ intent: 'friends' })} className="flex-1 h-12 rounded-2xl btn-white font-black" data-testid="challenge-btn">
                 Herausfordern
               </motion.button>
-              <motion.button whileTap={{ scale: 0.95 }} onClick={() => setPick('code')} className="h-12 px-4 rounded-2xl bg-white/15 border border-white/30 font-black" data-testid="code-btn">
+              <motion.button whileTap={{ scale: 0.95 }} onClick={() => setPick({ intent: 'code' })} className="h-12 px-4 rounded-2xl bg-white/15 border border-white/30 font-black" data-testid="code-btn">
                 Code
               </motion.button>
             </div>
           </div>
         </motion.div>
+
+        {friends.rows && <FriendsBar rows={friends.rows} onOpen={() => setMates(true)} onPick={challenge} />}
+        <FriendsSheet open={mates} me={me} rows={friends.rows ?? []} reload={friends.reload} onClose={closeMates} onPick={challenge} />
 
         {/* Code eingeben */}
         <form onSubmit={(e) => { e.preventDefault(); join() }} className="glass rounded-2xl p-2 flex gap-2">
@@ -154,100 +254,17 @@ export function Home() {
             <div className="glass rounded-2xl p-3 mb-2 flex gap-3 items-start bg-gold/10" data-testid="whats-new">
               <span className="text-2xl">✨</span>
               <div className="flex-1 text-sm">
-                <div className="font-black">Was ist neu im Saal</div>
-                <div className="text-muted text-xs leading-snug">🎲 6er-Kniffel: 6 Würfel, 23 Felder · ⚔️ Beim Herausfordern und per Code jetzt jedes Spiel wählbar · 📝 Zettel: am Tisch würfeln, am Handy eintragen</div>
+                <div className="font-black">Was ist neu</div>
+                <div className="text-muted text-xs leading-snug">👥 Kumpels: sieh, wer online ist, und fordere mit einem Tipp heraus · 🔔 Push, wenn du dran bist (im Profil) · 🎲 6er-Kniffel mit 23 Feldern</div>
               </div>
               <button onClick={closeNews} className="w-12 h-12 -m-2 grid place-items-center text-muted" data-testid="whats-new-close" aria-label="Schließen">✕</button>
             </div>
           )}
           <GameTiles disabled={disabled} onPick={(kind) => setNewGame({ kind })} prefix="saal" />
         </div>
-        <GamePicker intent={pick} disabled={disabled} onClose={() => setPick(null)} onPick={(kind) => { setNewGame({ kind, intent: pick ?? undefined }); setPick(null) }} />
-        <NewKniffelSheet kind={newGame && isKniffelKind(newGame.kind) ? newGame.kind : null} intent={newGame?.intent} onClose={closeNew} />
-        <NewMatchSheet game={newGame && !isKniffelKind(newGame.kind) ? newGame.kind : null} intent={newGame?.intent} onClose={closeNew} />
-
-        {/* Laufende Saal-Spiele */}
-        {matches.length > 0 && (
-          <div className="flex flex-col gap-2" data-testid="matches-list">
-            {matches.map((mt) => {
-              if (!GAMES[mt.game]) return null
-              const turn = GAMES[mt.game].homeTurn(mt, me)
-              const others = mt.match_players.filter((p) => p.user_id !== me).map((p) => p.profiles.display_name)
-              return (
-                <motion.button key={mt.id} whileTap={{ scale: 0.98 }} onClick={() => nav(`/match/${mt.id}`)}
-                  className={`glass rounded-2xl p-3 flex items-center gap-3 text-left ${turn ? 'ring-2 ring-cyan' : ''}`}>
-                  <div className={`w-11 h-11 rounded-xl grid place-items-center text-xl bg-gradient-to-br ${GAMES[mt.game].grad}`}>{GAMES[mt.game].icon}</div>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-bold truncate">{GAMES[mt.game].name}{others.length ? ` vs ${others.join(', ')}` : ''}</div>
-                    <div className="text-xs text-muted">{mt.status === 'waiting' ? `Warteraum · Code ${mt.code}` : mt.vs_bot ? 'Gegen Bot 🤖' : mt.mode === 'async' ? 'Nebenbei' : 'Live'}{mt.pot ? ` · Pott ${mt.pot}` : ''}</div>
-                  </div>
-                  <div className={`text-xs font-black ${turn ? 'text-cyan' : 'text-muted'}`}>{turn ? 'DU BIST DRAN' : ''}</div>
-                </motion.button>
-              )
-            })}
-          </div>
-        )}
-
-        {/* Zettel vom Tisch: bestätigen */}
-        {papers.map((g) => {
-          const mineToConfirm = g.created_by !== me
-          return (
-            <div key={g.id} className={`glass rounded-2xl p-3 ${mineToConfirm ? 'ring-2 ring-gold' : ''}`} data-testid="paper-card">
-              <div className="font-black">📝 {mineToConfirm ? 'Stimmt der Zettel?' : 'Zettel wartet auf Bestätigung'}</div>
-              <div className="text-sm text-muted mb-2">
-                {[...g.game_players.map((p) => ({ name: p.user_id === me ? 'Du' : p.profiles.display_name, total: p.total })), ...(g.guests ?? [])]
-                  .sort((a, b) => b.total - a.total).map((p) => `${p.name} ${p.total}`).join(' · ')}
-              </div>
-              <div className="flex gap-2">
-                {mineToConfirm && <button disabled={busy} onClick={() => answer(g, true)} data-testid="paper-yes" className="flex-1 h-12 rounded-xl btn-primary font-black">Passt, zählt ✓</button>}
-                <button disabled={busy} onClick={() => answer(g, false)} data-testid="paper-no" className="flex-1 h-12 rounded-xl bg-white/10 font-bold">{mineToConfirm ? 'Stimmt nicht' : 'Zurückziehen'}</button>
-              </div>
-            </div>
-          )
-        })}
-
-        {/* Laufende Spiele */}
-        {running.length > 0 && (
-          <div className="mt-2">
-            <div className="flex items-center justify-between px-1 mb-2">
-              <div className="font-black text-lg">Laufende Spiele</div>
-              {myTurn > 0 && <span className="text-xs font-black bg-cyan text-night rounded-full px-2 py-0.5">{myTurn}× du bist dran</span>}
-            </div>
-            <div className="flex flex-col gap-2">
-              {running.map((g) => {
-                const opp = g.game_players.find((p) => p.user_id !== me)
-                const n = g.game_players.length
-                const mine = g.game_players.find((p) => p.user_id === me)
-                const turn = isMyTurn(g)
-                return (
-                  <motion.button
-                    key={g.id}
-                    whileTap={{ scale: 0.98 }}
-                    onClick={() => nav(`/game/${g.id}`)}
-                    className={`glass rounded-2xl p-3 flex items-center gap-3 text-left ${turn ? 'ring-2 ring-cyan' : ''}`}
-                  >
-                    <div className="w-11 h-11 rounded-xl bg-hertha/40 grid place-items-center text-xl">
-                      {g.mode === 'solo' ? '🎯' : g.status === 'waiting' ? '⏳' : g.mode === 'async' ? '🕐' : '⚔️'}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="font-bold truncate">
-                        {g.rules?.variant === 'six' && <span className="text-gold">6er · </span>}
-                        {g.mode === 'solo' ? 'Solo-Training' : g.status === 'waiting' ? `Wartet auf ${g.max_players > 2 ? 'Mitspieler' : 'Kumpel'} · ${g.code}` : `${g.mode === 'async' ? 'Unabhängig' : 'Live'} ${n > 2 ? `· ${n}er-Runde` : `vs ${opp?.profiles.display_name ?? '?'}`}`}
-                      </div>
-                      <div className="text-xs text-muted">
-                        {g.mode === 'async' && opp
-                          ? (n > 2 ? `Du ${filled(g, me)}/${fields(g)} · ${g.game_players.filter((p) => p.user_id !== me && filled(g, p.user_id) === fields(g)).length}/${n - 1} Gegner fertig` : `Du ${filled(g, me)}/${fields(g)} · ${opp.profiles.display_name} ${filled(g, opp.user_id)}/${fields(g)} · Punkte verdeckt`)
-                          : n > 2 ? `Runde ${Math.min(g.round, fields(g))}/${fields(g)} · ${g.game_players.map((p) => p.profiles.display_name).join(', ')}`
-                          : `Runde ${Math.min(g.round, fields(g))}/${fields(g)} · ${mine?.total ?? 0}${opp ? ` : ${opp.total}` : ''} Punkte`}
-                      </div>
-                    </div>
-                    <div className={`text-xs font-black ${turn ? 'text-cyan' : 'text-muted'}`}>{turn ? 'DU BIST DRAN' : g.status === 'waiting' ? '' : 'wartet'}</div>
-                  </motion.button>
-                )
-              })}
-            </div>
-          </div>
-        )}
+        <GamePicker intent={pick?.intent ?? null} friend={pick?.friend} disabled={disabled} onClose={() => setPick(null)} onPick={(kind) => { setNewGame({ kind, intent: pick?.intent, friend: pick?.friend }); setPick(null) }} />
+        <NewKniffelSheet kind={newGame && isKniffelKind(newGame.kind) ? newGame.kind : null} intent={newGame?.intent} friend={newGame?.friend} onClose={closeNew} />
+        <NewMatchSheet game={newGame && !isKniffelKind(newGame.kind) ? newGame.kind : null} intent={newGame?.intent} friend={newGame?.friend} onClose={closeNew} />
 
         {/* Weitere Modi */}
         <div className="font-black text-lg px-1 mt-2">Kniffel · Mehr Modi</div>
