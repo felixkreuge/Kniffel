@@ -4,7 +4,7 @@ export type Category =
   | 'ones' | 'twos' | 'threes' | 'fours' | 'fives' | 'sixes'
   | 'threeKind' | 'fourKind' | 'fullHouse' | 'smallStraight' | 'largeStraight' | 'kniffel' | 'chance'
   // nur 6er-Kniffel
-  | 'onePair' | 'twoPairs' | 'threePairs' | 'fiveKind' | 'fullStraight' | 'villa' | 'tower'
+  | 'onePair' | 'twoPairs' | 'threePairs' | 'fiveKind' | 'fullStraight' | 'villa' | 'tower' | 'under10' | 'over33' | 'kniffel5'
 
 export const UPPER: Category[] = ['ones', 'twos', 'threes', 'fours', 'fives', 'sixes']
 export const LOWER: Category[] = ['threeKind', 'fourKind', 'fullHouse', 'smallStraight', 'largeStraight', 'kniffel', 'chance']
@@ -28,7 +28,7 @@ export interface Rules {
   extraBonus: boolean
   /** Weiterer Kniffel zählt als Joker für Full House / Straßen (volle Punkte) */
   joker: boolean
-  /** 'six' = 6er-Kniffel mit 6 Würfeln (Maxi-Yatzy-Regeln), sonst klassisch */
+  /** 'six' = 6er-Kniffel mit 6 Würfeln (Regeln: yatzy.com/de/regeln#six-dice + unsere Felder unter 10, über 33 und Kniffel), sonst klassisch */
   variant?: 'six'
 }
 export const DEFAULT_RULES: Rules = { extraBonus: true, joker: true }
@@ -59,7 +59,7 @@ function hasRun(d: number[], len: number) {
 }
 
 const LOWER_SIX: Category[] = ['onePair', 'twoPairs', 'threePairs', 'threeKind', 'fourKind', 'fiveKind',
-  'smallStraight', 'largeStraight', 'fullStraight', 'fullHouse', 'villa', 'tower', 'chance', 'kniffel']
+  'smallStraight', 'largeStraight', 'fullStraight', 'fullHouse', 'villa', 'tower', 'chance', 'under10', 'over33', 'kniffel5', 'kniffel']
 
 export interface Kit {
   dice: number
@@ -67,19 +67,21 @@ export interface Kit {
   lower: Category[]
   threshold: number
   bonus: number
-  kniffel: number
   labels: Partial<Record<Category, string>>
   hints: Partial<Record<Category, string>>
 }
-const CLASSIC: Kit = { dice: 5, cats: CATEGORIES, lower: LOWER, threshold: UPPER_BONUS_THRESHOLD, bonus: UPPER_BONUS, kniffel: 50, labels: LABELS, hints: HINTS }
+const CLASSIC: Kit = { dice: 5, cats: CATEGORIES, lower: LOWER, threshold: UPPER_BONUS_THRESHOLD, bonus: UPPER_BONUS, labels: LABELS, hints: HINTS }
 const SIX: Kit = {
-  dice: 6, cats: [...UPPER, ...LOWER_SIX], lower: LOWER_SIX, threshold: 84, bonus: 100, kniffel: 100,
+  dice: 6, cats: [...UPPER, ...LOWER_SIX], lower: LOWER_SIX, threshold: 84, bonus: 100,
   labels: { ...LABELS, onePair: 'Ein Paar', twoPairs: 'Zwei Paare', threePairs: 'Drei Paare', fiveKind: 'Fünferpasch',
-    fullStraight: 'Volle Straße', villa: 'Zwei Drillinge', tower: 'Turm', kniffel: '6er-Kniffel' },
+    fullStraight: 'Volle Straße', villa: 'Zwei Dreier', tower: 'Vier und zwei',
+    under10: 'Unter 10', over33: 'Über 33', kniffel5: 'Kniffel', kniffel: '6er-Kniffel' },
   hints: { ...HINTS, onePair: 'höchstes Paar · Summe der 2', twoPairs: '2 + 2 · Summe der 4', threePairs: '2 + 2 + 2 · Summe aller',
     threeKind: '3 gleiche · Summe der 3', fourKind: '4 gleiche · Summe der 4', fiveKind: '5 gleiche · Summe der 5',
     smallStraight: '1-2-3-4-5 · 15', largeStraight: '2-3-4-5-6 · 20', fullStraight: '1-2-3-4-5-6 · 21',
-    fullHouse: '3 + 2 · Summe der 5', villa: '3 + 3 · Summe aller', tower: '4 + 2 · Summe aller', kniffel: '6 gleiche · 100' },
+    fullHouse: '3 + 2 · Summe der 5', villa: '3 + 3 · Summe aller', tower: '4 + 2 · Summe aller', 
+    under10: 'alle zusammen höchstens 9 · 40', over33: 'alle zusammen mindestens 34 · 40',
+    kniffel5: '5 gleiche · 50', kniffel: '6 gleiche · Summe aller + 100' },
 }
 /** Alles, was sich zwischen klassischem und 6er-Kniffel unterscheidet */
 export const kit = (r?: Pick<Rules, 'variant'> | null): Kit => (r?.variant === 'six' ? SIX : CLASSIC)
@@ -113,7 +115,10 @@ export function scoreForSix(dice: number[], cat: Category): number {
     }
     case 'villa': return atLeast(3).length === 2 ? sum(dice) : 0
     case 'tower': return atLeast(4).length === 1 && pairs.length === 2 ? sum(dice) : 0
-    case 'kniffel': return kind(6) ? 100 : 0
+    case 'kniffel': return kind(6) ? sum(dice) + 100 : 0
+    case 'kniffel5': return kind(5) ? 50 : 0
+    case 'under10': return sum(dice) < 10 ? 40 : 0
+    case 'over33': return sum(dice) > 33 ? 40 : 0
     case 'chance': return sum(dice)
   }
   return 0

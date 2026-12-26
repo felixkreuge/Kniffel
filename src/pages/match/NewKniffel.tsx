@@ -19,7 +19,7 @@ export const isKniffelKind = (k: SaalKind): k is KniffelKind => k === 'kniffel' 
 type TileInfo = Pick<(typeof GAMES)[GameKind], 'name' | 'icon' | 'grad' | 'sub' | 'min' | 'max' | 'added'>
 const KNIFFEL: Record<KniffelKind, TileInfo> = {
   kniffel: { name: 'Kniffel', icon: '🎲', grad: 'from-[#2b8cff] to-[#005ca9]', sub: 'Der Klassiker mit 5 Würfeln', min: 1, max: 6, added: '2026-01-01' },
-  kniffel6: { name: '6er-Kniffel', icon: '🎲', grad: 'from-[#ffb020] to-[#8a4b00]', sub: '6 Würfel, 20 Felder', min: 1, max: 6, added: '2026-12-25' },
+  kniffel6: { name: '6er-Kniffel', icon: '🎲', grad: 'from-[#ffb020] to-[#8a4b00]', sub: '6 Würfel, 23 Felder', min: 1, max: 6, added: '2026-12-25' },
 }
 const infoOf = (k: SaalKind): TileInfo => (isKniffelKind(k) ? KNIFFEL[k] : GAMES[k])
 
@@ -148,10 +148,11 @@ export function NewKniffelSheet({ kind, intent, onClose }: { kind: KniffelKind |
           <div className="glass rounded-2xl p-3 text-sm" data-testid="six-rules">
             <div className="font-black mb-1">So läuft’s mit 6 Würfeln</div>
             <ul className="text-[12px] text-muted leading-snug list-disc pl-4 flex flex-col gap-0.5">
-              <li>20 Felder statt 13, weiter 3 Würfe pro Zug.</li>
-              <li>Neu: Ein Paar, Zwei Paare, Drei Paare, Fünferpasch, Volle Straße, Zwei Drillinge, Turm (4 + 2).</li>
+              <li>23 Felder statt 13, weiter 3 Würfe pro Zug.</li>
+              <li>Neu: Ein Paar, Zwei Paare, Drei Paare, Fünferpasch, Volle Straße, Zwei Dreier (3 + 3), Vier und zwei (4 + 2).</li>
+              <li>Unter 10 oder über 33 mit allen Würfeln: je 40 Punkte.</li>
               <li>Beim Pasch zählen nur die gleichen Würfel.</li>
-              <li>Oben ab 84 Punkten: +100 Bonus. 6 Gleiche: 100 Punkte.</li>
+              <li>Oben ab 84 Punkten: +100 Bonus. 5 Gleiche: 50 Punkte. 6 Gleiche: Augensumme + 100.</li>
             </ul>
           </div>
         ) : (together || mode === 'solo') && (

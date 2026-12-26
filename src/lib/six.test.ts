@@ -7,8 +7,8 @@ import { allDone, canExtra, enter, extra, newZettel, possible, undo } from './ze
 
 describe('6er-Kniffel', () => {
   for (const v of vectors) it(`${v.dice.join('')} → ${v.cat} = ${v.expected}`, () => expect(scoreForSix(v.dice, v.cat as Category)).toBe(v.expected))
-  it('20 Felder, Bonus 100 ab 84', () => {
-    expect(kit(SIX_RULES).cats).toHaveLength(20)
+  it('23 Felder, Bonus 100 ab 84', () => {
+    expect(kit(SIX_RULES).cats).toHaveLength(23)
     const s: Scores = { ones: 4, twos: 8, threes: 12, fours: 16, fives: 20, sixes: 24 }
     expect(totals(s, 0, SIX_RULES).total).toBe(184)
     expect(totals({ ...s, ones: 3 }, 0, SIX_RULES).bonus).toBe(0)
@@ -36,7 +36,9 @@ describe('Zettel', () => {
     expect(possible('fullHouse', DEFAULT_RULES)).toEqual([25])
     expect(possible('sixes', DEFAULT_RULES)).toEqual([6, 12, 18, 24, 30])
     expect(possible('threeKind', SIX_RULES)).toEqual([3, 6, 9, 12, 15, 18])
-    expect(possible('kniffel', SIX_RULES)).toEqual([100])
+    expect(possible('kniffel', SIX_RULES)).toEqual([106, 112, 118, 124, 130, 136])
+    expect(possible('under10', SIX_RULES)).toEqual([40])
+    expect(possible('kniffel5', SIX_RULES)).toEqual([50])
     expect(possible('chance', DEFAULT_RULES)).toHaveLength(26)
   })
   const start = () => newZettel(false, true, [{ id: 'a', name: 'A', guest: false }, { id: 'g', name: 'Oma', guest: true }])

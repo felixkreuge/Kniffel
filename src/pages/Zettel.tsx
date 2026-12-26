@@ -13,6 +13,7 @@ import { fx } from '../lib/fx'
 /** Kurzform fürs Feld, damit beim 6er niemand nachschlagen muss */
 const SHORT: Partial<Record<Category, string>> = {
   twoPairs: '2+2', threePairs: '2+2+2', fullHouse: '3+2', villa: '3+3', tower: '4+2', smallStraight: '1–5', largeStraight: '2–6', fullStraight: '1–6',
+  under10: '≤ 9', over33: '≥ 34', kniffel5: '5×', kniffel: '6×',
 }
 
 /** Zettel: am Tisch würfeln, am Handy eintragen */
@@ -63,7 +64,7 @@ function Setup({ onStart }: { onStart: (z: Zettel) => void }) {
       <div className="px-4 flex flex-col gap-3" data-testid="zettel-setup">
         <p className="text-sm text-muted">Ihr würfelt am Tisch, das Handy ist der Block. Einer trägt für alle ein – auch ohne Netz.</p>
         <div className="grid grid-cols-2 gap-2">
-          {[{ v: false, t: 'Kniffel', d: '5 Würfel · 13 Felder' }, { v: true, t: '6er-Kniffel', d: '6 Würfel · 20 Felder' }].map((o) => (
+          {[{ v: false, t: 'Kniffel', d: '5 Würfel · 13 Felder' }, { v: true, t: '6er-Kniffel', d: '6 Würfel · 23 Felder' }].map((o) => (
             <button key={o.t} type="button" onClick={() => setSix(o.v)} data-testid={`zettel-${o.v ? 'six' : 'classic'}`}
               className={`rounded-2xl p-3 text-left border-2 ${six === o.v ? 'border-cyan bg-cyan/10' : 'border-white/10 bg-white/5'}`}>
               <div className="font-black">🎲 {o.t}</div><div className="text-[11px] text-muted">{o.d}</div>
@@ -131,7 +132,7 @@ function Sheetboard({ z, set }: { z: Zettel; set: (z: Zettel | null) => void }) 
     const n = enter(z, c, pts)
     set(n); setOpen(null); setStrike(false)
     if (pts === null) fx.hold()
-    else if (c === 'kniffel' && pts > 0) fx.kniffel()
+    else if ((c === 'kniffel' || c === 'kniffel5') && pts > 0) fx.kniffel()
     else if (pts > 0) fx.score()
     else fx.zero()
     if (allDone(n)) { setResult(true); if (!finished) fx.win() }
@@ -163,7 +164,7 @@ function Sheetboard({ z, set }: { z: Zettel; set: (z: Zettel | null) => void }) 
         aria-label={`${k.labels[c]}${v !== undefined ? `: ${v}` : ''}`}
         className={`h-12 rounded-xl px-3 flex items-center gap-1 text-left ${v !== undefined ? 'bg-black/25' : strike ? 'bg-loss/20 ring-1 ring-loss/60' : 'bg-hertha-light/35 ring-1 ring-white/20'}`}>
         <span className={`flex-1 min-w-0 truncate font-bold ${up ? 'text-[15px]' : 'text-[13px]'} ${v !== undefined ? 'text-muted' : ''}`}>{k.labels[c]}{z.rules.variant === 'six' && SHORT[c] && <span className="ml-1.5 text-[11px] font-semibold text-white/50">{SHORT[c]}</span>}</span>
-        <span className={`font-mono font-black text-lg ${v === undefined ? 'text-white/30 text-sm' : v === 0 ? 'text-white/40' : c === 'kniffel' ? 'text-gold' : 'text-white'}`}>
+        <span className={`font-mono font-black text-lg ${v === undefined ? 'text-white/30 text-sm' : v === 0 ? 'text-white/40' : c === 'kniffel' || c === 'kniffel5' ? 'text-gold' : 'text-white'}`}>
           {v === undefined ? (fixed ? possible(c, z.rules)[0] : '') : v === 0 ? '–' : v}
         </span>
       </motion.button>

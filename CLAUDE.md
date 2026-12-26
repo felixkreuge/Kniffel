@@ -39,7 +39,7 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
 
 ## Wo was liegt
 - Kniffel: `src/pages/OnlineGame.tsx`, `LocalGame.tsx`, `components/GameView.tsx`, `lib/scoring.ts`, `lib/bot.ts`
-- 6er-Kniffel: `rules.variant = 'six'`, alle Unterschiede über `kit(rules)` in `lib/scoring.ts` (SQL: `kniffel_cats`, `kniffel6_score`), Vektoren `lib/vectors6.json`
+- 6er-Kniffel: `rules.variant = 'six'`, alle Unterschiede über `kit(rules)` in `lib/scoring.ts` (SQL: `kniffel_cats`, `kniffel6_score`, Stand Migration 0018; Regeln: yatzy.com/de/regeln#six-dice + Unter 10, Über 33, Kniffel), Vektoren `lib/vectors6.json`
 - Zettel (am Tisch würfeln, am Handy eintragen): `src/pages/Zettel.tsx`, `lib/zettel.ts`; Stand nur lokal, Wertung am Ende per `paper_submit`/`paper_answer` (Migration 0017)
 - `src/lib/server.ts`: Schalter `SERVER_17` (Migration 0017 ist seit 26.12.2026 live, daher `true`)
 - Spiel starten: `src/pages/match/NewKniffel.tsx` (Kacheln, Spielauswahl, Kniffel-Fenster), `NewMatch.tsx` (Saal-Spiele)

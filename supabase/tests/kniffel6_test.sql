@@ -37,7 +37,7 @@ begin
     end loop;
   end loop;
 end $$;
-select t_assert((select status = 'finished' from games where id = (select v::uuid from t_ctx where k = 'g')), '6er live beendet nach 20 Runden');
+select t_assert((select status = 'finished' from games where id = (select v::uuid from t_ctx where k = 'g')), '6er live beendet nach 23 Runden');
 select t_assert((select count(*) = 2 and bool_and(reward is not null and total = kniffel_sum('{"variant":"six"}', scores, 0)) from game_players where game_id = (select v::uuid from t_ctx where k = 'g')), '6er Punkte + Belohnung');
 insert into t_ctx values ('rm', rematch((select v::uuid from t_ctx where k = 'g')));
 select t_assert((select rules->>'variant' = 'six' from games where id = (select v::uuid from t_ctx where k = 'rm')), 'Revanche bleibt 6er');
@@ -61,6 +61,8 @@ reset role;
 select t_assert(kniffel_sum('{"variant":"six"}', '{"ones":4,"twos":8,"threes":12,"fours":16,"fives":20,"sixes":24}', 0) = 184, 'Bonus 100 ab 84');
 select t_assert(kniffel_sum('{"variant":"six"}', '{"ones":3,"twos":8,"threes":12,"fours":16,"fives":20,"sixes":24}', 0) = 83, 'kein Bonus bei 83');
 select t_assert((select array_agg(pts order by pts) from kniffel_values where variant = 'six' and cat = 'onePair') = '{0,2,4,6,8,10,12}', 'mögliche Werte');
+select t_assert((select array_agg(pts order by pts) from kniffel_values where variant = 'six' and cat = 'kniffel') = '{0,106,112,118,124,130,136}', '6 Gleiche = Summe + 100');
+select t_assert((select array_agg(pts order by pts) from kniffel_values where variant = 'six' and cat = 'under10') = '{0,40}', 'unter 10 = 40');
 insert into t_ctx select 'w0', player_stats(:B)->>'losses';
 
 -- ── Zettel: 2 Accounts + Gast ──

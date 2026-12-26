@@ -51,10 +51,11 @@ interface Props {
 /** Festwerte als Erinnerung in offenen Feldern */
 const GHOST: Partial<Record<Category, string>> = { fullHouse: '25', smallStraight: '30', largeStraight: '40', kniffel: '50' }
 const LOWER_GRID: Category[] = ['threeKind', 'fourKind', 'fullHouse', 'smallStraight', 'largeStraight', 'chance']
-const GHOST_SIX: Partial<Record<Category, string>> = { smallStraight: '15', largeStraight: '20', fullStraight: '21', kniffel: '100' }
+const GHOST_SIX: Partial<Record<Category, string>> = { smallStraight: '15', largeStraight: '20', fullStraight: '21', under10: '40', over33: '40', kniffel5: '50', kniffel: '100+' }
 const ICON_SIX: Partial<Record<Category, string>> = {
   onePair: '2×', twoPairs: '2+2', threePairs: '2+2+2', fiveKind: '5×', villa: '3+3', tower: '4+2',
   smallStraight: '1–5', largeStraight: '2–6', fullStraight: '1–6', kniffel: '6×',
+  under10: '<10', over33: '>33', kniffel5: '5×',
 }
 const AVATAR_BG = ['from-hertha-light to-hertha', 'from-[#ff4d6d] to-[#a4133c]', 'from-[#ffc83d] to-[#c77d00]', 'from-[#39ff88] to-[#0a8f45]']
 
@@ -63,7 +64,7 @@ function CatIcon({ cat, dice, six }: { cat: Category; dice: DiceStyle; six?: boo
   const up = UPPER.indexOf(cat)
   if (up >= 0) return <div className="relative w-7 h-7"><Face value={up + 1} style={dice} size={28} /></div>
   const txt = six ? ICON_SIX[cat] : undefined
-  if (txt) return <span className={`font-black italic whitespace-nowrap ${cat === 'kniffel' ? 'text-[19px] text-gold' : txt.length > 3 ? 'text-[11px] tracking-tighter' : txt.length > 2 ? 'text-[14px] tracking-tight' : 'text-[17px]'}`}>{txt}</span>
+  if (txt) return <span className={`font-black italic whitespace-nowrap ${cat === 'kniffel' || cat === 'kniffel5' ? 'text-[19px] text-gold' : txt.length > 3 ? 'text-[11px] tracking-tighter' : txt.length > 2 ? 'text-[14px] tracking-tight' : 'text-[17px]'}`}>{txt}</span>
   const cls = 'w-7 h-7'
   switch (cat) {
     case 'threeKind': return <span className="font-black text-[17px] italic">3×</span>
@@ -114,7 +115,7 @@ export function GameView(p: Props) {
   useEffect(() => setViewId(null), [p.currentId]) // Ansicht folgt dem aktiven Spieler
 
   useEffect(() => {
-    if (!p.rolling && p.rollNo > 0 && isKniffel(p.dice) && lastCelebrated.current !== p.rollKey) {
+    if (!p.rolling && p.rollNo > 0 && (isKniffel(p.dice) || !!potentials(p.dice, current.scores, p.rules).kniffel5) && lastCelebrated.current !== p.rollKey) {
       lastCelebrated.current = p.rollKey
       fx.kniffel()
       setBigKniffel(true)

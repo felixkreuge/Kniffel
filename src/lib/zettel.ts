@@ -52,7 +52,7 @@ export function enter(z: Zettel, cat: Category, pts: number | null): Zettel {
   if (pts === null) delete scores[cat]
   else scores[cat] = pts
   // Extra-Kniffel gibt es nur mit gültigem Kniffel
-  const bonus = scores.kniffel === kit(z.rules).kniffel ? p.bonus : 0
+  const bonus = z.rules.extraBonus && scores.kniffel === 50 ? p.bonus : 0
   const players = z.players.map((x, i) => (i === z.cur ? { ...x, scores, bonus } : x))
   let cur = z.cur
   if (isNew) {

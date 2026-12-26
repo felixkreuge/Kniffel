@@ -51,6 +51,7 @@ const PAR: Partial<Record<Category, number>> = {
   ones: 3, twos: 6.5, threes: 10, fours: 13.5, fives: 17, sixes: 20.5,
   onePair: 10.5, twoPairs: 17, threePairs: 12, threeKind: 13, fourKind: 12, fiveKind: 8,
   smallStraight: 9, largeStraight: 12, fullStraight: 8, fullHouse: 16, villa: 9, tower: 9, chance: 23, kniffel: 8,
+  under10: 9, over33: 9, kniffel5: 15,
 }
 function sixBest(dice: number[], scores: Scores, rules: Rules): { cat: Category; val: number } {
   let best: { cat: Category; val: number } | null = null

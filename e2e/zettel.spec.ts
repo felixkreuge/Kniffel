@@ -60,7 +60,7 @@ test('6er-Kniffel online: Herausfordern, würfeln, eintragen', async ({ browser 
     await playTurn(P.page, 2)
     await expect(P.page.getByTestId('open-count')).toBeVisible()
   }
-  await expect(A.page.getByText('Runde 2/20')).toBeVisible()
+  await expect(A.page.getByText('Runde 2/23')).toBeVisible()
   expect([...A.errors, ...B.errors]).toEqual([])
 })
 

@@ -155,7 +155,7 @@ export function Home() {
               <span className="text-2xl">✨</span>
               <div className="flex-1 text-sm">
                 <div className="font-black">Was ist neu im Saal</div>
-                <div className="text-muted text-xs leading-snug">🎲 6er-Kniffel: 6 Würfel, 20 Felder · ⚔️ Beim Herausfordern und per Code jetzt jedes Spiel wählbar · 📝 Zettel: am Tisch würfeln, am Handy eintragen</div>
+                <div className="text-muted text-xs leading-snug">🎲 6er-Kniffel: 6 Würfel, 23 Felder · ⚔️ Beim Herausfordern und per Code jetzt jedes Spiel wählbar · 📝 Zettel: am Tisch würfeln, am Handy eintragen</div>
               </div>
               <button onClick={closeNews} className="w-12 h-12 -m-2 grid place-items-center text-muted" data-testid="whats-new-close" aria-label="Schließen">✕</button>
             </div>
