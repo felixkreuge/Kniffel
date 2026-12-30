@@ -157,7 +157,7 @@ export function NewKniffelSheet({ kind, intent, friend, onClose }: { kind: Kniff
               <li>22 Felder statt 13, weiter 3 Würfe pro Zug.</li>
               <li>Neu: Zwei Paare, Drei Paare (35), Großes Full House (4 + 2, 40), Zwei Drillinge (3 + 3, 45), Autobahn (1 bis 6).</li>
               <li>Superchance: Augensumme zählt doppelt.</li>
-              <li>Unter 10 (die 10 zählt mit) oder 33 oder mehr mit allen Würfeln: je 40 Punkte.</li>
+              <li>„10 oder weniger“ und „33 oder mehr“ mit allen Würfeln: je 40 Punkte.</li>
               <li>Bei Pasch und Zwei Paaren zählen alle sechs Würfel.</li>
               <li>Oben ab 73 Punkten: +100 Bonus. 5 Gleiche: 50 Punkte. 6 Gleiche: Augensumme + 100.</li>
             </ul>

@@ -29,7 +29,7 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
 
 ## Design
 - Ausgelegt auf 390×844, Hochformat, Daumenzone unten, Touch-Ziele ≥ 48 px, kein Hover, Dark.
-- Farben nur aus dem Theme: `hertha` `hertha-light` `navy` `night` `ink` `muted` `cyan` `gold` `win` `loss`.
+- Farben nur aus dem Theme: `hertha` `hertha-light` `navy` `night` `ink` `muted` `cyan` `gold` `win` `loss` `orange` `violet`.
 - Bausteine: `.glass`, `.btn-primary` / `.btn-white` / `.btn-gold`, `rounded-2xl`, Buttons `h-12`/`h-14`,
   `TopBar`, `Sheet`, `Toggle`, `useToast` (`src/components/ui.tsx`), `fx` für Sound + Vibration (`src/lib/fx.ts`),
   Würfel/Becher `Die`/`Cup` mit den gekauften Designs (`src/lib/cosmetics.ts`).
@@ -46,6 +46,7 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
   Logik `lib/zettel.ts`, Speicher + Abgleich `lib/zettelStore.ts`. Mehrere gleichzeitig. Nur mit Gästen: bleibt auf dem Handy, Wertung per `paper_submit`.
   Mit Accounts: geteilt über Tabelle `zettel` (Migration 0021), Änderungen feldweise per `zettel_ops` (`applyOp` = Spiegel in TS), offline gesammelt in `pending`,
   Abschluss per `zettel_finish`, bestätigt wird wie immer mit `paper_answer`
+- Feldarten auf dem Zettel: Reihenfolge und Farben in `pages/zettel/groups.ts` (Zettel + Tabelle). Streichen nur per Doppeltippen mit Rückfrage
 - Eingabe am Zettel (Knöpfe/Tastenfeld): Einstellung im Profil, liegt in `localStorage`
 - Push: Trigger auf `games`/`matches` → `push_notify` → pg_net → Edge Function `supabase/functions/push` (Migration 0019; Texte in `push_say`),
   Handy-Seite `src/lib/push.ts`, `components/PushSettings.tsx`, `public/sw.js`. Wer online ist (`seen_ping`), bekommt nichts; `push_tick` (pg_cron, jede Minute) holt nach.

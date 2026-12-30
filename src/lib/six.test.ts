@@ -5,6 +5,7 @@ import { botHold, botPick, botShouldStop } from './bot'
 import { Category, Scores, SIX_RULES, DEFAULT_RULES, isComplete, kit, potentials, scoreForSix, scoreForSix2, totals, Rules } from './scoring'
 import { isNewGame } from '../pages/match/types'
 import { ZRow, Zettel, allDone, applyOp, canExtra, enter, extra, inFilter, mergeRow, newZettel, possible, rangeText, undo } from './zettel'
+import { groupsOf } from '../pages/zettel/groups'
 import { readStore } from './zettelStore'
 
 const OLD_SIX: Rules = { extraBonus: false, joker: false, variant: 'six' }
@@ -25,7 +26,7 @@ describe('6er-Kniffel', () => {
     expect(k.cats).not.toContain('onePair')
     expect(k.cats).not.toContain('fiveKind')
     expect(k.lower.indexOf('superChance')).toBe(k.lower.indexOf('chance') + 1)
-    expect([k.labels.fullStraight, k.labels.tower, k.labels.villa]).toEqual(['Autobahn', 'Großes Full House', 'Zwei Drillinge'])
+    expect([k.labels.fullStraight, k.labels.tower, k.labels.villa, k.labels.under10]).toEqual(['Autobahn', 'Großes Full House', 'Zwei Drillinge', '10 oder weniger'])
     for (const c of k.cats) { expect(k.labels[c]).toBeTruthy(); expect(k.hints[c]).toBeTruthy() }
     const s: Scores = { ones: 3, twos: 10, fives: 30, sixes: 30 }
     expect(totals(s, 0, SIX_RULES).bonus).toBe(100)
@@ -112,6 +113,9 @@ describe('Zettel', () => {
       expect(newZettel(false, true, [{ id: 'a', name: 'A', guest: false }, { id: 'g', name: 'G', guest: true }]).shared).toBeUndefined()
       expect(mk().shared).toBe(true)
     })
+  })
+  it('jedes Feld gehört zu genau einer Farbgruppe', () => {
+    for (const r of [SIX_RULES, OLD_SIX, DEFAULT_RULES]) expect(groupsOf(r).flatMap((g) => g.cats).sort()).toEqual([...kit(r).cats].sort())
   })
   const start = () => newZettel(false, true, [{ id: 'a', name: 'A', guest: false }, { id: 'g', name: 'Oma', guest: true }])
   it('nach dem Eintragen ist der Nächste dran, Korrektur bleibt stehen', () => {

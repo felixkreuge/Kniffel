@@ -92,7 +92,7 @@ const SIX_OLD: Kit = {
 }
 const SIX: Kit = {
   dice: 6, cats: [...UPPER, ...LOWER_SIX], lower: LOWER_SIX, threshold: 73, bonus: 100,
-  labels: { ...SIX_LABELS, superChance: 'Superchance', over33: '33 oder mehr' },
+  labels: { ...SIX_LABELS, superChance: 'Superchance', under10: '10 oder weniger', over33: '33 oder mehr' },
   hints: { ...SIX_OLD.hints, twoPairs: '2 + 2 · Summe aller', threePairs: '2 + 2 + 2 · 35', threeKind: '3 gleiche · Summe aller', fourKind: '4 gleiche · Summe aller',
     tower: '4 + 2 · 40', villa: '3 + 3 · 45', superChance: 'Summe aller × 2', under10: 'alle zusammen höchstens 10 · 40', over33: 'alle zusammen mindestens 33 · 40' },
 }

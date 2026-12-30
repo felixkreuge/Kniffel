@@ -9,6 +9,7 @@ import type { ZettelStore } from '../../lib/zettelStore'
 import { Mate, loadMates } from '../../lib/friends'
 import { OnlineDot } from '../../components/Friends'
 import { fx } from '../../lib/fx'
+import { Group, groupsOf } from './groups'
 import { FilterBar, Keypad, ZettelTable } from './parts'
 import { ZettelList } from './ZettelPage'
 
@@ -19,6 +20,8 @@ const SHORT: Partial<Record<Category, string>> = {
 }
 /** So lange bleibt ein neuer Eintrag sichtbar, bevor der Nächste dran ist */
 const SHOW_MS = 1000
+/** So lange warten wir nach einem Tipp, ob noch ein zweiter kommt (Doppeltippen = streichen) */
+const DOUBLE_MS = 280
 
 export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
   const { profile } = useAuth()
@@ -38,7 +41,9 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
   const cur = at(flash?.p) ?? at(look) ?? z.cur
   const p = z.players[cur]
   const [open, setOpen] = useState<{ c: Category; p: string } | null>(null)
-  const [strike, setStrike] = useState(false)
+  /** Rückfrage „wirklich streichen?“ */
+  const [ask, setAsk] = useState<{ c: Category; p: string } | null>(null)
+  const tapped = useRef<{ c: Category; p: string; t: ReturnType<typeof setTimeout> } | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
   const [table, setTable] = useState(false)
   const [menu, setMenu] = useState(false)
@@ -50,8 +55,8 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
   const t = totals(p.scores, p.bonus, z.rules)
   const accounts = z.players.filter((x) => !x.guest).length
 
-  useEffect(() => () => clearTimeout(timer.current), [])
-  useEffect(() => setStrike(false), [p.id]) // Streichen gilt nie aus Versehen für den Nächsten
+  const forget = () => { if (tapped.current) clearTimeout(tapped.current.t); tapped.current = null }
+  useEffect(() => () => { clearTimeout(timer.current); forget() }, [])
 
   const hold = (id: string, c: Category, after?: () => void) => {
     lock.current = true
@@ -65,7 +70,7 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
   useLayoutEffect(() => {
     const old = before.current
     before.current = { z, cur }
-    if (lock.current || open || old.z.players === z.players) return
+    if (lock.current || open || ask || old.z.players === z.players) return
     const news = z.players.flatMap((x) => {
       const o = old.z.players.find((y) => y.id === x.id)
       return o ? k.cats.filter((c) => x.scores[c] !== undefined && x.scores[c] !== o.scores[c]).map((c) => ({ p: x.id, c })) : []
@@ -80,7 +85,7 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
     const isNew = z.players[i].scores[c] === undefined
     lock.current = pts !== null
     store.change(z.id, (x) => { const j = x.players.findIndex((y) => y.id === id); return j < 0 ? x : enter(x, c, pts, j) })
-    setOpen(null); setStrike(false)
+    setOpen(null); setAsk(null)
     if (pts === null) { setLook(id); fx.hold(); return }
     if ((c === 'kniffel' || c === 'kniffel5') && pts > 0) fx.kniffel()
     else if (pts > 0) fx.score()
@@ -89,13 +94,32 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
     // Neuer Eintrag → der Nächste ist dran; Korrektur bleibt beim Spieler
     hold(id, c, () => { setLook(isNew ? null : id); if (end) { setResult(true); if (!finished) fx.win() } })
   }
+  /** Ein Tipp: Korrektur, feste Punktzahl eintragen oder Eingabe öffnen */
+  const single = useRef<(c: Category, id: string) => void>(() => {})
+  single.current = (c, id) => {
+    const x = z.players.find((y) => y.id === id)
+    if (lock.current || !x) return
+    const v = possible(c, z.rules)
+    if (x.scores[c] === undefined && v.length === 1) return put(c, v[0], id)
+    fx.hold(); setOpen({ c, p: id })
+  }
   const tap = (c: Category) => {
     if (lock.current) return
-    if (p.scores[c] !== undefined) return setOpen({ c, p: p.id }) // Korrektur
-    if (strike) return put(c, 0, p.id)
-    const v = possible(c, z.rules)
-    if (v.length === 1) return put(c, v[0], p.id) // feste Punktzahl: ein Tipp genügt
-    fx.hold(); setOpen({ c, p: p.id })
+    const last = tapped.current
+    if (last?.c === c && last.p === p.id) {
+      if (p.scores[c] !== undefined) return // schon ausgefüllt: Doppeltippen streicht nichts
+      forget(); fx.hold(); setAsk({ c, p: p.id })
+      return
+    }
+    if (last) return // erster Tipp gilt: er darf nicht verloren gehen, nur weil gleich das nächste Feld kommt
+    const id = p.id
+    tapped.current = { c, p: id, t: setTimeout(() => { tapped.current = null; single.current(c, id) }, DOUBLE_MS) }
+  }
+  const strike = () => {
+    if (!ask) return
+    // Hat der Kumpel das Feld inzwischen ausgefüllt, bleibt sein Eintrag stehen
+    if (z.players.find((x) => x.id === ask.p)?.scores[ask.c] !== undefined) { setAsk(null); toast('Das Feld ist inzwischen ausgefüllt'); return }
+    put(ask.c, 0, ask.p)
   }
   const save = async () => {
     setBusy(true)
@@ -119,26 +143,34 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
     nav(`/zettel/${n.id}`, { replace: true })
   }
 
-  const tile = (c: Category) => {
+  const tile = (c: Category, g: Group, wide: boolean) => {
     const v = p.scores[c]
     const vals = possible(c, z.rules)
-    const up = UPPER.includes(c)
     const hot = flash?.c === c && flash.p === p.id
+    const gold = g.id === 'kniffel'
+    const state = v === undefined ? 'open' : v === 0 ? 'struck' : 'filled'
     return (
-      <motion.button key={c} type="button" whileTap={flash ? undefined : { scale: 0.95 }} onClick={() => tap(c)} data-testid={`z-${c}`} data-flash={hot ? '1' : undefined}
+      <motion.button key={c} type="button" whileTap={flash ? undefined : { scale: 0.95 }} onClick={() => tap(c)} data-testid={`z-${c}`} data-flash={hot ? '1' : undefined} data-state={state}
         animate={{ scale: hot ? [1, 1.06, 1] : 1 }}
         aria-label={`${k.labels[c]}${v !== undefined ? `: ${v === 0 ? 'gestrichen' : v}` : ''}`}
-        className={`h-12 rounded-xl px-3 flex items-center gap-1 text-left ${hot ? (v === 0 ? 'bg-loss text-white' : 'bg-gold text-night shadow-[0_0_24px_rgba(255,200,61,.6)]') : v !== undefined ? 'bg-black/25' : strike ? 'bg-loss/20 ring-1 ring-loss/60' : 'bg-hertha-light/35 ring-1 ring-white/20'}`}>
-        <span className={`flex-1 min-w-0 truncate font-bold ${up ? 'text-[15px]' : 'text-[13px]'} ${v !== undefined && !hot ? 'text-muted' : ''}`}>{k.labels[c]}{six && SHORT[c] && <span className={`ml-1.5 text-[11px] font-semibold ${hot ? 'opacity-60' : 'text-white/50'}`}>{SHORT[c]}</span>}</span>
-        <span className={`font-mono font-black text-lg ${hot ? '' : v === undefined ? 'text-white/30 text-sm' : v === 0 ? 'text-white/40' : c === 'kniffel' || c === 'kniffel5' ? 'text-gold' : 'text-white'}`}>
-          {v === undefined ? (vals.length === 1 ? vals[0] : '') : v === 0 ? '–' : v}
+        className={`relative overflow-hidden h-12 rounded-xl pl-4 pr-3 flex items-center gap-1 text-left ${wide ? 'col-span-2' : ''} ${hot ? (v === 0 ? 'bg-loss text-white' : 'bg-white text-navy shadow-[0_0_24px_rgba(255,255,255,.55)]') : v !== undefined ? 'bg-black/40' : `ring-1 ring-inset ${g.open}`}`}>
+        <span className={`absolute left-0 inset-y-0 w-1.5 ${state === 'struck' ? 'bg-loss/60' : g.bar}`} />
+        <span className={`flex-1 min-w-0 truncate leading-tight font-bold ${g.id === 'upper' ? 'text-[15px]' : 'text-[13px]'} ${hot || state === 'open' ? '' : state === 'struck' ? 'text-white/45 line-through' : 'text-white/75'}`}>{k.labels[c]}{six && SHORT[c] && <span className="block text-[10px] leading-tight font-semibold opacity-60">{SHORT[c]}</span>}</span>
+        <span className={`font-mono font-black ${v === undefined ? `text-sm ${gold ? 'opacity-60' : 'text-white/50'}` : hot ? 'text-lg' : v === 0 ? 'text-base text-loss' : `text-lg ${g.text}`}`}>
+          {v === undefined ? (vals.length === 1 ? vals[0] : '') : v === 0 ? '✕' : v}
         </span>
       </motion.button>
     )
   }
   // Das frische Feld bleibt trotz Filter stehen, bis der Nächste dran ist
   const show = (cs: Category[]) => cs.filter((c) => (flash?.c === c && flash.p === p.id) || inFilter(filter, p.scores[c] !== undefined))
-  const [up, low] = [show(UPPER), show(k.lower)]
+  const [upper, ...lower] = groupsOf(z.rules)
+  const block = (g: Group) => {
+    const cs = show(g.cats)
+    // Ungerade Anzahl: das letzte Feld geht über die ganze Breite, damit keine Lücke bleibt
+    return cs.length > 0 && <div key={g.id} className="grid grid-cols-2 gap-1.5" data-testid={`z-group-${g.id}`}>{cs.map((c, i) => tile(c, g, cs.length % 2 === 1 && i === cs.length - 1))}</div>
+  }
+  const nothing = !show(k.cats).length
 
   const oc = open?.c
   const op = open ? z.players.find((x) => x.id === open.p) : undefined
@@ -165,7 +197,7 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
       {/* Spieler: tippen = eintragen für */}
       <div className="px-3 pb-2 flex gap-2 overflow-x-auto no-scrollbar shrink-0">
         {z.players.map((x, i) => (
-          <button key={x.id} type="button" onClick={() => { if (!lock.current) setLook(x.id) }} data-testid={`z-player-${i}`} aria-pressed={i === cur}
+          <button key={x.id} type="button" onClick={() => { if (!lock.current && !tapped.current) setLook(x.id) }} data-testid={`z-player-${i}`} aria-pressed={i === cur}
             className={`flex-1 min-w-[84px] h-14 rounded-2xl px-2 text-center ${i === cur ? 'bg-white text-navy' : 'glass'}`}>
             <span className={`block text-[11px] font-bold truncate ${i === cur ? '' : 'text-muted'}`}>{x.name}</span>
             <span className="block font-mono font-black text-lg leading-none">{totals(x.scores, x.bonus, z.rules).total}</span>
@@ -173,20 +205,21 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
         ))}
       </div>
 
-      {/* Filter + Bonus bleiben immer stehen */}
-      <div className="px-3 pb-2 shrink-0 flex flex-col gap-2">
+      {/* Filter bleibt immer stehen */}
+      <div className="px-3 pb-2 shrink-0">
         <FilterBar value={filter} onChange={setFilter} prefix="z" />
-        <div className="flex items-center gap-2 px-1 text-xs font-bold text-muted" data-testid="z-bonus">
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3 pt-0.5 flex flex-col gap-3">
+        {block(upper)}
+        {/* Trennt oben und unten; bleibt beim Scrollen und bei jedem Filter sichtbar */}
+        <div className="sticky top-0 z-10 shrink-0 h-10 rounded-xl bg-night/90 border border-white/15 flex items-center gap-2 px-3 text-xs font-bold text-muted" data-testid="z-bonus">
           <span className="font-mono text-white">{t.upper}<span className="text-muted">/{k.threshold}</span></span>
           <div className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden"><div style={{ width: `${Math.min(100, (t.upper / k.threshold) * 100)}%` }} className={`h-full rounded-full transition-[width] ${t.bonus ? 'bg-win' : 'bg-hertha-light'}`} /></div>
           <span className={t.bonus ? 'text-win' : ''}>{t.bonus ? `Bonus +${k.bonus} ✓` : `noch ${k.threshold - t.upper} bis Bonus`}</span>
         </div>
-      </div>
-
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3 pt-0.5 flex flex-col gap-3">
-        {up.length > 0 && <div className="grid grid-cols-2 gap-1.5">{up.map(tile)}</div>}
-        {low.length > 0 && <div className="grid grid-cols-2 gap-1.5">{low.map(tile)}</div>}
-        {!up.length && !low.length && <div className="py-10 text-center text-muted font-semibold">{filter === 'open' ? 'Nichts mehr offen 🎉' : 'Noch nichts ausgefüllt'}</div>}
+        {lower.map(block)}
+        {nothing && <div className="py-10 text-center text-muted font-semibold">{filter === 'open' ? 'Nichts mehr offen 🎉' : 'Noch nichts ausgefüllt'}</div>}
         {canExtra(z, cur) && (
           <button type="button" onClick={() => { if (!lock.current) { store.change(z.id, (x) => extra(x, cur)); fx.kniffel() } }} data-testid="z-extra" className="h-12 shrink-0 rounded-xl border-2 border-gold/60 text-gold font-black">
             Noch ein Kniffel: +100{p.bonus ? ` (schon +${p.bonus})` : ''}
@@ -196,10 +229,10 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
 
       {/* Daumenzone */}
       <div className="shrink-0 px-3 pt-2 pb-safe flex gap-2">
-        <button type="button" disabled={!z.undo.length || !!flash} onClick={() => { store.change(z.id, undo); setLook(null); setStrike(false); fx.hold() }} data-testid="z-undo" className="flex-1 h-14 rounded-2xl glass font-black disabled:opacity-30">↩ Zurück</button>
+        <button type="button" disabled={!z.undo.length || !!flash} onClick={() => { if (tapped.current) return; store.change(z.id, undo); setLook(null); fx.hold() }} data-testid="z-undo" className="flex-1 h-14 rounded-2xl glass font-black disabled:opacity-30">↩ Zurück</button>
         {finished && !flash
           ? <button type="button" onClick={() => setResult(true)} data-testid="z-result" className="flex-1 h-14 rounded-2xl btn-gold font-black">Ergebnis 🏆</button>
-          : <button type="button" disabled={!!flash} onClick={() => setStrike(!strike)} data-testid="z-strike" aria-pressed={strike} className={`flex-1 h-14 rounded-2xl font-black disabled:opacity-30 ${strike ? 'bg-loss text-white' : 'glass'}`}>{strike ? 'Welches Feld?' : '✕ Streichen'}</button>}
+          : <span className="flex-1 grid place-items-center text-center text-[11px] font-semibold text-muted leading-snug">Tippen = eintragen<br />Doppeltippen = streichen</span>}
       </div>
 
       {/* Wert antippen oder eintippen */}
@@ -221,6 +254,15 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
             {op.scores[oc] !== undefined && <button type="button" onClick={() => put(oc, null, open.p)} data-testid="z-clear" className="flex-1 h-14 rounded-2xl bg-white/10 font-black">Feld leeren</button>}
           </div>
         </>}
+      </Sheet>
+
+      {/* Doppeltippen: erst nachfragen, dann streichen */}
+      <Sheet open={!!ask} onClose={() => setAsk(null)} title={ask ? `${k.labels[ask.c]} wirklich streichen?` : ''}>
+        <p className="text-sm text-muted mb-3">{z.players.find((x) => x.id === ask?.p)?.name} bekommt dort 0 Punkte.</p>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => setAsk(null)} data-testid="z-strike-no" className="flex-1 h-14 rounded-2xl bg-white/10 font-black">Abbrechen</button>
+          <button type="button" onClick={strike} data-testid="z-strike-yes" className="flex-1 h-14 rounded-2xl bg-loss text-white font-black">Streichen</button>
+        </div>
       </Sheet>
 
       <Sheet open={table} onClose={() => setTable(false)} title="Alle auf einen Blick"><ZettelTable z={z} turn={z.cur} me={me} /></Sheet>

@@ -3,6 +3,9 @@ import { Page } from '@playwright/test'
 import { phone, playTurn, register, uniq } from './helpers'
 
 /** Nach jedem Eintrag bleibt der Zettel etwa 1 Sekunde stehen */
+const strike = async (p: Page, c: string) => { await p.getByTestId(`z-${c}`).dblclick(); await p.getByTestId('z-strike-yes').click() }
+/** Feste Punktzahl: ein Tipp, dann warten bis der Eintrag steht und der Nächste dran ist */
+const fixed = async (p: Page, c: string) => { await p.getByTestId(`z-${c}`).click(); await expect(p.getByTestId(`z-${c}`)).toHaveAttribute('data-flash', '1'); await ready(p) }
 const ready = (p: Page) => expect(p.getByTestId('zettel')).toHaveAttribute('data-locked', '0')
 
 test('Zettel: feste Punkte mit einem Tipp, Rest mit zwei, Stand übersteht Neuladen', async ({ browser }) => {
@@ -83,14 +86,12 @@ test('Zettel mit Account: abschicken, Mitspieler bestätigt, zählt in der Stati
   await A.page.getByTestId('zettel-guest').fill('Oma')
   await A.page.getByTestId('zettel-add-guest').click()
   await A.page.getByTestId('zettel-start').click()
-  await A.page.getByTestId('z-largeStraight').click() // A führt mit 40
-  await ready(A.page)
+  await fixed(A.page, 'largeStraight') // A führt mit 40
   const cats = ['ones', 'twos', 'threes', 'fours', 'fives', 'sixes', 'threeKind', 'fourKind', 'fullHouse', 'smallStraight', 'largeStraight', 'kniffel', 'chance']
   for (const [i, open] of [cats.filter((c) => c !== 'largeStraight'), cats, cats].entries()) {
     for (const c of open) {
       await A.page.getByTestId(`z-player-${i}`).click()
-      await A.page.getByTestId('z-strike').click()
-      await A.page.getByTestId(`z-${c}`).click()
+      await strike(A.page, c)
       await ready(A.page)
     }
   }
@@ -132,11 +133,30 @@ test('6er-Zettel: neue Felder, Tastenfeld, Filter, Tabelle, mehrere Zettel', asy
   await expect(p.getByTestId('z-player-0')).toContainText('17')
   await expect(p.getByTestId('z-player-0')).toHaveAttribute('aria-pressed', 'true')
   await expect(p.getByTestId('z-player-1')).toHaveAttribute('aria-pressed', 'true')
-  await p.getByTestId('z-strike').click()
-  await p.getByTestId('z-villa').click()
+  // Streichen: kein Knopf mehr, Doppeltippen fragt nach, Abbrechen ändert nichts
+  await expect(p.getByTestId('z-strike')).toHaveCount(0)
+  await expect(p.getByTestId('z-undo')).toBeVisible()
+  await p.getByTestId('z-villa').dblclick()
+  await expect(p.getByRole('dialog')).toContainText('Zwei Drillinge wirklich streichen?')
+  await p.getByTestId('z-strike-no').click()
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await expect(p.getByTestId('z-villa')).toHaveAttribute('data-state', 'open')
+  await expect(p.getByTestId('z-player-1')).toHaveAttribute('aria-pressed', 'true')
+  await strike(p, 'villa')
   await expect(p.getByTestId('z-villa')).toHaveAttribute('data-flash', '1')
   await ready(p)
   await expect(p.getByTestId('z-player-0')).toHaveAttribute('aria-pressed', 'true')
+  // Doppeltippen auf ein ausgefülltes Feld öffnet nur die Korrektur
+  await p.getByTestId('z-threeKind').dblclick()
+  await expect(p.getByTestId('z-clear')).toBeVisible()
+  await expect(p.getByTestId('z-strike-yes')).toHaveCount(0)
+  await p.getByTestId('sheet-close').click()
+  await expect(p.getByTestId('z-under10')).toContainText('10 oder weniger')
+  await expect(p.getByTestId('z-threeKind')).toHaveAttribute('data-state', 'filled')
+  // Balken sitzt direkt unter den Sechsern und vor dem unteren Teil
+  const y = async (t: string) => (await p.getByTestId(t).boundingBox())!.y
+  expect(await y('z-bonus')).toBeGreaterThan(await y('z-sixes'))
+  expect(await y('z-bonus')).toBeLessThan(await y('z-twoPairs'))
   // Filter, Bonus immer da
   await p.getByTestId('z-filter-open').click()
   await expect(p.getByTestId('z-threeKind')).toHaveCount(0)
@@ -221,8 +241,10 @@ test('Laufender Zettel: Kumpel aus der Freundesliste übernimmt den Gast', async
   await A.page.getByTestId('zettel-guest').fill('Gast')
   await A.page.getByTestId('zettel-add-guest').click()
   await A.page.getByTestId('zettel-start').click()
-  await A.page.getByTestId('z-fullHouse').click(); await ready(A.page)
-  await A.page.getByTestId('z-kniffel').click(); await ready(A.page)
+  // Schnell hintereinander getippt: der erste Eintrag zählt, der zweite Tipp verfällt
+  await A.page.getByTestId('z-fullHouse').click(); await A.page.getByTestId('z-smallStraight').click()
+  await expect(A.page.getByTestId('z-player-0')).toContainText('25'); await ready(A.page)
+  await fixed(A.page, 'kniffel')
   await A.page.getByTestId('z-menu').click()
   await A.page.getByTestId(`z-invite-${nB}`).click()
   await A.page.getByTestId('z-invite-as-Gast').click()

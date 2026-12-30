@@ -1,6 +1,7 @@
 import { ReactNode, useState } from 'react'
-import { Category, UPPER, kit, totals } from '../../lib/scoring'
+import { Category, kit, totals } from '../../lib/scoring'
 import { Filter, Zettel, inFilter, rangeText } from '../../lib/zettel'
+import { Group, groupsOf } from './groups'
 import { fx } from '../../lib/fx'
 
 const FILTERS: { k: Filter; t: string }[] = [{ k: 'all', t: 'Alle' }, { k: 'open', t: 'Offen' }, { k: 'done', t: 'Erledigt' }]
@@ -47,25 +48,26 @@ export function ZettelTable({ z, turn, me }: { z: Zettel; turn: number; me: stri
   const best = Math.max(...sums.map((s) => s.total))
   // Zeile erledigt = alle Spieler haben das Feld ausgefüllt oder gestrichen
   const show = (cs: Category[]) => cs.filter((c) => inFilter(filter, z.players.every((p) => p.scores[c] !== undefined)))
-  const [up, low] = [show(UPPER), show(k.lower)]
+  const [upper, ...lower] = groupsOf(z.rules)
+  const nothing = !show(k.cats).length
   const cols = z.players.length + 1
   const stick = 'sticky left-0 z-10 bg-[#04193a]'
 
-  const cell = (v: number | undefined) =>
+  const cell = (v: number | undefined, g: Group) =>
     v === undefined ? <span className="grid place-items-center h-9 rounded-lg border border-dashed border-white/20 text-white/25" data-state="open">·</span>
       : v === 0 ? <span className="grid place-items-center h-9 rounded-lg bg-loss/15 text-loss font-black" data-state="struck">✕</span>
-      : <span className="grid place-items-center h-9 rounded-lg bg-hertha-light/35 text-white font-black" data-state="filled">{v}</span>
-  const rows = (cs: Category[]) => cs.map((c) => (
+      : <span className={`grid place-items-center h-9 rounded-lg text-white font-black ${g.cell}`} data-state="filled">{v}</span>
+  const rows = (g: Group) => show(g.cats).map((c) => (
     <tr key={c} data-testid={`t-row-${c}`}>
-      <th scope="row" className={`${stick} text-left font-semibold text-[13px] leading-tight pr-2`}>{k.labels[c]}</th>
-      {z.players.map((p) => <td key={p.id} className="px-0.5 py-0.5">{cell(p.scores[c])}</td>)}
+      <th scope="row" className={`${stick} text-left font-semibold text-[13px] leading-tight pr-2 pl-3`}><span className={`absolute left-0 inset-y-1 w-1.5 rounded-full ${g.bar}`} />{k.labels[c]}</th>
+      {z.players.map((p) => <td key={p.id} className="px-0.5 py-0.5">{cell(p.scores[c], g)}</td>)}
     </tr>
   ))
   const head = (t: string) => <tr><th colSpan={cols} className="text-left pt-3 pb-1"><span className="sticky left-0 text-[11px] font-black tracking-[.2em] text-cyan">{t}</span></th></tr>
-  const band = (label: ReactNode, vals: ReactNode[], cls: string, id: string) => (
+  const band = (label: ReactNode, vals: ReactNode[], cls: string, id: string, pin = false) => (
     <tr data-testid={id}>
-      <th scope="row" className={`${stick} text-left text-[13px] font-black py-1 pr-2`}>{label}</th>
-      {vals.map((v, i) => <td key={z.players[i].id} className="px-0.5 py-1 bg-[#04193a]"><span className={`grid place-items-center min-h-10 rounded-lg px-1 text-center leading-tight ${cls}`}>{v}</span></td>)}
+      <th scope="row" className={`${stick} ${pin ? 'top-[58px] bottom-[54px] z-[15]' : ''} text-left text-[13px] font-black py-1 pr-2`}>{label}</th>
+      {vals.map((v, i) => <td key={z.players[i].id} className={`px-0.5 py-1 bg-[#04193a] ${pin ? 'sticky top-[58px] bottom-[54px] z-[12]' : ''}`}><span className={`grid place-items-center min-h-10 rounded-lg px-1 text-center leading-tight ${cls}`}>{v}</span></td>)}
     </tr>
   )
 
@@ -91,24 +93,25 @@ export function ZettelTable({ z, turn, me }: { z: Zettel; turn: number; me: stri
           </thead>
           <tbody className="font-mono [&_th]:font-sans">
             {head('OBEN')}
-            {rows(up)}
+            {rows(upper)}
             {band('Summe oben', sums.map((s) => s.upper), 'bg-white/10 font-black', 't-upper')}
-            {head('UNTEN')}
-            {rows(low)}
-            {z.rules.extraBonus && z.players.some((p) => p.bonus > 0) && band('Extra-Kniffel', sums.map((s) => (s.kniffelBonus ? `+${s.kniffelBonus}` : '–')), 'bg-gold/15 text-gold font-black', 't-extra')}
-            {!up.length && !low.length && <tr><td colSpan={cols} className="py-4 text-center text-muted font-sans">{filter === 'open' ? 'Nichts mehr offen 🎉' : 'Noch keine Zeile ist bei allen ausgefüllt'}</td></tr>}
-          </tbody>
-          {/* Bonus und Gesamt bleiben immer im Blick, egal welcher Filter */}
-          <tfoot className="sticky bottom-0 z-20 font-mono [&_th]:font-sans">
+            {/* Bonus trennt oben und unten und bleibt beim Scrollen im Blick */}
             {band(<>Bonus <span className="block text-[10px] font-semibold text-muted">+{k.bonus} ab {k.threshold}</span></>, sums.map((s) => (s.bonus
               ? <span className="font-black">+{s.bonus}</span>
-              : <span className="font-bold"><span className="block text-[9px] font-sans leading-none">noch</span>{k.threshold - s.upper}</span>)), 'bg-gold/15 text-gold', 't-bonus')}
+              : <span className="font-bold"><span className="block text-[9px] font-sans leading-none">noch</span>{k.threshold - s.upper}</span>)), 'bg-gold/15 text-gold', 't-bonus', true)}
+            {head('UNTEN')}
+            {lower.map(rows)}
+            {z.rules.extraBonus && z.players.some((p) => p.bonus > 0) && band('Extra-Kniffel', sums.map((s) => (s.kniffelBonus ? `+${s.kniffelBonus}` : '–')), 'bg-gold/15 text-gold font-black', 't-extra')}
+            {nothing && <tr><td colSpan={cols} className="py-4 text-center text-muted font-sans">{filter === 'open' ? 'Nichts mehr offen 🎉' : 'Noch keine Zeile ist bei allen ausgefüllt'}</td></tr>}
+          </tbody>
+          
+          <tfoot className="sticky bottom-0 z-20 font-mono [&_th]:font-sans">
             {band('Gesamt', sums.map((s) => <span className="text-lg">{s.total}</span>), 'btn-white font-black', 't-total')}
           </tfoot>
         </table>
       </div>
       <div className="flex justify-center gap-4 py-2 text-[11px] font-semibold text-muted">
-        <span><span className="inline-block w-3 h-3 rounded bg-hertha-light/60 align-[-2px] mr-1" />eingetragen</span>
+        <span><span className="inline-block w-3 h-3 rounded bg-hertha-light/60 align-[-2px] mr-1" />eingetragen (Farbe = Feldart)</span>
         <span><span className="text-loss font-black mr-1">✕</span>gestrichen</span>
         <span><span className="inline-block w-3 h-3 rounded border border-dashed border-white/40 align-[-2px] mr-1" />offen</span>
       </div>
