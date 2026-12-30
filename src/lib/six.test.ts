@@ -1,17 +1,35 @@
 import { describe, expect, it } from 'vitest'
 import vectors from './vectors6.json'
+import vectors2 from './vectors6v2.json'
 import { botHold, botPick, botShouldStop } from './bot'
-import { Category, Scores, SIX_RULES, DEFAULT_RULES, isComplete, kit, potentials, scoreForSix, totals } from './scoring'
+import { Category, Scores, SIX_RULES, DEFAULT_RULES, isComplete, kit, potentials, scoreForSix, scoreForSix2, totals, Rules } from './scoring'
 import { isNewGame } from '../pages/match/types'
-import { allDone, canExtra, enter, extra, newZettel, possible, undo } from './zettel'
+import { ZRow, Zettel, allDone, applyOp, canExtra, enter, extra, inFilter, mergeRow, newZettel, possible, rangeText, undo } from './zettel'
+import { readStore } from './zettelStore'
+
+const OLD_SIX: Rules = { extraBonus: false, joker: false, variant: 'six' }
+const span = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i)
 
 describe('6er-Kniffel', () => {
   for (const v of vectors) it(`${v.dice.join('')} → ${v.cat} = ${v.expected}`, () => expect(scoreForSix(v.dice, v.cat as Category)).toBe(v.expected))
-  it('23 Felder, Bonus 100 ab 84', () => {
-    expect(kit(SIX_RULES).cats).toHaveLength(23)
+  for (const v of vectors2) it(`v2 ${v.dice.join('')} → ${v.cat} = ${v.expected}`, () => expect(scoreForSix2(v.dice, v.cat as Category)).toBe(v.expected))
+  it('alte Partien: 23 Felder, Bonus 100 ab 84', () => {
+    expect(kit(OLD_SIX).cats).toHaveLength(23)
     const s: Scores = { ones: 4, twos: 8, threes: 12, fours: 16, fives: 20, sixes: 24 }
-    expect(totals(s, 0, SIX_RULES).total).toBe(184)
-    expect(totals({ ...s, ones: 3 }, 0, SIX_RULES).bonus).toBe(0)
+    expect(totals(s, 0, OLD_SIX).total).toBe(184)
+    expect(totals({ ...s, ones: 3 }, 0, OLD_SIX).bonus).toBe(0)
+  })
+  it('neue Partien: 22 Felder ohne Ein Paar und Fünferpasch, Bonus ab 73', () => {
+    const k = kit(SIX_RULES)
+    expect(k.cats).toHaveLength(22)
+    expect(k.cats).not.toContain('onePair')
+    expect(k.cats).not.toContain('fiveKind')
+    expect(k.lower.indexOf('superChance')).toBe(k.lower.indexOf('chance') + 1)
+    expect([k.labels.fullStraight, k.labels.tower, k.labels.villa]).toEqual(['Autobahn', 'Großes Full House', 'Zwei Drillinge'])
+    for (const c of k.cats) { expect(k.labels[c]).toBeTruthy(); expect(k.hints[c]).toBeTruthy() }
+    const s: Scores = { ones: 3, twos: 10, fives: 30, sixes: 30 }
+    expect(totals(s, 0, SIX_RULES).bonus).toBe(100)
+    expect(totals({ ...s, ones: 2 }, 0, SIX_RULES).bonus).toBe(0)
   })
   it('Bot spielt ein volles Spiel ordentlich', () => {
     let sum = 0
@@ -35,11 +53,65 @@ describe('Zettel', () => {
   it('kennt die möglichen Punktzahlen', () => {
     expect(possible('fullHouse', DEFAULT_RULES)).toEqual([25])
     expect(possible('sixes', DEFAULT_RULES)).toEqual([6, 12, 18, 24, 30])
-    expect(possible('threeKind', SIX_RULES)).toEqual([3, 6, 9, 12, 15, 18])
+    expect(possible('threeKind', OLD_SIX)).toEqual([3, 6, 9, 12, 15, 18])
+    expect(possible('threeKind', SIX_RULES)).toEqual(span(6, 36))
+    expect(possible('fourKind', SIX_RULES)).toEqual(span(6, 36))
+    expect(possible('twoPairs', SIX_RULES)).toEqual(span(8, 34))
+    expect(possible('superChance', SIX_RULES)).toEqual(span(6, 36).map((v) => v * 2))
+    expect([possible('threePairs', SIX_RULES), possible('tower', SIX_RULES), possible('villa', SIX_RULES)]).toEqual([[35], [40], [45]])
     expect(possible('kniffel', SIX_RULES)).toEqual([106, 112, 118, 124, 130, 136])
     expect(possible('under10', SIX_RULES)).toEqual([40])
     expect(possible('kniffel5', SIX_RULES)).toEqual([50])
     expect(possible('chance', DEFAULT_RULES)).toHaveLength(26)
+  })
+  it('Hilfetext fürs Tastenfeld', () => {
+    expect(rangeText(possible('threeKind', SIX_RULES))).toBe('6 bis 36')
+    expect(rangeText(possible('superChance', SIX_RULES))).toBe('12 bis 72 in 2er-Schritten')
+  })
+  it('Superchance wird genau so gespeichert wie eingetragen', () => {
+    const z = enter(newZettel(true, false, [{ id: 'a', name: 'A', guest: false }]), 'superChance', 44)
+    expect(z.players[0].scores.superChance).toBe(44)
+    expect(totals(z.players[0].scores, 0, z.rules).total).toBe(44)
+  })
+  it('Filter: gestrichen zählt als erledigt', () => {
+    expect(['all', 'open', 'done'].map((f) => [inFilter(f as 'all', true), inFilter(f as 'all', false)])).toEqual([[true, true], [false, true], [true, false]])
+  })
+  it('übernimmt den einen Zettel aus der alten App ohne Verlust', () => {
+    const old = { id: 'x', rules: OLD_SIX, cur: 1, startedAt: '', undo: [], players: [{ id: 'a', name: 'A', guest: false, scores: { onePair: 12 }, bonus: 0 }, { id: 'g', name: 'Oma', guest: true, scores: {}, bonus: 0 }] }
+    const m = new Map([['kniffel-zettel', JSON.stringify(old)]])
+    const s = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v) }, removeItem: (k: string) => { m.delete(k) } }
+    expect(readStore(s)).toEqual([old])
+    expect(m.has('kniffel-zettel')).toBe(false)
+    expect(readStore(s)).toEqual([old])
+    expect(kit(readStore(s)[0].rules).cats).toContain('onePair')
+  })
+  describe('geteilt', () => {
+    const mk = () => newZettel(false, true, [{ id: 'a', name: 'A', guest: false }, { id: 'b', name: 'B', guest: false }])
+    const row = (z: Zettel, rev: number): ZRow => ({ id: z.id, owner: 'a', name: '', rules: z.rules, players: z.players, cur: z.cur, status: 'open', rev, started_at: '' })
+    it('eigene ungesendete Einträge bleiben über dem Stand vom Server', () => {
+      const z0: Zettel = { ...mk(), fresh: false, rev: 1 }
+      const mine = enter(z0, 'chance', 20)
+      expect(mine.pending).toHaveLength(1)
+      const server = applyOp(z0, { p: 'b', c: 'sixes', v: 18 })
+      const m = mergeRow(mine, row(server, 2))
+      expect(m.players.map((p) => p.scores)).toEqual([{ chance: 20 }, { sixes: 18 }])
+      expect(mergeRow({ ...m, rev: 5 }, row(z0, 3)).players[0].scores).toEqual({ chance: 20 }) // veraltete Antwort
+    })
+    it('doppelt angewendet ändert nichts', () => {
+      const z = enter(mk(), 'chance', 20)
+      expect(applyOp(z, z.pending![0])).toMatchObject({ cur: 1, players: z.players })
+    })
+    it('Zurück überschreibt nicht, was der Kumpel geändert hat', () => {
+      const z = enter(enter(mk(), 'chance', 20), 'sixes', 18)
+      const later = applyOp(z, { p: 'b', c: 'sixes', v: 24 })
+      const u = undo(later)
+      expect(u.players[1].scores.sixes).toBe(24)
+      expect(u.players[0].scores.chance).toBeUndefined()
+    })
+    it('nur mit Gästen bleibt der Zettel lokal', () => {
+      expect(newZettel(false, true, [{ id: 'a', name: 'A', guest: false }, { id: 'g', name: 'G', guest: true }]).shared).toBeUndefined()
+      expect(mk().shared).toBe(true)
+    })
   })
   const start = () => newZettel(false, true, [{ id: 'a', name: 'A', guest: false }, { id: 'g', name: 'Oma', guest: true }])
   it('nach dem Eintragen ist der Nächste dran, Korrektur bleibt stehen', () => {

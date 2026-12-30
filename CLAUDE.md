@@ -39,9 +39,14 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
 
 ## Wo was liegt
 - Kniffel: `src/pages/OnlineGame.tsx`, `LocalGame.tsx`, `components/GameView.tsx`, `lib/scoring.ts`, `lib/bot.ts`
-- 6er-Kniffel: `rules.variant = 'six'`, alle Unterschiede über `kit(rules)` in `lib/scoring.ts` (SQL: `kniffel_cats`, `kniffel6_score`, Stand Migration 0018; Regeln: yatzy.com/de/regeln#six-dice + Unter 10, Über 33, Kniffel), Vektoren `lib/vectors6.json`
-- Zettel (am Tisch würfeln, am Handy eintragen): `src/pages/Zettel.tsx`, `lib/zettel.ts`; Stand nur lokal, Wertung am Ende per `paper_submit`/`paper_answer` (Migration 0017)
-- `src/lib/server.ts`: Schalter `SERVER_17` (Migration 0017 ist seit 26.12.2026 live, daher `true`)
+- 6er-Kniffel: `rules.variant = 'six'`, alle Unterschiede über `kit(rules)` in `lib/scoring.ts`. **Regel-Version** `rules.v`: `2` = aktuell (22 Felder, Bonus ab 73,
+  SQL `kniffel6_score2`, Migration 0020, Vektoren `lib/vectors6v2.json`), ohne `v` = alte Partien (23 Felder, ab 84, `kniffel6_score`, `lib/vectors6.json`).
+  Alte Regeln nie ändern oder löschen, gespeicherte Spiele brauchen sie. Neue Regeländerung = neue Version.
+- Zettel (am Tisch würfeln, am Handy eintragen): `src/pages/zettel/` (`ZettelPage` Übersicht, `Setup`, `Board` Eintragen, `parts` Filter/Tastenfeld/Tabelle),
+  Logik `lib/zettel.ts`, Speicher + Abgleich `lib/zettelStore.ts`. Mehrere gleichzeitig. Nur mit Gästen: bleibt auf dem Handy, Wertung per `paper_submit`.
+  Mit Accounts: geteilt über Tabelle `zettel` (Migration 0021), Änderungen feldweise per `zettel_ops` (`applyOp` = Spiegel in TS), offline gesammelt in `pending`,
+  Abschluss per `zettel_finish`, bestätigt wird wie immer mit `paper_answer`
+- Eingabe am Zettel (Knöpfe/Tastenfeld): Einstellung im Profil, liegt in `localStorage`
 - Push: Trigger auf `games`/`matches` → `push_notify` → pg_net → Edge Function `supabase/functions/push` (Migration 0019; Texte in `push_say`),
   Handy-Seite `src/lib/push.ts`, `components/PushSettings.tsx`, `public/sw.js`. Wer online ist (`seen_ping`), bekommt nichts; `push_tick` (pg_cron, jede Minute) holt nach.
   Die Edge Function wird **nicht** von GitHub Actions ausgerollt: `POST /v1/projects/{ref}/functions/deploy?slug=push` (Management-API, `verify_jwt: false`).
@@ -51,7 +56,7 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
 - Spielesaal: `src/pages/match/` (`types.ts` = Spiel-Registry `GAMES`, `NewMatch.tsx`, `MatchPage.tsx`, je Spiel eine Komponente),
   Fundament in `supabase/migrations/0011_matches_ships.sql`
 - Casino: `src/pages/casino/`, Shop: `src/pages/Shop.tsx` + Tabelle `shop_items`, Statistik: `src/pages/Stats.tsx`
-- Pläne: `PLAN.md`, `docs/PLAN-neue-spiele.md`, Steckbriefe neuer Spiele in `docs/spiele/`
+- Pläne: `PLAN.md`, `docs/PLAN-neue-spiele.md`, `docs/VORSCHLAG-turniermodus.md` (wartet auf Go), Steckbriefe neuer Spiele in `docs/spiele/`
 
 ## Neue Spiele
 Immer über den Skill **`/neues-spiel`** (`.claude/skills/neues-spiel/`).

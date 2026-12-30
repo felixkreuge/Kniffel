@@ -5,6 +5,7 @@ export type Category =
   | 'threeKind' | 'fourKind' | 'fullHouse' | 'smallStraight' | 'largeStraight' | 'kniffel' | 'chance'
   // nur 6er-Kniffel
   | 'onePair' | 'twoPairs' | 'threePairs' | 'fiveKind' | 'fullStraight' | 'villa' | 'tower' | 'under10' | 'over33' | 'kniffel5'
+  | 'superChance'
 
 export const UPPER: Category[] = ['ones', 'twos', 'threes', 'fours', 'fives', 'sixes']
 export const LOWER: Category[] = ['threeKind', 'fourKind', 'fullHouse', 'smallStraight', 'largeStraight', 'kniffel', 'chance']
@@ -28,11 +29,14 @@ export interface Rules {
   extraBonus: boolean
   /** Weiterer Kniffel zählt als Joker für Full House / Straßen (volle Punkte) */
   joker: boolean
-  /** 'six' = 6er-Kniffel mit 6 Würfeln (Regeln: yatzy.com/de/regeln#six-dice + unsere Felder unter 10, über 33 und Kniffel), sonst klassisch */
+  /** 'six' = 6er-Kniffel mit 6 Würfeln, sonst klassisch */
   variant?: 'six'
+  /** Regel-Version vom 6er: 2 = aktuell (22 Felder, Bonus ab 73). Ohne = Partien von vor dem 30.12.2026, laufen mit den alten Regeln weiter */
+  v?: 2
 }
+export type RuleKind = Pick<Rules, 'variant' | 'v'>
 export const DEFAULT_RULES: Rules = { extraBonus: true, joker: true }
-export const SIX_RULES: Rules = { extraBonus: false, joker: false, variant: 'six' }
+export const SIX_RULES: Rules = { extraBonus: false, joker: false, variant: 'six', v: 2 }
 
 export type Scores = Partial<Record<Category, number>>
 
@@ -58,7 +62,9 @@ function hasRun(d: number[], len: number) {
   return false
 }
 
-const LOWER_SIX: Category[] = ['onePair', 'twoPairs', 'threePairs', 'threeKind', 'fourKind', 'fiveKind',
+const LOWER_SIX: Category[] = ['twoPairs', 'threePairs', 'threeKind', 'fourKind', 'fullHouse', 'tower', 'villa',
+  'smallStraight', 'largeStraight', 'fullStraight', 'chance', 'superChance', 'under10', 'over33', 'kniffel5', 'kniffel']
+const LOWER_SIX_OLD: Category[] = ['onePair', 'twoPairs', 'threePairs', 'threeKind', 'fourKind', 'fiveKind',
   'smallStraight', 'largeStraight', 'fullStraight', 'fullHouse', 'villa', 'tower', 'chance', 'under10', 'over33', 'kniffel5', 'kniffel']
 
 export interface Kit {
@@ -71,24 +77,31 @@ export interface Kit {
   hints: Partial<Record<Category, string>>
 }
 const CLASSIC: Kit = { dice: 5, cats: CATEGORIES, lower: LOWER, threshold: UPPER_BONUS_THRESHOLD, bonus: UPPER_BONUS, labels: LABELS, hints: HINTS }
-const SIX: Kit = {
-  dice: 6, cats: [...UPPER, ...LOWER_SIX], lower: LOWER_SIX, threshold: 84, bonus: 100,
-  labels: { ...LABELS, onePair: 'Ein Paar', twoPairs: 'Zwei Paare', threePairs: 'Drei Paare', fiveKind: 'Fünferpasch',
-    fullStraight: 'Volle Straße', villa: 'Zwei Dreier', tower: 'Vier und zwei',
-    under10: 'Unter 10', over33: 'Über 33', kniffel5: 'Kniffel', kniffel: '6er-Kniffel' },
+const SIX_LABELS: Kit['labels'] = { ...LABELS, onePair: 'Ein Paar', twoPairs: 'Zwei Paare', threePairs: 'Drei Paare', fiveKind: 'Fünferpasch',
+  fullStraight: 'Autobahn', villa: 'Zwei Drillinge', tower: 'Großes Full House',
+  under10: 'Unter 10', over33: 'Über 33', kniffel5: 'Kniffel', kniffel: '6er-Kniffel' }
+/** Alte 6er-Regeln, nur noch für bereits begonnene Partien und Zettel */
+const SIX_OLD: Kit = {
+  dice: 6, cats: [...UPPER, ...LOWER_SIX_OLD], lower: LOWER_SIX_OLD, threshold: 84, bonus: 100, labels: SIX_LABELS,
   hints: { ...HINTS, onePair: 'höchstes Paar · Summe der 2', twoPairs: '2 + 2 · Summe der 4', threePairs: '2 + 2 + 2 · Summe aller',
     threeKind: '3 gleiche · Summe der 3', fourKind: '4 gleiche · Summe der 4', fiveKind: '5 gleiche · Summe der 5',
     smallStraight: '1-2-3-4-5 · 15', largeStraight: '2-3-4-5-6 · 20', fullStraight: '1-2-3-4-5-6 · 21',
-    fullHouse: '3 + 2 · Summe der 5', villa: '3 + 3 · Summe aller', tower: '4 + 2 · Summe aller', 
+    fullHouse: '3 + 2 · Summe der 5', villa: '3 + 3 · Summe aller', tower: '4 + 2 · Summe aller',
     under10: 'alle zusammen höchstens 9 · 40', over33: 'alle zusammen mindestens 34 · 40',
     kniffel5: '5 gleiche · 50', kniffel: '6 gleiche · Summe aller + 100' },
 }
+const SIX: Kit = {
+  dice: 6, cats: [...UPPER, ...LOWER_SIX], lower: LOWER_SIX, threshold: 73, bonus: 100,
+  labels: { ...SIX_LABELS, superChance: 'Superchance', over33: '33 oder mehr' },
+  hints: { ...SIX_OLD.hints, twoPairs: '2 + 2 · Summe aller', threePairs: '2 + 2 + 2 · 35', threeKind: '3 gleiche · Summe aller', fourKind: '4 gleiche · Summe aller',
+    tower: '4 + 2 · 40', villa: '3 + 3 · 45', superChance: 'Summe aller × 2', under10: 'alle zusammen höchstens 10 · 40', over33: 'alle zusammen mindestens 33 · 40' },
+}
 /** Alles, was sich zwischen klassischem und 6er-Kniffel unterscheidet */
-export const kit = (r?: Pick<Rules, 'variant'> | null): Kit => (r?.variant === 'six' ? SIX : CLASSIC)
-export const noHold = (r?: Pick<Rules, 'variant'> | null): boolean[] => Array(kit(r).dice).fill(false)
-export const noDice = (r?: Pick<Rules, 'variant'> | null): number[] => Array(kit(r).dice).fill(0)
+export const kit = (r?: RuleKind | null): Kit => (r?.variant !== 'six' ? CLASSIC : r.v === 2 ? SIX : SIX_OLD)
+export const noHold = (r?: RuleKind | null): boolean[] => Array(kit(r).dice).fill(false)
+export const noDice = (r?: RuleKind | null): number[] => Array(kit(r).dice).fill(0)
 
-/** Punkte im 6er-Kniffel. Wird 1:1 in SQL (kniffel6_score) gespiegelt. */
+/** Punkte im 6er-Kniffel nach den alten Regeln. Wird 1:1 in SQL (kniffel6_score) gespiegelt. */
 export function scoreForSix(dice: number[], cat: Category): number {
   if (dice.length !== 6 || dice.some((v) => v < 1 || v > 6)) return 0
   const c = counts(dice)
@@ -124,6 +137,25 @@ export function scoreForSix(dice: number[], cat: Category): number {
   return 0
 }
 
+/** Punkte im 6er-Kniffel (aktuelle Regeln, v = 2). Wird 1:1 in SQL (kniffel6_score2) gespiegelt. */
+export function scoreForSix2(dice: number[], cat: Category): number {
+  const old = scoreForSix(dice, cat)
+  if (dice.length !== 6 || dice.some((v) => v < 1 || v > 6)) return 0
+  const max = Math.max(...counts(dice))
+  switch (cat) {
+    case 'twoPairs': return old ? sum(dice) : 0
+    case 'threeKind': return max >= 3 ? sum(dice) : 0
+    case 'fourKind': return max >= 4 ? sum(dice) : 0
+    case 'threePairs': return old ? 35 : 0
+    case 'tower': return old ? 40 : 0
+    case 'villa': return old ? 45 : 0
+    case 'superChance': return sum(dice) * 2
+    case 'under10': return sum(dice) <= 10 ? 40 : 0
+    case 'over33': return sum(dice) >= 33 ? 40 : 0
+  }
+  return old
+}
+
 /** Joker aktiv? = Kniffel gewürfelt, Kniffel-Feld schon belegt, Joker-Regel an */
 export function jokerActive(dice: number[], scores: Scores, rules: Rules) {
   return rules.joker && isKniffel(dice) && scores.kniffel !== undefined
@@ -155,7 +187,7 @@ export function extraBonusFor(dice: number[], scores: Scores, rules: Rules) {
 
 /** Punkte nach den Regeln der Partie (klassisch oder 6er) */
 export const pointsFor = (dice: number[], cat: Category, rules: Rules, joker = false) =>
-  rules.variant === 'six' ? scoreForSix(dice, cat) : scoreFor(dice, cat, joker)
+  rules.variant !== 'six' ? scoreFor(dice, cat, joker) : rules.v === 2 ? scoreForSix2(dice, cat) : scoreForSix(dice, cat)
 
 export function potentials(dice: number[], scores: Scores, rules: Rules): Partial<Record<Category, number>> {
   const j = jokerActive(dice, scores, rules)
@@ -164,7 +196,7 @@ export function potentials(dice: number[], scores: Scores, rules: Rules): Partia
   return out
 }
 
-export function totals(scores: Scores, kniffelBonus = 0, rules?: Pick<Rules, 'variant'>) {
+export function totals(scores: Scores, kniffelBonus = 0, rules?: RuleKind) {
   const k = kit(rules)
   const upper = UPPER.reduce((a, c) => a + (scores[c] ?? 0), 0)
   const bonus = upper >= k.threshold ? k.bonus : 0
@@ -172,7 +204,7 @@ export function totals(scores: Scores, kniffelBonus = 0, rules?: Pick<Rules, 'va
   return { upper, bonus, lower, kniffelBonus, total: upper + bonus + lower + kniffelBonus }
 }
 
-export const isComplete = (scores: Scores, rules?: Pick<Rules, 'variant'>) => kit(rules).cats.every((c) => scores[c] !== undefined)
+export const isComplete = (scores: Scores, rules?: RuleKind) => kit(rules).cats.every((c) => scores[c] !== undefined)
 
 /** Beste offene Kategorie (für Vorschlag / Bot). */
 export function bestCategory(dice: number[], scores: Scores, rules: Rules): Category | null {

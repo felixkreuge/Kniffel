@@ -53,10 +53,14 @@ const PAR: Partial<Record<Category, number>> = {
   smallStraight: 9, largeStraight: 12, fullStraight: 8, fullHouse: 16, villa: 9, tower: 9, chance: 23, kniffel: 8,
   under10: 9, over33: 9, kniffel5: 15,
 }
+/** Regeln v2: Pasch und Zwei Paare zählen alle Würfel, feste Werte sind höher, Superchance doppelt */
+const PAR2: Partial<Record<Category, number>> = {
+  ...PAR, twoPairs: 24, threePairs: 18, threeKind: 24, fourKind: 17, tower: 16, villa: 16, superChance: 48, under10: 10, over33: 10,
+}
 function sixBest(dice: number[], scores: Scores, rules: Rules): { cat: Category; val: number } {
   let best: { cat: Category; val: number } | null = null
   for (const [cat, pts] of Object.entries(potentials(dice, scores, rules)) as [Category, number][]) {
-    const val = pts - (PAR[cat] ?? 0)
+    const val = pts - ((rules.v === 2 ? PAR2 : PAR)[cat] ?? 0)
     if (!best || val > best.val) best = { cat, val }
   }
   return best!

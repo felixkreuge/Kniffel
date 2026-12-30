@@ -5,14 +5,16 @@ import { useAuth } from '../../lib/auth'
 import { errText, supabase } from '../../lib/supabase'
 import { Sheet, Toggle, useToast } from '../../components/ui'
 import { DEFAULT_RULES, Rules, SIX_RULES } from '../../lib/scoring'
-import { SERVER_17 } from '../../lib/server'
 import type { Profile } from '../../lib/types'
 import { Mate, loadMates } from '../../lib/friends'
 import { OnlineDot } from '../../components/Friends'
+import type { ZettelStart } from '../zettel/Setup'
 import { GAMES, GameKind, isNewGame } from './types'
 
 export type KniffelKind = 'kniffel' | 'kniffel6'
 export type SaalKind = KniffelKind | GameKind
+/** Zettel = mit echten Würfeln spielen, Punkte in der App eintragen */
+export type TileKind = SaalKind | 'zettel'
 /** Woher kommt der Tipp? friends = „Herausfordern“, code = „Code“, sonst Kachel im Saal (alle Modi) */
 export type Intent = 'friends' | 'code'
 
@@ -21,9 +23,10 @@ export const isKniffelKind = (k: SaalKind): k is KniffelKind => k === 'kniffel' 
 type TileInfo = Pick<(typeof GAMES)[GameKind], 'name' | 'icon' | 'grad' | 'sub' | 'min' | 'max' | 'added'>
 const KNIFFEL: Record<KniffelKind, TileInfo> = {
   kniffel: { name: 'Kniffel', icon: '🎲', grad: 'from-[#2b8cff] to-[#005ca9]', sub: 'Der Klassiker mit 5 Würfeln', min: 1, max: 6, added: '2026-01-01' },
-  kniffel6: { name: '6er-Kniffel', icon: '🎲', grad: 'from-[#ffb020] to-[#8a4b00]', sub: '6 Würfel, 23 Felder', min: 1, max: 6, added: '2026-12-25' },
+  kniffel6: { name: '6er-Kniffel', icon: '🎲', grad: 'from-[#ffb020] to-[#8a4b00]', sub: '6 Würfel, 22 Felder', min: 1, max: 6, added: '2026-12-25' },
 }
-const infoOf = (k: SaalKind): TileInfo => (isKniffelKind(k) ? KNIFFEL[k] : GAMES[k])
+const ZETTEL: TileInfo = { name: 'Zettel', icon: '📝', grad: 'from-[#34e39a] to-[#0a5f45]', sub: 'Echte Würfel, Punkte in der App', min: 1, max: 8, added: '2026-12-30' }
+const infoOf = (k: TileKind): TileInfo => (k === 'zettel' ? ZETTEL : isKniffelKind(k) ? KNIFFEL[k] : GAMES[k])
 
 const RULES_KEY = 'kniffel-rules'
 export function loadRules(): Rules {
@@ -31,8 +34,9 @@ export function loadRules(): Rules {
 }
 
 /** Alle Spiele als Kacheln – für Saal und Spielauswahl */
-export function GameTiles({ disabled, intent, onPick, prefix }: { disabled: Set<string>; intent?: Intent; onPick: (k: SaalKind) => void; prefix: string }) {
-  const kinds: SaalKind[] = ['kniffel', ...(intent && !SERVER_17 ? [] : ['kniffel6' as const]), ...(Object.keys(GAMES) as GameKind[]).filter((k) => !disabled.has(k))]
+export function GameTiles({ disabled, intent, onPick, prefix }: { disabled: Set<string>; intent?: Intent; onPick: (k: TileKind) => void; prefix: string }) {
+  // Mit Code beitreten geht beim Zettel nicht, dort holt man Kumpels direkt dazu
+  const kinds: TileKind[] = ['kniffel', 'kniffel6', ...(intent === 'code' ? [] : ['zettel' as const]), ...(Object.keys(GAMES) as GameKind[]).filter((k) => !disabled.has(k))]
   return (
     <div className="grid grid-cols-2 gap-2">
       {kinds.map((k) => {
@@ -44,7 +48,7 @@ export function GameTiles({ disabled, intent, onPick, prefix }: { disabled: Set<
             {isNewGame(g) && <span className="absolute left-2 top-2 text-[10px] font-black rounded-full bg-gold text-night px-1.5 py-0.5" data-testid={prefix === 'saal' ? `new-${k}` : undefined}>NEU</span>}
             <div className="absolute bottom-2 left-3 right-2">
               <div className="font-black leading-tight">{g.name}</div>
-              <div className="text-[10px] text-white/75 leading-tight">{g.min === g.max ? `${g.min} Spieler` : `${intent ? Math.max(2, g.min) : g.min}–${g.max} Spieler`}</div>
+              <div className="text-[10px] text-white/75 leading-tight">{k === 'zettel' ? 'Echte Würfel · Punkte hier' : g.min === g.max ? `${g.min} Spieler` : `${intent ? Math.max(2, g.min) : g.min}–${g.max} Spieler`}</div>
             </div>
           </motion.button>
         )
@@ -54,7 +58,7 @@ export function GameTiles({ disabled, intent, onPick, prefix }: { disabled: Set<
 }
 
 /** Schritt 1 beim Herausfordern / Code: Was wollt ihr zocken? */
-export function GamePicker({ intent, friend, disabled, onPick, onClose }: { intent: Intent | null; friend?: Mate; disabled: Set<string>; onPick: (k: SaalKind) => void; onClose: () => void }) {
+export function GamePicker({ intent, friend, disabled, onPick, onClose }: { intent: Intent | null; friend?: Mate; disabled: Set<string>; onPick: (k: TileKind) => void; onClose: () => void }) {
   return (
     <Sheet open={!!intent} onClose={onClose} title={friend ? `⚔️ Gegen ${friend.name}` : 'Was wollt ihr zocken?'}>
       <p className="text-sm text-muted mb-3">{intent === 'code' ? 'Spiel aussuchen – danach bekommst du Code und Link zum Verschicken.' : friend ? 'Was wollt ihr zocken?' : 'Spiel aussuchen – danach wählst du deine Kumpels.'}</p>
@@ -63,13 +67,14 @@ export function GamePicker({ intent, friend, disabled, onPick, onClose }: { inte
   )
 }
 
-type KMode = 'duel' | 'async' | 'solo' | 'bot' | 'pass'
+type KMode = 'duel' | 'async' | 'solo' | 'bot' | 'pass' | 'paper'
 const MODES: { k: KMode; t: string; d: string }[] = [
   { k: 'duel', t: '🔴 Live', d: 'Zug um Zug, ihr seht jeden Wurf' },
   { k: 'async', t: '⏳ Unabhängig', d: 'Jeder spielt, wann er will – Auflösung am Ende' },
   { k: 'bot', t: '🤖 Gegen Bot', d: 'Üben gegen Kalle' },
   { k: 'pass', t: '📱 Pass & Play', d: 'Ein Handy für alle' },
   { k: 'solo', t: '🎯 Solo', d: 'Allein auf Punktejagd, zählt in Stats' },
+  { k: 'paper', t: '📝 Zettel', d: 'Echte Würfel, Punkte in der App' },
 ]
 
 export function NewKniffelSheet({ kind, intent, friend, onClose }: { kind: KniffelKind | null; intent?: Intent; friend?: Mate; onClose: () => void }) {
@@ -78,7 +83,6 @@ export function NewKniffelSheet({ kind, intent, friend, onClose }: { kind: Kniff
   const nav = useNavigate()
   const toast = useToast()
   const six = kind === 'kniffel6'
-  const online = !six || SERVER_17
   const [mode, setMode] = useState<KMode>('duel')
   const [classic, setClassic] = useState<Rules>(loadRules)
   const [max, setMax] = useState(2)
@@ -92,7 +96,6 @@ export function NewKniffelSheet({ kind, intent, friend, onClose }: { kind: Kniff
   useEffect(() => {
     if (!kind) return
     setPicked(friend ? [friend] : []); setQ('')
-    if (kind === 'kniffel6' && !SERVER_17) { setMode('bot'); return }
     try { setMode(localStorage.getItem('kniffel-duelmode') === 'async' ? 'async' : 'duel') } catch { setMode('duel') }
     loadMates().then(setRecent)
   }, [kind, friend])
@@ -125,10 +128,11 @@ export function NewKniffelSheet({ kind, intent, friend, onClose }: { kind: Kniff
   const start = () => {
     if (mode === 'solo') return call('create_game', { p_mode: 'solo', p_rules: rules, p_opponent: null })
     onClose()
+    if (mode === 'paper') return nav('/zettel/neu', { state: { six, extraBonus: classic.extraBonus, seats: picked } satisfies ZettelStart })
     nav(`/local/${mode}${six ? '?v=six' : ''}`)
   }
 
-  const modes = MODES.filter((m) => (m.k === 'duel' || m.k === 'async' ? online : m.k === 'solo' ? online && !intent : !intent))
+  const modes = MODES.filter((m) => (m.k === 'duel' || m.k === 'async' || !intent || (m.k === 'paper' && intent === 'friends')))
   const together = mode === 'duel' || mode === 'async'
   const list: Mate[] = q.trim().length >= 2 ? found.map((f) => ({ id: f.id, name: f.display_name })) : recent
   const title = kind ? `${KNIFFEL[kind].icon} ${KNIFFEL[kind].name}` : ''
@@ -150,11 +154,12 @@ export function NewKniffelSheet({ kind, intent, friend, onClose }: { kind: Kniff
           <div className="glass rounded-2xl p-3 text-sm" data-testid="six-rules">
             <div className="font-black mb-1">So läuft’s mit 6 Würfeln</div>
             <ul className="text-[12px] text-muted leading-snug list-disc pl-4 flex flex-col gap-0.5">
-              <li>23 Felder statt 13, weiter 3 Würfe pro Zug.</li>
-              <li>Neu: Ein Paar, Zwei Paare, Drei Paare, Fünferpasch, Volle Straße, Zwei Dreier (3 + 3), Vier und zwei (4 + 2).</li>
-              <li>Unter 10 oder über 33 mit allen Würfeln: je 40 Punkte.</li>
-              <li>Beim Pasch zählen nur die gleichen Würfel.</li>
-              <li>Oben ab 84 Punkten: +100 Bonus. 5 Gleiche: 50 Punkte. 6 Gleiche: Augensumme + 100.</li>
+              <li>22 Felder statt 13, weiter 3 Würfe pro Zug.</li>
+              <li>Neu: Zwei Paare, Drei Paare (35), Großes Full House (4 + 2, 40), Zwei Drillinge (3 + 3, 45), Autobahn (1 bis 6).</li>
+              <li>Superchance: Augensumme zählt doppelt.</li>
+              <li>Unter 10 (die 10 zählt mit) oder 33 oder mehr mit allen Würfeln: je 40 Punkte.</li>
+              <li>Bei Pasch und Zwei Paaren zählen alle sechs Würfel.</li>
+              <li>Oben ab 73 Punkten: +100 Bonus. 5 Gleiche: 50 Punkte. 6 Gleiche: Augensumme + 100.</li>
             </ul>
           </div>
         ) : (together || mode === 'solo') && (
@@ -166,7 +171,7 @@ export function NewKniffelSheet({ kind, intent, friend, onClose }: { kind: Kniff
 
         {!together && (
           <motion.button whileTap={{ scale: 0.97 }} disabled={busy} onClick={start} data-testid="kniffel-start" className="h-14 rounded-2xl btn-primary font-black text-lg">
-            {mode === 'bot' ? 'Los gegen Kalle 🤖' : mode === 'pass' ? 'Los – Handy rumgeben 📱' : 'Solo starten 🎯'}
+            {mode === 'paper' ? 'Zettel anlegen 📝' : mode === 'bot' ? 'Los gegen Kalle 🤖' : mode === 'pass' ? 'Los – Handy rumgeben 📱' : 'Solo starten 🎯'}
           </motion.button>
         )}
 

@@ -52,18 +52,20 @@ interface Props {
 const GHOST: Partial<Record<Category, string>> = { fullHouse: '25', smallStraight: '30', largeStraight: '40', kniffel: '50' }
 const LOWER_GRID: Category[] = ['threeKind', 'fourKind', 'fullHouse', 'smallStraight', 'largeStraight', 'chance']
 const GHOST_SIX: Partial<Record<Category, string>> = { smallStraight: '15', largeStraight: '20', fullStraight: '21', under10: '40', over33: '40', kniffel5: '50', kniffel: '100+' }
+const GHOST_SIX2: Partial<Record<Category, string>> = { ...GHOST_SIX, threePairs: '35', tower: '40', villa: '45' }
 const ICON_SIX: Partial<Record<Category, string>> = {
   onePair: '2×', twoPairs: '2+2', threePairs: '2+2+2', fiveKind: '5×', villa: '3+3', tower: '4+2',
   smallStraight: '1–5', largeStraight: '2–6', fullStraight: '1–6', kniffel: '6×',
-  under10: '<10', over33: '>33', kniffel5: '5×',
+  under10: '<10', over33: '>33', kniffel5: '5×', superChance: 'Σ×2',
 }
+const ICON_SIX2: Partial<Record<Category, string>> = { ...ICON_SIX, under10: '≤10', over33: '≥33' }
 const AVATAR_BG = ['from-hertha-light to-hertha', 'from-[#ff4d6d] to-[#a4133c]', 'from-[#ffc83d] to-[#c77d00]', 'from-[#39ff88] to-[#0a8f45]']
 
 /** Eigene Symbole für die unteren Felder */
-function CatIcon({ cat, dice, six }: { cat: Category; dice: DiceStyle; six?: boolean }) {
+function CatIcon({ cat, dice, icons }: { cat: Category; dice: DiceStyle; icons?: Partial<Record<Category, string>> }) {
   const up = UPPER.indexOf(cat)
   if (up >= 0) return <div className="relative w-7 h-7"><Face value={up + 1} style={dice} size={28} /></div>
-  const txt = six ? ICON_SIX[cat] : undefined
+  const txt = icons?.[cat]
   if (txt) return <span className={`font-black italic whitespace-nowrap ${cat === 'kniffel' || cat === 'kniffel5' ? 'text-[19px] text-gold' : txt.length > 3 ? 'text-[11px] tracking-tighter' : txt.length > 2 ? 'text-[14px] tracking-tight' : 'text-[17px]'}`}>{txt}</span>
   const cls = 'w-7 h-7'
   switch (cat) {
@@ -101,7 +103,9 @@ export function GameView(p: Props) {
   const k = kit(p.rules)
   const six = p.rules.variant === 'six'
   const lowerGrid = six ? k.lower.filter((c) => c !== 'kniffel') : LOWER_GRID
-  const ghost = six ? GHOST_SIX : GHOST
+  const v2 = six && p.rules.v === 2
+  const ghost = v2 ? GHOST_SIX2 : six ? GHOST_SIX : GHOST
+  const icons = v2 ? ICON_SIX2 : six ? ICON_SIX : undefined
   const current = p.players.find((x) => x.id === p.currentId) ?? p.players[0]
   const [viewId, setViewId] = useState<string | null>(null)
   const viewed = p.players.find((x) => x.id === viewId) ?? current
@@ -177,7 +181,7 @@ export function GameView(p: Props) {
           ${selectable && pot && pot > 0 && !isSel ? 'ring-2 ring-cyan/80' : ''}`}
       >
         <span className={`w-[40px] shrink-0 grid place-items-center rounded-[10px] ${isSel ? 'text-night' : filled ? 'text-white/35 grayscale' : 'text-white'}`}>
-          <CatIcon cat={c} dice={viewed.dice} six={six} />
+          <CatIcon cat={c} dice={viewed.dice} icons={icons} />
         </span>
         <span
           className={`relative flex-1 grid place-items-center rounded-[10px] font-mono text-[18px] font-bold
@@ -239,7 +243,7 @@ export function GameView(p: Props) {
           <span className="px-2 py-0.5 rounded-full bg-white/10 text-white" data-testid="open-count">{openCount} offen</span>
         </div>
         {/* Unterer Teil */}
-        <div className="grid grid-cols-3 gap-2">{lowerGrid.map((c) => tile(c))}{six && <div className="col-span-2 grid">{tile('kniffel')}</div>}</div>
+        <div className="grid grid-cols-3 gap-2">{lowerGrid.map((c) => tile(c))}{six && <div className={`${v2 ? 'col-span-3' : 'col-span-2'} grid`}>{tile('kniffel')}</div>}</div>
         {!six && <div className="mt-2 flex">{tile('kniffel', true)}</div>}
 
         {/* Würfelschale */}
@@ -419,7 +423,7 @@ export function GameView(p: Props) {
         <div className="grid grid-cols-1 gap-1.5">
           {([...UPPER, ...lowerGrid, 'kniffel'] as Category[]).map((c) => (
             <div key={c} className="flex items-center gap-3 glass rounded-xl px-3 py-1.5">
-              <span className="w-8 grid place-items-center"><CatIcon cat={c} dice={current.dice} six={six} /></span>
+              <span className="w-8 grid place-items-center"><CatIcon cat={c} dice={current.dice} icons={icons} /></span>
               <span className="font-bold flex-1">{k.labels[c]}</span>
               <span className="text-xs text-muted">{k.hints[c]}</span>
             </div>

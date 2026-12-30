@@ -12,17 +12,20 @@ import { CoinPill } from '../components/Coins'
 import { levelProgress, fmt } from '../lib/levels'
 import { berlinToday } from './casino/DailyWheel'
 import { NewMatchSheet } from './match/NewMatch'
-import { GamePicker, GameTiles, Intent, NewKniffelSheet, SaalKind, isKniffelKind, loadRules } from './match/NewKniffel'
+import { GamePicker, GameTiles, Intent, NewKniffelSheet, SaalKind, TileKind, isKniffelKind, loadRules } from './match/NewKniffel'
 import { GAMES, Match } from './match/types'
 import { Mate, useFriends } from '../lib/friends'
 import { FriendsBar, FriendsSheet } from '../components/Friends'
+import { useZettel } from '../lib/zettelStore'
+import { ZettelCard } from './zettel/ZettelPage'
+import type { ZettelStart } from './zettel/Setup'
 import { PushCard } from '../components/PushSettings'
 
 type MatchRow = Match & { match_players: { user_id: string; forfeited: boolean; profiles: { display_name: string } }[] }
 
 type GameRow = Game & { game_players: { user_id: string; total: number; scores: Record<string, number>; profiles: Pick<Profile, 'display_name'> }[] }
 
-const NEWS_KEY = 'news-saal4'
+const NEWS_KEY = 'news-saal5'
 export function Home() {
   const { profile } = useAuth()
   const nav = useNavigate()
@@ -40,12 +43,18 @@ export function Home() {
   const [busy, setBusy] = useState(false)
   const me = profile!.id
   const friends = useFriends(me)
+  const zettel = useZettel(me)
   const [params, setParams] = useSearchParams()
   const [mates, setMates] = useState(false)
   const closeMates = useCallback(() => setMates(false), [])
   const challenge = (friend: Mate) => { setMates(false); setPick({ intent: 'friends', friend }) }
   // aus einer Push-Nachricht (Kumpel-Anfrage)
   useEffect(() => { if (params.has('kumpels')) { setMates(true); setParams({}, { replace: true }) } }, [params, setParams])
+  /** Spiel gewählt: Zettel hat eine eigene Seite, alles andere ein Fenster */
+  const choose = (kind: TileKind, intent?: Intent, friend?: Mate) => {
+    if (kind === 'zettel') nav('/zettel/neu', { state: { seats: friend ? [friend] : [] } satisfies ZettelStart })
+    else setNewGame({ kind, intent, friend })
+  }
   const load = useCallback(async () => {
     const { data } = await supabase
       .from('games')
@@ -204,6 +213,15 @@ export function Home() {
             )}
           </div>
         )}
+        {zettel.list.length > 0 && (
+          <div data-testid="open-zettel">
+            <div className="font-black text-lg px-1 mb-2">📝 Offene Zettel</div>
+            <div className="flex flex-col gap-2">
+              {zettel.list.slice(0, 3).map((z) => <ZettelCard key={z.id} z={z} me={me} onClick={() => nav(`/zettel/${z.id}`)} />)}
+              {zettel.list.length > 3 && <button type="button" onClick={() => nav('/zettel')} className="h-12 font-bold text-sm text-muted">Alle {zettel.list.length} zeigen</button>}
+            </div>
+          </div>
+        )}
         <PushCard />
 
         {/* Hero */}
@@ -255,24 +273,25 @@ export function Home() {
               <span className="text-2xl">✨</span>
               <div className="flex-1 text-sm">
                 <div className="font-black">Was ist neu</div>
-                <div className="text-muted text-xs leading-snug">👥 Kumpels: sieh, wer online ist, und fordere mit einem Tipp heraus · 🔔 Push, wenn du dran bist (im Profil) · 🎲 6er-Kniffel mit 23 Feldern</div>
+                <div className="text-muted text-xs leading-snug">📝 Zettel: mehrere gleichzeitig, mit Kumpels geteilt, wahlweise mit Tastenfeld (im Profil) · 🎲 6er-Kniffel: Superchance, Autobahn und Bonus schon ab 73</div>
               </div>
               <button onClick={closeNews} className="w-12 h-12 -m-2 grid place-items-center text-muted" data-testid="whats-new-close" aria-label="Schließen">✕</button>
             </div>
           )}
-          <GameTiles disabled={disabled} onPick={(kind) => setNewGame({ kind })} prefix="saal" />
+          <GameTiles disabled={disabled} onPick={(kind) => choose(kind)} prefix="saal" />
         </div>
-        <GamePicker intent={pick?.intent ?? null} friend={pick?.friend} disabled={disabled} onClose={() => setPick(null)} onPick={(kind) => { setNewGame({ kind, intent: pick?.intent, friend: pick?.friend }); setPick(null) }} />
+        <GamePicker intent={pick?.intent ?? null} friend={pick?.friend} disabled={disabled} onClose={() => setPick(null)} onPick={(kind) => { choose(kind, pick?.intent, pick?.friend); setPick(null) }} />
         <NewKniffelSheet kind={newGame && isKniffelKind(newGame.kind) ? newGame.kind : null} intent={newGame?.intent} friend={newGame?.friend} onClose={closeNew} />
         <NewMatchSheet game={newGame && !isKniffelKind(newGame.kind) ? newGame.kind : null} intent={newGame?.intent} friend={newGame?.friend} onClose={closeNew} />
 
         {/* Weitere Modi */}
         <div className="font-black text-lg px-1 mt-2">Kniffel · Mehr Modi</div>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {[
             { k: 'solo', icon: '🎯', t: 'Solo', s: 'zählt in Stats', on: () => solo() },
             { k: 'bot', icon: '🤖', t: 'Gegen Bot', s: 'offline', on: () => nav('/local/bot') },
             { k: 'pass', icon: '📱', t: 'Pass & Play', s: 'ein Handy', on: () => nav('/local/pass') },
+            { k: 'zettel', icon: '📝', t: 'Zettel', s: 'echte Würfel, Punkte hier', on: () => nav('/zettel/neu') },
           ].map((m) => (
             <motion.button key={m.k} whileTap={{ scale: 0.95 }} onClick={m.on} data-testid={`mode-${m.k}`} className="glass rounded-2xl p-3 flex flex-col items-start gap-1 text-left">
               <span className="text-2xl">{m.icon}</span>

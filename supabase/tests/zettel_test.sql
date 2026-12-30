@@ -1,0 +1,96 @@
+-- 6er-Regeln v2 + geteilte Zettel (läuft nach kniffel6_test.sql, nutzt dessen Helfer)
+\set QUIET on
+\set A '''00000000-0000-0000-0000-00000000000a'''
+\set B '''00000000-0000-0000-0000-00000000000b'''
+\set C '''00000000-0000-0000-0000-00000000000c'''
+delete from t_ctx;
+create or replace function public.t_z(k text) returns uuid language sql as $$ select v::uuid from t_ctx where t_ctx.k = $1 $$;
+grant execute on function public.t_z(text) to authenticated;
+create or replace function public.t_vals(p_var text, p_cat text) returns int[] language sql as $$ select array_agg(pts order by pts) from kniffel_values where variant = p_var and cat = p_cat and pts > 0 $$;
+
+-- ── Regeln ──
+select t_assert(kniffel_rules('{"variant":"six"}') = '{"variant":"six","extraBonus":false,"joker":false}', 'ohne v: alte Regeln');
+select t_assert(kniffel_rules('{"variant":"six","v":2}')->>'v' = '2', 'v2 bleibt');
+select t_assert(cardinality(kniffel_cats('{"variant":"six","v":2}')) = 22 and cardinality(kniffel_cats('{"variant":"six"}')) = 23, '22 neue, 23 alte Felder');
+select t_assert(not kniffel_cats('{"variant":"six","v":2}') && '{onePair,fiveKind}', 'Ein Paar und Fünferpasch weg');
+select t_assert(kniffel_sum('{"variant":"six","v":2}', '{"ones":3,"twos":10,"sixes":30,"fives":30}', 0) = 173, 'Bonus ab 73');
+select t_assert(kniffel_sum('{"variant":"six","v":2}', '{"ones":2,"twos":10,"sixes":30,"fives":30}', 0) = 72, 'kein Bonus bei 72');
+select t_assert(kniffel_sum('{"variant":"six"}', '{"ones":3,"twos":10,"sixes":30,"fives":30}', 0) = 73, 'alte Partie: 73 ohne Bonus');
+select t_assert(t_vals('six2', 'threeKind') = (select array_agg(x) from generate_series(6, 36) x) and t_vals('six2', 'fourKind') = t_vals('six2', 'threeKind'), 'Pasch 6–36');
+select t_assert(t_vals('six2', 'twoPairs') = (select array_agg(x) from generate_series(8, 34) x), 'Zwei Paare 8–34');
+select t_assert(t_vals('six2', 'superChance') = (select array_agg(x * 2) from generate_series(6, 36) x), 'Superchance doppelt');
+select t_assert(t_vals('six2', 'threePairs') = '{35}' and t_vals('six2', 'tower') = '{40}' and t_vals('six2', 'villa') = '{45}', 'feste Werte');
+select t_assert(t_vals('six', 'threeKind') = '{3,6,9,12,15,18}', 'alte Werte unberührt');
+
+-- ── Online mit v2 ──
+set role authenticated;
+select t_as(:A);
+insert into t_ctx values ('g', create_group_game('async', '{"variant":"six","v":2}', array[:B]::uuid[]));
+select t_expect_error($$select async_score(t_z('g'), 'chance')$$, 'Erst würfeln');
+do $$ declare c text; r game_players; begin
+  r := async_roll(t_z('g')); perform t_expect_error($q$select async_score(t_z('g'), 'onePair')$q$, 'Unbekannte Kategorie');
+  r := async_score(t_z('g'), 'superChance');
+  perform t_assert((r.scores->>'superChance')::int = 2 * (select sum(x) from unnest(r.dice) x), 'Superchance = Summe × 2, nur einmal verdoppelt');
+end $$;
+select t_as(:B); select forfeit_game(t_z('g')); select t_as(:A);
+select t_assert((select status = 'finished' from games where id = t_z('g')), 'v2 beendet');
+insert into t_ctx values ('old', create_group_game('duel', '{"variant":"six"}', array[:B]::uuid[]));
+select forfeit_game(t_z('old'));
+insert into t_ctx values ('rm', rematch(t_z('old')));
+select t_assert((select rules->>'v' = '2' from games where id = t_z('rm')), 'Revanche nach neuen Regeln');
+
+-- ── Geteilter Zettel ──
+insert into t_ctx values ('z', gen_random_uuid()::text), ('z2', gen_random_uuid()::text);
+create temp table zr as select '{"variant":"six","v":2}'::jsonb r;
+create or replace function pg_temp.pl(u text, g boolean, s jsonb default '{}') returns jsonb language sql as $$ select jsonb_build_object('id', u, 'name', 'egal', 'guest', g, 'scores', s, 'bonus', 0) $$;
+select zettel_create(t_z('z'), 'Stammtisch', r, jsonb_build_array(pg_temp.pl(:A, false), pg_temp.pl('g1', true, '{"chance":20}')), 0) from zr;
+select zettel_create(t_z('z'), 'x', '{}', '[]', 0); -- doppelt senden
+select t_assert((select count(*) = 1 and min(name) = 'Stammtisch' and min(rev) = 1 from zettel where id = t_z('z')), 'angelegt, doppelt harmlos');
+select t_expect_error($$insert into zettel(id, owner, rules, players, members) values (gen_random_uuid(), auth.uid(), '{}', '[]', '{}')$$, 'permission denied');
+select t_expect_error($$update zettel set cur = 1$$, 'permission denied');
+select t_as(:B);
+select t_assert((select count(*) from zettel) = 0, 'Fremde sehen nichts');
+select t_expect_error($$select zettel_ops(t_z('z'), '[]')$$, 'nicht gefunden');
+select t_expect_error($$select zettel_add(t_z('z'), auth.uid())$$, 'nicht gefunden');
+select t_expect_error($$select zettel_finish(t_z('z'))$$, 'nicht gefunden');
+select t_expect_error($$select zettel_create(t_z('z'), '', '{}', '[]', 0)$$, 'Ungültig');
+select t_as(:A);
+-- eintragen: A dran → Gast dran; ungültige Werte abgelehnt
+select zettel_ops(t_z('z'), jsonb_build_array(jsonb_build_object('p', :A, 'c', 'threeKind', 'v', 17)));
+select t_assert((select players->0->'scores' = '{"threeKind":17}' and cur = 1 and rev = 2 from zettel where id = t_z('z')), 'eingetragen, Nächster dran');
+select t_expect_error(format($$select zettel_ops(t_z('z'), '[{"p":"%s","c":"villa","v":44}]')$$, :A), 'Unmögliche');
+select t_expect_error(format($$select zettel_ops(t_z('z'), '[{"p":"%s","c":"superChance","v":31}]')$$, :A), 'Unmögliche');
+select t_expect_error(format($$select zettel_ops(t_z('z'), '[{"p":"%s","c":"chance","v":"20"}]')$$, :A), 'Unmögliche');
+select t_expect_error(format($$select zettel_ops(t_z('z'), '[{"p":"%s","c":"onePair","v":2}]')$$, :A), 'Unbekannte');
+-- B übernimmt den Platz vom Gast mitsamt Punkten, C kommt neu dazu
+select zettel_add(t_z('z'), :B, 'g1');
+select zettel_add(t_z('z'), :C);
+select t_assert((select jsonb_array_length(players) = 3 and players->1->>'id' = :B and players->1->'scores' = '{"chance":20}' and not (players->1->>'guest')::boolean from zettel where id = t_z('z')), 'Gast übernommen');
+select t_as(:B);
+select t_assert((select count(*) from zettel) = 1, 'B sieht denselben Zettel');
+select zettel_ops(t_z('z'), jsonb_build_array(jsonb_build_object('p', :B, 'c', 'villa', 'v', 45), jsonb_build_object('p', :B, 'c', 'chance', 'v', null, 'cur', 1)));
+select t_assert((select players->1->'scores' = '{"villa":45}' and cur = 1 from zettel where id = t_z('z')), 'B trägt ein, Feld leeren, cur gesetzt');
+-- C blendet aus, bleibt aber Mitspieler
+select t_as(:C); select zettel_drop(t_z('z')); select t_assert((select count(*) from zettel) = 0, 'C ausgeblendet');
+select t_as(:A);
+select t_assert((select status = 'open' and jsonb_array_length(players) = 3 from zettel where id = t_z('z')), 'für die anderen offen');
+select t_expect_error($$select zettel_finish(t_z('z'))$$, 'noch nicht voll');
+-- alles füllen und werten
+select zettel_ops(t_z('z'), (select jsonb_agg(jsonb_build_object('p', p, 'c', c, 'v', 0)) from unnest(kniffel_cats('{"variant":"six","v":2}')) c, unnest(array[:A, :B, :C]) p
+  where not (p = :A and c = 'threeKind') and not (p = :B and c = 'villa')));
+select zettel_finish(t_z('z')); select zettel_finish(t_z('z'));
+select t_assert((select status = 'waiting' and mode = 'paper' and winner = :B from games where id = t_z('z')), 'wartet auf Bestätigung, B vorn');
+select t_expect_error($$select zettel_ops(t_z('z'), '[]')$$, 'schon abgeschlossen');
+select t_as(:B); select paper_answer(t_z('z'), true);
+select t_assert((select status = 'finished' from games where id = t_z('z')), 'gewertet');
+-- klassisch: Extra-Bonus nur mit Kniffel; Ersteller wirft für alle weg
+select zettel_create(t_z('z2'), '', '{"extraBonus":true}', jsonb_build_array(pg_temp.pl(:B, false), pg_temp.pl(:A, false)), 0);
+select zettel_ops(t_z('z2'), jsonb_build_array(jsonb_build_object('p', :B, 'c', 'kniffel', 'v', 50), jsonb_build_object('p', :B, 'b', 200)));
+select t_assert((select (players->0->>'bonus')::int = 200 from zettel where id = t_z('z2')), 'Extra-Bonus');
+select zettel_ops(t_z('z2'), jsonb_build_array(jsonb_build_object('p', :B, 'c', 'kniffel', 'v', 0)));
+select t_assert((select (players->0->>'bonus')::int = 0 from zettel where id = t_z('z2')), 'Kniffel weg = Bonus weg');
+select zettel_drop(t_z('z2'));
+select t_assert((select status = 'aborted' from zettel where id = t_z('z2')), 'weggeworfen');
+select t_expect_error($$select zettel_create(gen_random_uuid(), '', '{}', '[{"id":"g1","guest":true,"scores":{}}]', 0)$$, 'selbst mitspielen');
+select t_expect_error(format($$select zettel_create(gen_random_uuid(), '', '{}', '[{"id":"%s","guest":false,"scores":{"chance":99}}]', 0)$$, :B), 'Unmögliche');
+reset role;
