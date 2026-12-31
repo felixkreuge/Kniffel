@@ -39,10 +39,11 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
 
 ## Wo was liegt
 - Kniffel: `src/pages/OnlineGame.tsx`, `LocalGame.tsx`, `components/GameView.tsx`, `lib/scoring.ts`, `lib/bot.ts`
-- 6er-Kniffel: `rules.variant = 'six'`, alle Unterschiede über `kit(rules)` in `lib/scoring.ts`. **Regel-Version** `rules.v`: `2` = aktuell (22 Felder, Bonus ab 73,
-  SQL `kniffel6_score2`, Migration 0020, Vektoren `lib/vectors6v2.json`), ohne `v` = alte Partien (23 Felder, ab 84, `kniffel6_score`, `lib/vectors6.json`).
+- 6er-Kniffel: `rules.variant = 'six'`, alle Unterschiede über `kit(rules)` in `lib/scoring.ts`. **Regel-Version** `rules.v`: `3` = aktuell (22 Felder, Bonus ab 73, Straßen 30/40/50,
+  Full House 25, 6er-Kniffel 75; SQL `kniffel6_score3`, Migration 0022, Vektoren `lib/vectors6v3.json`), `2` = nur 30./31.12.2026 (Straßen 15/20/21, 0020),
+  ohne `v` = noch älter (23 Felder, ab 84, `kniffel6_score`). Offene v2-Zettel: Knopf „umrechnen“ (`upgrade` / `zettel_upgrade`).
   Alte Regeln nie ändern oder löschen, gespeicherte Spiele brauchen sie. Neue Regeländerung = neue Version.
-- Zettel (am Tisch würfeln, am Handy eintragen): `src/pages/zettel/` (`ZettelPage` Übersicht, `Setup`, `Board` Eintragen, `parts` Filter/Tastenfeld/Tabelle),
+- Zettel (am Tisch würfeln, am Handy eintragen): `src/pages/zettel/` (`ZettelPage` Übersicht, `Setup`, `Board` Eintragen, `parts` Filter/Tastenfeld/Tabelle, in der Tabelle kann man direkt eintragen),
   Logik `lib/zettel.ts`, Speicher + Abgleich `lib/zettelStore.ts`. Mehrere gleichzeitig. Nur mit Gästen: bleibt auf dem Handy, Wertung per `paper_submit`.
   Mit Accounts: geteilt über Tabelle `zettel` (Migration 0021), Änderungen feldweise per `zettel_ops` (`applyOp` = Spiegel in TS), offline gesammelt in `pending`,
   Abschluss per `zettel_finish`, bestätigt wird wie immer mit `paper_answer`

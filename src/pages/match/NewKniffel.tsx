@@ -153,13 +153,14 @@ export function NewKniffelSheet({ kind, intent, friend, onClose }: { kind: Kniff
         {six ? (
           <div className="glass rounded-2xl p-3 text-sm" data-testid="six-rules">
             <div className="font-black mb-1">So läuft’s mit 6 Würfeln</div>
-            <ul className="text-[12px] text-muted leading-snug list-disc pl-4 flex flex-col gap-0.5">
-              <li>22 Felder statt 13, weiter 3 Würfe pro Zug.</li>
-              <li>Neu: Zwei Paare, Drei Paare (35), Großes Full House (4 + 2, 40), Zwei Drillinge (3 + 3, 45), Autobahn (1 bis 6).</li>
-              <li>Superchance: Augensumme zählt doppelt.</li>
-              <li>„10 oder weniger“ und „33 oder mehr“ mit allen Würfeln: je 40 Punkte.</li>
-              <li>Bei Pasch und Zwei Paaren zählen alle sechs Würfel.</li>
-              <li>Oben ab 73 Punkten: +100 Bonus. 5 Gleiche: 50 Punkte. 6 Gleiche: Augensumme + 100.</li>
+            <ul className="text-sm text-muted leading-snug list-disc pl-4 flex flex-col gap-1">
+              <li>22 Felder, 3 Würfe pro Zug.</li>
+              <li>Kleine Straße 30, Große Straße 40, Autobahn 50.</li>
+              <li>Full House 25, Großes Full House (4 + 2) 40, Zwei Drillinge 45, Drei Paare 35.</li>
+              <li>Kniffel (5 Gleiche) 50, 6er-Kniffel 75.</li>
+              <li>„10 oder weniger“ und „33 oder mehr“: je 40.</li>
+              <li>Pasch und Zwei Paare: alle Würfel zählen. Superchance: alle × 2.</li>
+              <li>Oben ab 73 Punkten: +100 Bonus.</li>
             </ul>
           </div>
         ) : (together || mode === 'solo') && (

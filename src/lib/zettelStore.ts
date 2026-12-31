@@ -1,7 +1,7 @@
 // Alle offenen Zettel auf diesem Handy (auch ohne Netz) + Abgleich der geteilten mit dem Server.
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { errText, rpcT, supabase } from './supabase'
-import { ZRow, Zettel, mergeRow, payload } from './zettel'
+import { ZRow, Zettel, mergeRow, payload, upgrade } from './zettel'
 
 const KEY = 'kniffel-zettel-liste'
 const OLD_KEY = 'kniffel-zettel' // bis 30.12.2026: genau ein Zettel
@@ -164,6 +164,17 @@ export function useZettel(me: string, note?: Note) {
     return null
   }, [])
 
-  return { list: mine, synced, change, add, drop, finish, invite }
+  /** Auf die aktuellen Punkte umrechnen */
+  const modernize = useCallback(async (z: Zettel): Promise<Err> => {
+    if (!z.shared) { set(upgrade(z)); return null }
+    const e = await flush(z.id)
+    if (e) return 'Kein Netz – gleich nochmal versuchen'
+    const { data, error } = await rpcT<ZRow>('zettel_upgrade', { p_id: z.id })
+    if (error) return error.network ? 'Kein Netz – gleich nochmal versuchen' : errText(error)
+    take(data!)
+    return null
+  }, [])
+
+  return { list: mine, synced, change, add, drop, finish, invite, modernize }
 }
 export type ZettelStore = ReturnType<typeof useZettel>

@@ -9,6 +9,8 @@ import {
   extraBonusFor, isKniffel, kit, potentials, totals,
 } from '../lib/scoring'
 import { fx } from '../lib/fx'
+import { Group, groupsOf } from '../pages/zettel/groups'
+import { ZettelTable } from '../pages/zettel/parts'
 import { useShake } from '../lib/useShake'
 
 export interface PlayerView {
@@ -50,9 +52,9 @@ interface Props {
 
 /** Festwerte als Erinnerung in offenen Feldern */
 const GHOST: Partial<Record<Category, string>> = { fullHouse: '25', smallStraight: '30', largeStraight: '40', kniffel: '50' }
-const LOWER_GRID: Category[] = ['threeKind', 'fourKind', 'fullHouse', 'smallStraight', 'largeStraight', 'chance']
 const GHOST_SIX: Partial<Record<Category, string>> = { smallStraight: '15', largeStraight: '20', fullStraight: '21', under10: '40', over33: '40', kniffel5: '50', kniffel: '100+' }
 const GHOST_SIX2: Partial<Record<Category, string>> = { ...GHOST_SIX, threePairs: '35', tower: '40', villa: '45' }
+const GHOST_SIX3: Partial<Record<Category, string>> = { ...GHOST_SIX2, smallStraight: '30', largeStraight: '40', fullStraight: '50', fullHouse: '25', kniffel: '75' }
 const ICON_SIX: Partial<Record<Category, string>> = {
   onePair: '2×', twoPairs: '2+2', threePairs: '2+2+2', fiveKind: '5×', villa: '3+3', tower: '4+2',
   smallStraight: '1–5', largeStraight: '2–6', fullStraight: '1–6', kniffel: '6×',
@@ -102,9 +104,8 @@ function CatIcon({ cat, dice, icons }: { cat: Category; dice: DiceStyle; icons?:
 export function GameView(p: Props) {
   const k = kit(p.rules)
   const six = p.rules.variant === 'six'
-  const lowerGrid = six ? k.lower.filter((c) => c !== 'kniffel') : LOWER_GRID
-  const v2 = six && p.rules.v === 2
-  const ghost = v2 ? GHOST_SIX2 : six ? GHOST_SIX : GHOST
+  const v2 = six && !!p.rules.v
+  const ghost = six && p.rules.v === 3 ? GHOST_SIX3 : v2 ? GHOST_SIX2 : six ? GHOST_SIX : GHOST
   const icons = v2 ? ICON_SIX2 : six ? ICON_SIX : undefined
   const current = p.players.find((x) => x.id === p.currentId) ?? p.players[0]
   const [viewId, setViewId] = useState<string | null>(null)
@@ -112,6 +113,7 @@ export function GameView(p: Props) {
   const [sel, setSel] = useState<Category | null>(null)
   const [bigKniffel, setBigKniffel] = useState(false)
   const [help, setHelp] = useState(false)
+  const [table, setTable] = useState(false)
   const lastCelebrated = useRef(-1)
   const kniffelTimer = useRef<ReturnType<typeof setTimeout>>()
 
@@ -158,53 +160,37 @@ export function GameView(p: Props) {
     if (sel === c) { p.onScore(c); setSel(null) } else { setSel(c); fx.hold() }
   }
 
-  const tile = (c: Category, wide = false) => {
+  const tile = (c: Category, g: Group, wide = false) => {
     const v = viewed.scores[c]
     const pot = pots[c]
     const selectable = canScore && isCurView && v === undefined
     const isSel = sel === c && isCurView
     const filled = v !== undefined
+    const upper = UPPER.includes(c)
+    const good = selectable && !!pot && !isSel
     return (
       <motion.button
         key={c}
         type="button"
         whileTap={selectable ? { scale: 0.94 } : undefined}
         data-testid={selectable ? `cat-${c}` : undefined}
-        aria-label={`${k.labels[c]}${filled ? `: ${v}` : pot !== undefined ? `, möglich ${pot}` : ''}`}
+        aria-label={`${k.labels[c]}${filled ? `: ${v === 0 ? 'gestrichen' : v}` : pot !== undefined ? `, möglich ${pot}` : ''}`}
         disabled={!selectable}
         onClick={() => pick(c)}
-        className={`relative flex items-stretch h-[42px] rounded-[13px] p-[3px] transition-all
-          ${wide ? 'w-[46%] mx-auto' : ''}
-          ${isSel ? 'bg-gold shadow-[0_0_24px_rgba(255,200,61,.6)]'
-            : filled ? 'bg-black/25 opacity-60'
-            : 'bg-hertha-light/45 shadow-[0_0_0_1px_rgba(255,255,255,.25)_inset]'}
-          ${selectable && pot && pot > 0 && !isSel ? 'ring-2 ring-cyan/80' : ''}`}
+        className={`relative overflow-hidden flex items-center gap-1 ${six ? 'h-10' : 'h-12'} rounded-xl pl-3.5 pr-2.5 text-left transition-colors ${wide ? 'col-span-2' : ''}
+          ${isSel ? 'bg-gold text-night shadow-[0_0_24px_rgba(255,200,61,.6)]'
+            : filled ? 'bg-black/40'
+            : `ring-inset ${good ? 'ring-2' : 'ring-1'} ${g.id === 'kniffel' ? 'bg-gold/25 ring-gold/80' : g.open}`}`}
       >
-        <span className={`w-[40px] shrink-0 grid place-items-center rounded-[10px] ${isSel ? 'text-night' : filled ? 'text-white/35 grayscale' : 'text-white'}`}>
-          <CatIcon cat={c} dice={viewed.dice} icons={icons} />
+        <span className={`absolute left-0 inset-y-0 w-1.5 ${v === 0 ? 'bg-loss/60' : g.bar}`} />
+        <span className={`flex-1 min-w-0 font-bold leading-[1.1] ${filled ? (v === 0 ? 'text-white/45 line-through' : 'text-white/75') : ''} text-[15px]`}>
+          {upper ? <span className={filled ? 'block opacity-50' : 'block'}><CatIcon cat={c} dice={viewed.dice} /></span> : k.labels[c]}
         </span>
-        <span
-          className={`relative flex-1 grid place-items-center rounded-[10px] font-mono text-[18px] font-bold
-            ${isSel ? 'bg-night/85 text-gold' : filled ? 'bg-transparent text-white/80' : 'bg-navy/85'}`}
-        >
-          {filled ? (
-            <>
-              <span className={v === 0 ? 'text-white/35' : ''}>{v === 0 ? '–' : v}</span>
-              <span className="absolute top-0.5 right-1 text-[9px] text-win font-sans font-black">✓</span>
-            </>
-          ) : pot !== undefined ? (
-            <motion.span
-              key={`${p.rollKey}-${pot}`}
-              initial={{ scale: 0.4, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              className={pot > 0 ? (isSel ? 'text-gold' : 'text-cyan text-glow') : 'text-white/30'}
-            >
-              {pot}
-            </motion.span>
-          ) : (
-            <span className="text-white/25 text-[13px]">{ghost[c] ?? ''}</span>
-          )}
-        </span>
+        {filled ? <span className={`font-mono text-xl font-black ${v === 0 ? 'text-loss' : g.text}`}>{v === 0 ? '✕' : v}</span>
+          : pot !== undefined ? (
+            <motion.span key={`${p.rollKey}-${pot}`} initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+              className={`font-mono text-xl font-black ${isSel ? '' : pot > 0 ? 'text-white text-glow' : 'text-white/35'}`}>{pot}</motion.span>
+          ) : <span className="font-mono text-base font-bold text-white/50">{ghost[c] ?? ''}</span>}
       </motion.button>
     )
   }
@@ -213,6 +199,9 @@ export function GameView(p: Props) {
   const compact = p.players.length > 2
   const showDice = p.rollNo > 0
   const dice = p.dice.length === k.dice ? p.dice : Array<number>(k.dice).fill(0)
+  const [upperGroup, ...lowerGroups] = groupsOf(p.rules)
+  /** Verdeckte Mitspieler (unabhängiges Duell) kommen nicht in die Tabelle */
+  const shown = p.players.filter((x) => !x.hidden)
   const openCount = k.cats.length - Object.keys(viewed.scores).length
   const anyHeld = showDice && p.held.some(Boolean)
 
@@ -231,29 +220,34 @@ export function GameView(p: Props) {
 
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3 pt-1 pb-2 flex flex-col">
         {!isCurView && (
-          <div className="text-center text-[11px] font-bold text-muted mb-1">Blatt von {viewed.name}</div>
+          <div className="text-center text-base font-bold text-cyan mb-1">Blatt von {viewed.name}</div>
         )}
         {/* Oberer Teil */}
-        <div className="grid grid-cols-3 gap-2">{UPPER.map((c) => tile(c))}</div>
-        <div className="flex items-center gap-2 my-2 px-1 text-[11px] font-bold text-muted">
-          <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+        <div className="grid grid-cols-3 gap-1.5">{UPPER.map((c) => tile(c, upperGroup))}</div>
+        <div className="sticky top-0 z-10 flex items-center gap-2 my-1.5 px-2 h-8 shrink-0 rounded-lg bg-night text-sm font-bold text-muted">
+          <span className="font-mono text-white">{t.upper}<span className="text-muted">/{k.threshold}</span></span>
+          <div className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden">
             <motion.div animate={{ width: `${Math.min(100, (t.upper / k.threshold) * 100)}%` }} className={`h-full rounded-full ${t.bonus ? 'bg-win' : 'bg-hertha-light'}`} />
           </div>
-          <span className={t.bonus ? 'text-win' : ''}>{t.bonus ? `Bonus +${k.bonus} ✓` : `noch ${Math.max(0, k.threshold - t.upper)} bis Bonus`}</span>
-          <span className="px-2 py-0.5 rounded-full bg-white/10 text-white" data-testid="open-count">{openCount} offen</span>
+          <span className={t.bonus ? 'text-win' : ''}>{t.bonus ? `Bonus +${k.bonus} ✓` : `noch ${Math.max(0, k.threshold - t.upper)}`}</span>
+          {viewed.bonus > 0 && <span className="text-gold">Extra +{viewed.bonus}</span>}
+          <span className="text-white" data-testid="open-count">· {openCount} offen</span>
         </div>
-        {/* Unterer Teil */}
-        <div className="grid grid-cols-3 gap-2">{lowerGrid.map((c) => tile(c))}{six && <div className={`${v2 ? 'col-span-3' : 'col-span-2'} grid`}>{tile('kniffel')}</div>}</div>
-        {!six && <div className="mt-2 flex">{tile('kniffel', true)}</div>}
+        {/* Unterer Teil: je Feldart eine Farbe */}
+        <div className="grid grid-cols-2 gap-1.5">
+          {lowerGroups.flatMap((g) => g.cats.map((c) => tile(c, g, !six && c === 'kniffel')))}
+        </div>
+      </div>
 
+      {/* Würfel und Knopf bleiben immer unten im Blick */}
+      <div className="shrink-0 px-3 pb-2">
         {/* Würfelschale */}
-        <div className="relative mt-3">
+        <div className="relative mt-1.5">
           <div className="relative mx-auto w-full rounded-[22px] bg-hertha-light/20 border border-white/10 p-2" data-testid="dice">
             {/* Reihe oben: rausgelegt */}
             <div className="absolute inset-x-2 top-2 h-[50px] rounded-[14px] border-2 border-dashed border-gold/40 bg-gold/5 grid place-items-center pointer-events-none">
-              {!anyHeld && <span className="text-[10px] font-black tracking-[.2em] text-gold/50">{showDice && p.canAct && p.rollNo < 3 ? 'WÜRFEL ANTIPPEN = RAUSLEGEN' : 'RAUSGELEGT'}</span>}
+              {!anyHeld && <span className="text-sm font-black text-gold/60">Rausgelegt</span>}
             </div>
-            <span className="absolute -top-2 left-4 px-1.5 rounded-full bg-night text-[9px] font-black tracking-wider text-gold/80">RAUSGELEGT</span>
             {/* Reihe unten: im Becher */}
             <div className="absolute inset-x-2 bottom-2 h-[50px] rounded-[14px] bg-navy/60 pointer-events-none" />
             <div className="relative flex justify-between gap-1">
@@ -290,7 +284,7 @@ export function GameView(p: Props) {
               ))}
             </div>
           </div>
-          <button type="button" aria-label="Regeln" onClick={() => setHelp(true)} className="absolute -top-3 -right-1 w-8 h-8 rounded-full bg-night border-2 border-white/40 font-black text-sm">?</button>
+          <button type="button" aria-label="Regeln" onClick={() => setHelp(true)} className="absolute -top-4 -right-1 w-12 h-12 grid place-items-center"><span className="w-8 h-8 grid place-items-center rounded-full bg-night border-2 border-white/40 font-black text-base">?</span></button>
           {/* Becher schwingt rein, schüttelt, kippt aus und fliegt raus */}
           <AnimatePresence>
             {phase !== 'idle' && (
@@ -318,19 +312,12 @@ export function GameView(p: Props) {
 
         {/* Summen + Würfeln */}
         <div className="mt-2 flex gap-3 items-stretch">
-          <div className="flex-1 flex flex-col justify-between py-1 pl-1">
-            <div>
-              <div className="text-[12px] text-muted font-semibold leading-none">Oberer Teil</div>
-              <div className="font-mono text-xl font-bold">{t.upper}</div>
+          <div className="flex-1 min-w-0 flex flex-col justify-between gap-1.5">
+            <div className="flex items-baseline gap-2 pl-1">
+              <span className="text-base text-muted font-bold">Gesamt</span>
+              <motion.span key={t.total} initial={{ scale: 1.25 }} animate={{ scale: 1 }} className="font-mono text-3xl leading-none font-black origin-left">{t.total}</motion.span>
             </div>
-            <div>
-              <div className="text-[12px] text-muted font-semibold leading-none">Bonus</div>
-              <div className={`font-mono text-xl font-bold ${t.bonus ? 'text-win' : ''}`}>{t.bonus + viewed.bonus}</div>
-            </div>
-            <div>
-              <div className="text-[12px] text-muted font-semibold leading-none">Gesamt</div>
-              <motion.div key={t.total} initial={{ scale: 1.25 }} animate={{ scale: 1 }} className="font-mono text-[30px] leading-none font-black origin-left">{t.total}</motion.div>
-            </div>
+            {shown.length > 1 && <button type="button" onClick={() => setTable(true)} data-testid="game-table" className="h-12 rounded-2xl glass font-black text-base">Tabelle</button>}
           </div>
 
           {sel && isCurView ? (
@@ -341,10 +328,10 @@ export function GameView(p: Props) {
               type="button"
               data-testid="confirm-score"
               onClick={() => { p.onScore(sel); setSel(null) }}
-              className="w-[58%] rounded-[24px] btn-gold font-black flex flex-col items-center justify-center gap-1 px-2"
+              className="w-[58%] rounded-[24px] btn-gold font-black flex flex-col items-center justify-center px-2 min-h-[92px]"
             >
-              <span className="text-[13px] opacity-70">{k.labels[sel]}</span>
-              <span className="text-4xl font-mono leading-none">{(pots[sel] ?? 0) + extra}</span>
+              <span className="text-base leading-tight">{k.labels[sel]}</span>
+              <span className="text-3xl font-mono leading-none">{(pots[sel] ?? 0) + extra}</span>
               <span className="text-lg">Eintragen ✓</span>
             </motion.button>
           ) : (
@@ -354,16 +341,16 @@ export function GameView(p: Props) {
               data-testid="roll"
               disabled={!canRoll}
               onClick={p.onRoll}
-              className={`w-[58%] rounded-[24px] flex flex-col items-center justify-center gap-1 py-2 transition-colors
+              className={`w-[58%] rounded-[24px] flex flex-col items-center justify-center gap-1 py-1.5 min-h-[92px] transition-colors
                 ${canRoll ? 'btn-primary' : 'bg-white/10'}`}
             >
-              <div className="flex gap-1 items-end h-[52px]">
+              <div className="flex gap-1 items-end h-[46px]">
                 {[0, 1, 2].map((i) => {
                   const avail = i < rollsLeft
                   const shaking = p.rolling && i === rollsLeft - 1
                   return (
                     <div key={i} className={`transition-opacity ${avail || shaking ? '' : 'opacity-20 grayscale'}`}>
-                      <Cup id={current.cup} size={36} />
+                      <Cup id={current.cup} size={32} />
                     </div>
                   )
                 })}
@@ -400,7 +387,7 @@ export function GameView(p: Props) {
                 )}
               </span>
               <span className={`min-w-0 ${compact ? 'text-center' : 'text-left'}`}>
-                <span className={`block text-[11px] text-muted font-semibold truncate ${compact ? 'max-w-[52px] text-[10px] leading-tight' : 'max-w-[80px]'}`}>{pl.name}</span>
+                <span className={`block text-muted font-semibold truncate ${compact ? 'max-w-[60px] text-xs leading-tight' : 'max-w-[90px] text-sm'}`}>{pl.name}</span>
                 <span className={`block font-mono font-black leading-none ${compact ? "text-sm" : "text-lg"}`} data-testid={`total-${pl.id}`}>
                   {pl.hidden ? <span className="text-sm">🔒 {Object.keys(pl.scores).length}/{k.cats.length}</span> : totals(pl.scores, pl.bonus, p.rules).total}
                 </span>
@@ -409,23 +396,32 @@ export function GameView(p: Props) {
           )
         })}
         </div>
-        <span className="text-[11px] font-bold text-muted whitespace-nowrap">Runde {Math.min(p.round, k.cats.length)}/{k.cats.length}</span>
+        <span className="text-sm font-bold text-muted whitespace-nowrap">Runde {Math.min(p.round, k.cats.length)}/{k.cats.length}</span>
         {p.onChat && (
           <button type="button" aria-label="Reaktion senden" onClick={p.onChat} className="w-11 h-11 rounded-full glass grid place-items-center text-xl">💬</button>
         )}
       </div>
 
+      {/* Alle nebeneinander; das eigene Feld lässt sich hier auch auswählen */}
+      <Sheet open={table} onClose={() => setTable(false)} title="Tabelle">
+        <div className="h-[72dvh] -mx-2 flex flex-col">
+          <ZettelTable z={{ rules: p.rules, players: shown }} turn={shown.findIndex((x) => x.id === current.id)} filter="all" flash={null} pots={{ [current.id]: pots }}
+            onPick={(id) => { setViewId(id); setTable(false) }}
+            onTap={(c, id) => { if (id !== current.id || !canScore || current.scores[c] !== undefined) return; setViewId(null); setSel(c); fx.hold(); setTable(false) }} />
+        </div>
+      </Sheet>
+
       <Sheet open={help} onClose={() => setHelp(false)} title="So geht’s">
-        <div className="text-sm text-muted mb-3">
+        <div className="text-base text-muted mb-3">
           Bis zu 3× würfeln. Würfel antippen = halten. Feld antippen = auswählen, nochmal tippen oder gelben Button = eintragen.
           Oben ab {k.threshold} Punkten gibt’s +{k.bonus} Bonus.{p.rules.extraBonus && ' Jeder weitere Kniffel: +100.'}{p.rules.joker && ' Joker: weiterer Kniffel zählt als Full House/Straße.'}
         </div>
         <div className="grid grid-cols-1 gap-1.5">
-          {([...UPPER, ...lowerGrid, 'kniffel'] as Category[]).map((c) => (
+          {k.cats.map((c) => (
             <div key={c} className="flex items-center gap-3 glass rounded-xl px-3 py-1.5">
               <span className="w-8 grid place-items-center"><CatIcon cat={c} dice={current.dice} icons={icons} /></span>
               <span className="font-bold flex-1">{k.labels[c]}</span>
-              <span className="text-xs text-muted">{k.hints[c]}</span>
+              <span className="text-sm text-muted text-right">{k.hints[c]}</span>
             </div>
           ))}
         </div>

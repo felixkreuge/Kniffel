@@ -12,9 +12,13 @@ test('Zettel: feste Punkte mit einem Tipp, Rest mit zwei, Stand übersteht Neula
   const A = await phone(browser)
   await register(A.page, uniq('e2eZ'))
   await A.page.getByTestId('nav-Zettel').click()
-  await A.page.getByTestId('zettel-guest').fill('Oma')
+  // Gast erst ohne Namen dazu, dann umbenennen; zweiter Name nur getippt, ohne „+ Gast“
   await A.page.getByTestId('zettel-add-guest').click()
+  await A.page.getByTestId('zettel-guest-name').fill('Oma')
+  await A.page.getByTestId('zettel-guest').fill('Opa')
   await A.page.getByTestId('zettel-start').click()
+  await expect(A.page.getByTestId('z-player-1')).toContainText('Oma')
+  await expect(A.page.getByTestId('z-player-2')).toContainText('Opa')
   await A.page.getByTestId('z-fullHouse').click() // fest: sofort drin, nach 1 Sekunde ist Oma dran
   await expect(A.page.getByTestId('z-fullHouse')).toHaveAttribute('data-flash', '1')
   await expect(A.page.getByTestId('z-player-0')).toHaveAttribute('aria-pressed', 'true')
@@ -48,6 +52,16 @@ test('Herausfordern und Code: jedes Spiel wählbar, 6er gegen Bot startet mit 6 
   await A.page.getByTestId('roll').click()
   await expect(A.page.getByTestId('table')).toHaveAttribute('data-rollno', '1')
   await expect(A.page.getByTestId('dice').getByRole('button')).toHaveCount(6)
+  // Namen und neue Punkte stehen auf den Feldern, Tabelle zeigt beide; Feld dort antippen wählt es aus
+  await expect(A.page.getByTestId('table')).toHaveAttribute('data-busy', '0')
+  for (const n of ['10 oder weniger', '33 oder mehr', 'Autobahn']) await expect(A.page.getByTestId('table')).toContainText(n)
+  await A.page.getByTestId('game-table').click()
+  await expect(A.page.getByTestId('t-player-1')).toContainText('Kalle')
+  await A.page.getByTestId('t-chance-1').click() // Feld vom Gegner: nichts passiert
+  await A.page.getByTestId('t-chance-0').click()
+  await expect(A.page.getByTestId('confirm-score')).toContainText('Chance')
+  await A.page.getByTestId('confirm-score').click()
+  await expect(A.page.getByTestId('open-count')).toContainText('21 offen')
   expect(A.errors).toEqual([])
 })
 
@@ -165,10 +179,35 @@ test('6er-Zettel: neue Felder, Tastenfeld, Filter, Tabelle, mehrere Zettel', asy
   await expect(p.getByTestId('z-threeKind')).toBeVisible()
   await expect(p.getByTestId('z-chance')).toHaveCount(0)
   await expect(p.getByTestId('z-bonus')).toBeVisible()
+  await p.getByTestId('z-filter-all').click()
   await p.getByTestId('z-table').click()
   await expect(p.getByTestId('t-row-villa').locator('[data-state=struck]')).toHaveCount(1)
-  for (const f of ['open', 'done', 'all']) { await p.getByTestId(`t-filter-${f}`).click(); await expect(p.getByTestId('t-bonus')).toBeVisible() }
+  for (const f of ['open', 'done', 'all']) { await p.getByTestId(`z-filter-${f}`).click(); await expect(p.getByTestId('t-bonus')).toBeVisible() }
+  // In der Tabelle eintragen: Straßen 30/40/50, Full House 25, 6er-Kniffel 75, für beide Spieler
+  let sum = 17
+  for (const [c, v] of [['smallStraight', 30], ['largeStraight', 40], ['fullStraight', 50], ['fullHouse', 25], ['kniffel', 75]] as const) {
+    await p.getByTestId(`t-${c}-0`).click()
+    await expect(p.getByTestId(`t-${c}-0`)).toHaveText(String(v))
+    await expect(p.getByTestId('t-player-0')).toContainText(String(sum += v))
+    await ready(p)
+  }
+  await p.getByTestId('t-chance-1').click()
+  for (const d of '22') await p.getByTestId(`z-key-${d}`).click()
+  await p.getByTestId('z-key-ok').click()
+  await expect(p.getByTestId('t-chance-1')).toHaveText('22')
+  await ready(p)
+  await p.getByTestId('t-over33-1').dblclick()
+  await p.getByTestId('z-strike-yes').click()
+  await expect(p.getByTestId('t-over33-1')).toHaveAttribute('data-state', 'struck')
+  await ready(p)
+  // Gast mitten im Spiel umbenennen
+  await p.getByTestId('z-menu').click()
+  await p.getByTestId('z-guest-name').fill('Erna'); await p.getByTestId('z-guest-name').press('Enter')
   await p.getByTestId('sheet-close').click()
+  await expect(p.getByTestId('t-player-1')).toContainText('Erna')
+  await p.reload()
+  await expect(p.getByTestId('t-chance-1')).toHaveText('22') // Ansicht und Stand gemerkt
+  await p.getByTestId('z-table').click()
   // Zweiter Zettel, hin und her
   await p.getByTestId('z-switch').click()
   await p.getByTestId('zettel-new').click()
@@ -177,7 +216,7 @@ test('6er-Zettel: neue Felder, Tastenfeld, Filter, Tabelle, mehrere Zettel', asy
   await p.getByTestId('z-switch').click()
   await expect(p.getByTestId('zettel-card')).toHaveCount(2)
   await p.getByTestId('zettel-card').filter({ hasText: 'Stammtisch' }).click()
-  await expect(p.getByTestId('z-player-0')).toContainText('17')
+  await expect(p.getByTestId('z-player-0')).toContainText('237')
   await p.reload()
   await p.getByTestId('z-switch').click()
   await p.getByTestId('zettel-card').filter({ hasText: 'Nur du' }).click()
@@ -204,6 +243,10 @@ test('Geteilter Zettel: beide sehen denselben Stand, offline geht nichts verlore
   await ready(B.page)
   await B.page.getByTestId('z-kniffel').click()
   await expect(A.page.getByTestId('z-player-1')).toContainText('50')
+  await A.page.getByTestId('z-menu').click()
+  await A.page.getByTestId('z-guest-name').fill('Erna'); await A.page.getByTestId('z-guest-name').press('Enter')
+  await A.page.getByTestId('sheet-close').click()
+  await expect(B.page.getByTestId('z-player-2')).toContainText('Erna')
   // Funkloch: A trägt offline für Oma ein, B gleichzeitig etwas anderes
   await ready(A.page)
   await A.ctx.setOffline(true)
@@ -253,5 +296,28 @@ test('Laufender Zettel: Kumpel aus der Freundesliste übernimmt den Gast', async
   await B.page.getByTestId('zettel-card').click({ timeout: 25_000 })
   await expect(B.page.getByTestId('z-player-0')).toContainText('25')
   await expect(B.page.getByTestId('z-player-1')).toContainText('50')
+  expect([...A.errors, ...B.errors]).toEqual([])
+})
+
+test('Alter 6er-Zettel: umrechnen auf die neuen Punkte, auch geteilt', async ({ browser }) => {
+  const [A, B] = [await phone(browser), await phone(browser)]
+  const [nA, nB] = [uniq('e2eN'), uniq('e2eM')]
+  await register(A.page, nA); await register(B.page, nB)
+  const id = crypto.randomUUID()
+  const uid = (p: Page) => p.evaluate(() => JSON.parse(localStorage.getItem('kniffel-auth')!).user.id as string)
+  const [a, b] = [await uid(A.page), await uid(B.page)]
+  await A.page.evaluate(([id, a, b]) => localStorage.setItem('kniffel-zettel-liste', JSON.stringify([{
+    id, rules: { variant: 'six', v: 2, extraBonus: false, joker: false }, startedAt: new Date().toISOString(), cur: 0, undo: [], shared: true, fresh: true, pending: [],
+    players: [{ id: a, name: 'A', guest: false, bonus: 0, scores: { smallStraight: 15, fullHouse: 19, kniffel: 0 } }, { id: b, name: 'B', guest: false, bonus: 0, scores: {} }],
+  }])), [id, a, b])
+  await A.page.reload()
+  await B.page.getByTestId('zettel-card').click({ timeout: 25_000 })
+  await expect(B.page.getByTestId('z-player-0')).toContainText('34')
+  await A.page.getByTestId('zettel-card').click()
+  await A.page.getByTestId('z-upgrade').click()
+  for (const P of [A, B]) {
+    await expect(P.page.getByTestId('z-player-0')).toContainText('55', { timeout: 25_000 })
+    await expect(P.page.getByTestId('z-upgrade')).toHaveCount(0)
+  }
   expect([...A.errors, ...B.errors]).toEqual([])
 })

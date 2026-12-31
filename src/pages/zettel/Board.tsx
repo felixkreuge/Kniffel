@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useAuth } from '../../lib/auth'
 import { Sheet, TopBar, useToast } from '../../components/ui'
 import { Category, UPPER, kit, totals } from '../../lib/scoring'
-import { Filter, Zettel, allDone, canExtra, enter, extra, inFilter, loadInput, newZettel, possible, undo, zettelTitle } from '../../lib/zettel'
+import { Filter, Zettel, allDone, canExtra, enter, extra, inFilter, loadInput, newZettel, outdated, possible, rename, undo, zettelTitle } from '../../lib/zettel'
 import type { ZettelStore } from '../../lib/zettelStore'
 import { Mate, loadMates } from '../../lib/friends'
 import { OnlineDot } from '../../components/Friends'
@@ -13,15 +13,11 @@ import { Group, groupsOf } from './groups'
 import { FilterBar, Keypad, ZettelTable } from './parts'
 import { ZettelList } from './ZettelPage'
 
-/** Kurzform fürs Feld, damit beim 6er niemand nachschlagen muss */
-const SHORT: Partial<Record<Category, string>> = {
-  twoPairs: '2+2', threePairs: '2+2+2', fullHouse: '3+2', villa: '3+3', tower: '4+2', smallStraight: '1–5', largeStraight: '2–6', fullStraight: '1–6',
-  superChance: 'Σ×2', kniffel5: '5×', kniffel: '6×',
-}
 /** So lange bleibt ein neuer Eintrag sichtbar, bevor der Nächste dran ist */
 const SHOW_MS = 1000
 /** So lange warten wir nach einem Tipp, ob noch ein zweiter kommt (Doppeltippen = streichen) */
 const DOUBLE_MS = 280
+const VIEW_KEY = 'kniffel-zettel-ansicht'
 
 export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
   const { profile } = useAuth()
@@ -45,7 +41,9 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
   const [ask, setAsk] = useState<{ c: Category; p: string } | null>(null)
   const tapped = useRef<{ c: Category; p: string; t: ReturnType<typeof setTimeout> } | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
-  const [table, setTable] = useState(false)
+  /** Ansicht: ein Spieler oder alle nebeneinander. Bleibt gemerkt */
+  const [table, setTableState] = useState(() => { try { return localStorage.getItem(VIEW_KEY) === 'table' } catch { return false } })
+  const setTable = (t: boolean) => { setTableState(t); try { localStorage.setItem(VIEW_KEY, t ? 'table' : 'one') } catch { /* egal */ } }
   const [menu, setMenu] = useState(false)
   const [swap, setSwap] = useState(false)
   const [sure, setSure] = useState(false)
@@ -103,18 +101,18 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
     if (x.scores[c] === undefined && v.length === 1) return put(c, v[0], id)
     fx.hold(); setOpen({ c, p: id })
   }
-  const tap = (c: Category) => {
+  const tap = (c: Category, id = p.id) => {
     if (lock.current) return
     const last = tapped.current
-    if (last?.c === c && last.p === p.id) {
-      if (p.scores[c] !== undefined) return // schon ausgefüllt: Doppeltippen streicht nichts
-      forget(); fx.hold(); setAsk({ c, p: p.id })
+    if (last?.c === c && last.p === id) {
+      if (z.players.find((x) => x.id === id)?.scores[c] !== undefined) return // schon ausgefüllt: Doppeltippen streicht nichts
+      forget(); fx.hold(); setAsk({ c, p: id })
       return
     }
     if (last) return // erster Tipp gilt: er darf nicht verloren gehen, nur weil gleich das nächste Feld kommt
-    const id = p.id
     tapped.current = { c, p: id, t: setTimeout(() => { tapped.current = null; single.current(c, id) }, DOUBLE_MS) }
   }
+  const pick = (id: string) => { if (!lock.current && !tapped.current) setLook(id) }
   const strike = () => {
     if (!ask) return
     // Hat der Kumpel das Feld inzwischen ausgefüllt, bleibt sein Eintrag stehen
@@ -128,6 +126,13 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
     if (err) { toast(err, 'error'); return }
     toast(accounts > 1 ? 'Abgeschickt! Zählt, sobald ein Mitspieler bestätigt 📝' : 'In deiner Statistik gespeichert 📊', 'good')
     nav('/')
+  }
+  const modernize = async () => {
+    setBusy(true)
+    const err = await store.modernize(z)
+    setBusy(false)
+    if (err) toast(err, 'error')
+    else toast('Umgerechnet: Straßen 30/40/50, Full House 25, 6er-Kniffel 75', 'good')
   }
   const drop = async () => {
     setBusy(true)
@@ -153,10 +158,10 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
       <motion.button key={c} type="button" whileTap={flash ? undefined : { scale: 0.95 }} onClick={() => tap(c)} data-testid={`z-${c}`} data-flash={hot ? '1' : undefined} data-state={state}
         animate={{ scale: hot ? [1, 1.06, 1] : 1 }}
         aria-label={`${k.labels[c]}${v !== undefined ? `: ${v === 0 ? 'gestrichen' : v}` : ''}`}
-        className={`relative overflow-hidden h-12 rounded-xl pl-4 pr-3 flex items-center gap-1 text-left ${wide ? 'col-span-2' : ''} ${hot ? (v === 0 ? 'bg-loss text-white' : 'bg-white text-navy shadow-[0_0_24px_rgba(255,255,255,.55)]') : v !== undefined ? 'bg-black/40' : `ring-1 ring-inset ${g.open}`}`}>
+        className={`relative overflow-hidden min-h-14 rounded-xl pl-4 pr-3 flex items-center gap-1 text-left ${wide ? 'col-span-2' : ''} ${hot ? (v === 0 ? 'bg-loss text-white' : 'bg-white text-navy shadow-[0_0_24px_rgba(255,255,255,.55)]') : v !== undefined ? 'bg-black/40' : `ring-1 ring-inset ${g.open}`}`}>
         <span className={`absolute left-0 inset-y-0 w-1.5 ${state === 'struck' ? 'bg-loss/60' : g.bar}`} />
-        <span className={`flex-1 min-w-0 truncate leading-tight font-bold ${g.id === 'upper' ? 'text-[15px]' : 'text-[13px]'} ${hot || state === 'open' ? '' : state === 'struck' ? 'text-white/45 line-through' : 'text-white/75'}`}>{k.labels[c]}{six && SHORT[c] && <span className="block text-[10px] leading-tight font-semibold opacity-60">{SHORT[c]}</span>}</span>
-        <span className={`font-mono font-black ${v === undefined ? `text-sm ${gold ? 'opacity-60' : 'text-white/50'}` : hot ? 'text-lg' : v === 0 ? 'text-base text-loss' : `text-lg ${g.text}`}`}>
+        <span className={`flex-1 min-w-0 leading-tight font-bold text-base ${hot || state === 'open' ? '' : state === 'struck' ? 'text-white/45 line-through' : 'text-white/75'}`}>{k.labels[c]}</span>
+        <span className={`font-mono font-black ${v === undefined ? `text-base ${gold ? 'opacity-70' : 'text-white/60'}` : hot ? 'text-xl' : v === 0 ? 'text-lg text-loss' : `text-xl ${g.text}`}`}>
           {v === undefined ? (vals.length === 1 ? vals[0] : '') : v === 0 ? '✕' : v}
         </span>
       </motion.button>
@@ -184,67 +189,68 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
     <div className="h-dvh max-w-md mx-auto flex flex-col" data-testid="zettel" data-locked={flash ? '1' : '0'}>
       <TopBar back="/" title={
         <button type="button" onClick={() => setSwap(true)} data-testid="z-switch" aria-label="Zettel wechseln" className="h-12 max-w-full text-left leading-tight flex flex-col justify-center">
-          <span className="block text-base truncate max-w-full">📝 {zettelTitle(z, me)} <span className="text-muted">▾</span></span>
-          <span className="block text-[11px] font-semibold text-muted truncate" data-testid="z-sync">
+          <span className="block text-lg truncate max-w-full">📝 {zettelTitle(z, me)} <span className="text-muted">▾</span></span>
+          <span className="block text-[13px] font-semibold text-muted truncate" data-testid="z-sync">
             {six ? '6er-Kniffel' : 'Kniffel'}{z.shared ? (waiting ? ' · ⏳ wird geteilt' : ' · 👥 geteilt') : ''}{store.list.length > 1 ? ` · ${store.list.length} offen` : ''}
           </span>
         </button>}
         right={<div className="flex gap-1.5">
-          <button type="button" onClick={() => setTable(true)} data-testid="z-table" className="h-12 px-4 rounded-full glass font-black text-sm">Tabelle</button>
+          <button type="button" onClick={() => { if (!lock.current && !tapped.current) setTable(!table) }} data-testid="z-table" className="h-12 px-4 rounded-full glass font-black text-base">{table ? 'Einzeln' : 'Tabelle'}</button>
           <button type="button" onClick={() => { setSure(false); setMenu(true) }} aria-label="Menü" data-testid="z-menu" className="w-12 h-12 rounded-full glass font-black">⋯</button>
         </div>} />
 
       {/* Spieler: tippen = eintragen für */}
-      <div className="px-3 pb-2 flex gap-2 overflow-x-auto no-scrollbar shrink-0">
+      {!table && <div className="px-3 pb-2 flex gap-2 overflow-x-auto no-scrollbar shrink-0">
         {z.players.map((x, i) => (
-          <button key={x.id} type="button" onClick={() => { if (!lock.current && !tapped.current) setLook(x.id) }} data-testid={`z-player-${i}`} aria-pressed={i === cur}
+          <button key={x.id} type="button" onClick={() => pick(x.id)} data-testid={`z-player-${i}`} aria-pressed={i === cur}
             className={`flex-1 min-w-[84px] h-14 rounded-2xl px-2 text-center ${i === cur ? 'bg-white text-navy' : 'glass'}`}>
-            <span className={`block text-[11px] font-bold truncate ${i === cur ? '' : 'text-muted'}`}>{x.name}</span>
-            <span className="block font-mono font-black text-lg leading-none">{totals(x.scores, x.bonus, z.rules).total}</span>
+            <span className={`block text-sm font-bold truncate ${i === cur ? '' : 'text-muted'}`}>{x.name}</span>
+            <span className="block font-mono font-black text-xl leading-none">{totals(x.scores, x.bonus, z.rules).total}</span>
           </button>
         ))}
-      </div>
+      </div>}
 
       {/* Filter bleibt immer stehen */}
       <div className="px-3 pb-2 shrink-0">
         <FilterBar value={filter} onChange={setFilter} prefix="z" />
-      </div>
-
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3 pt-0.5 flex flex-col gap-3">
-        {block(upper)}
-        {/* Trennt oben und unten; bleibt beim Scrollen und bei jedem Filter sichtbar */}
-        <div className="sticky top-0 z-10 shrink-0 h-10 rounded-xl bg-night/90 border border-white/15 flex items-center gap-2 px-3 text-xs font-bold text-muted" data-testid="z-bonus">
-          <span className="font-mono text-white">{t.upper}<span className="text-muted">/{k.threshold}</span></span>
-          <div className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden"><div style={{ width: `${Math.min(100, (t.upper / k.threshold) * 100)}%` }} className={`h-full rounded-full transition-[width] ${t.bonus ? 'bg-win' : 'bg-hertha-light'}`} /></div>
-          <span className={t.bonus ? 'text-win' : ''}>{t.bonus ? `Bonus +${k.bonus} ✓` : `noch ${k.threshold - t.upper} bis Bonus`}</span>
-        </div>
-        {lower.map(block)}
-        {nothing && <div className="py-10 text-center text-muted font-semibold">{filter === 'open' ? 'Nichts mehr offen 🎉' : 'Noch nichts ausgefüllt'}</div>}
-        {canExtra(z, cur) && (
-          <button type="button" onClick={() => { if (!lock.current) { store.change(z.id, (x) => extra(x, cur)); fx.kniffel() } }} data-testid="z-extra" className="h-12 shrink-0 rounded-xl border-2 border-gold/60 text-gold font-black">
-            Noch ein Kniffel: +100{p.bonus ? ` (schon +${p.bonus})` : ''}
+        {outdated(z) && (
+          <button type="button" disabled={busy || !!flash} onClick={modernize} data-testid="z-upgrade" className="w-full min-h-14 mt-2 px-3 py-2 rounded-2xl btn-gold font-black leading-tight disabled:opacity-50">
+            Dieser Zettel hat noch die falschen Punkte. Jetzt umrechnen
           </button>
         )}
       </div>
 
+      {table ? <ZettelTable z={z} turn={cur} me={me} filter={filter} flash={flash} onTap={tap} onPick={pick} /> : <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3 pt-0.5 flex flex-col gap-3">
+        {block(upper)}
+        {/* Trennt oben und unten; bleibt beim Scrollen und bei jedem Filter sichtbar */}
+        <div className="sticky top-0 z-10 shrink-0 h-11 rounded-xl bg-night border border-white/15 flex items-center gap-2 px-3 text-[15px] font-bold text-muted" data-testid="z-bonus">
+          <span className="font-mono text-white">{t.upper}<span className="text-muted">/{k.threshold}</span></span>
+          <div className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden"><div style={{ width: `${Math.min(100, (t.upper / k.threshold) * 100)}%` }} className={`h-full rounded-full transition-[width] ${t.bonus ? 'bg-win' : 'bg-hertha-light'}`} /></div>
+          <span className={t.bonus ? 'text-win' : ''}>{t.bonus ? `Bonus +${k.bonus} ✓` : `noch ${k.threshold - t.upper}`}</span>
+        </div>
+        {lower.map(block)}
+        {nothing && <div className="py-10 text-center text-muted font-semibold">{filter === 'open' ? 'Nichts mehr offen 🎉' : 'Noch nichts ausgefüllt'}</div>}
+      </div>}
+
       {/* Daumenzone */}
+      {canExtra(z, cur) && <div className="shrink-0 px-3 pt-2"><button type="button" onClick={() => { if (!lock.current) { store.change(z.id, (x) => extra(x, cur)); fx.kniffel() } }} data-testid="z-extra" className="w-full h-12 rounded-xl border-2 border-gold/60 text-gold font-black">
+            {p.name}: noch ein Kniffel +100{p.bonus ? ` (schon +${p.bonus})` : ''}
+          </button></div>}
       <div className="shrink-0 px-3 pt-2 pb-safe flex gap-2">
         <button type="button" disabled={!z.undo.length || !!flash} onClick={() => { if (tapped.current) return; store.change(z.id, undo); setLook(null); fx.hold() }} data-testid="z-undo" className="flex-1 h-14 rounded-2xl glass font-black disabled:opacity-30">↩ Zurück</button>
-        {finished && !flash
-          ? <button type="button" onClick={() => setResult(true)} data-testid="z-result" className="flex-1 h-14 rounded-2xl btn-gold font-black">Ergebnis 🏆</button>
-          : <span className="flex-1 grid place-items-center text-center text-[11px] font-semibold text-muted leading-snug">Tippen = eintragen<br />Doppeltippen = streichen</span>}
+        {finished && !flash && <button type="button" onClick={() => setResult(true)} data-testid="z-result" className="flex-1 h-14 rounded-2xl btn-gold font-black">Ergebnis 🏆</button>}
       </div>
 
       {/* Wert antippen oder eintippen */}
       <Sheet open={!!open} onClose={() => setOpen(null)} title={oc && op ? `${op.name} · ${k.labels[oc]}` : ''}>
         {oc && open && op && <>
-          <p className="text-xs text-muted mb-2">{k.hints[oc]}{oc === 'superChance' && ' – trag das schon verdoppelte Ergebnis ein'}{op.scores[oc] !== undefined && ` · bisher ${op.scores[oc] === 0 ? 'gestrichen' : op.scores[oc]}`}</p>
+          <p className="text-base text-muted mb-2">{k.hints[oc]}{oc === 'superChance' && ' · schon verdoppelt eintragen'}{op.scores[oc] !== undefined && ` · bisher ${op.scores[oc] === 0 ? 'gestrichen' : op.scores[oc]}`}</p>
           {input === 'keypad' && values.length > 1 ? <Keypad key={oc} values={values} onOk={(v) => put(oc, v, open.p)} /> : (
             <div className={`grid gap-2 ${many ? 'grid-cols-6' : 'grid-cols-3'}`} data-testid="z-values">
               {values.map((v) => (
                 <button key={v} type="button" onClick={() => put(oc, v, open.p)} data-testid={`z-val-${v}`}
-                  className={`rounded-xl font-mono font-black ${many ? 'h-12 text-lg' : 'h-16 text-2xl'} ${op.scores[oc] === v ? 'bg-gold text-night' : 'bg-white/12'}`}>
-                  {v}{upNo > 0 && <span className="block text-[11px] font-sans font-bold opacity-60">{v / upNo}× {upNo}</span>}
+                  className={`rounded-xl font-mono font-black ${many ? 'h-12 text-xl' : 'h-16 text-2xl'} ${op.scores[oc] === v ? 'bg-gold text-night' : 'bg-white/12'}`}>
+                  {v}{upNo > 0 && <span className="block text-sm font-sans font-bold opacity-70">{v / upNo}× {upNo}</span>}
                 </button>
               ))}
             </div>
@@ -258,22 +264,21 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
 
       {/* Doppeltippen: erst nachfragen, dann streichen */}
       <Sheet open={!!ask} onClose={() => setAsk(null)} title={ask ? `${k.labels[ask.c]} wirklich streichen?` : ''}>
-        <p className="text-sm text-muted mb-3">{z.players.find((x) => x.id === ask?.p)?.name} bekommt dort 0 Punkte.</p>
+        <p className="text-base text-muted mb-3">{z.players.find((x) => x.id === ask?.p)?.name} bekommt dort 0 Punkte.</p>
         <div className="flex gap-2">
           <button type="button" onClick={() => setAsk(null)} data-testid="z-strike-no" className="flex-1 h-14 rounded-2xl bg-white/10 font-black">Abbrechen</button>
           <button type="button" onClick={strike} data-testid="z-strike-yes" className="flex-1 h-14 rounded-2xl bg-loss text-white font-black">Streichen</button>
         </div>
       </Sheet>
 
-      <Sheet open={table} onClose={() => setTable(false)} title="Alle auf einen Blick"><ZettelTable z={z} turn={z.cur} me={me} /></Sheet>
-
       <Sheet open={swap} onClose={() => setSwap(false)} title="Deine Zettel">
         <ZettelList list={store.list} me={me} current={z.id} onPick={(x) => { setSwap(false); if (x.id !== z.id) nav(`/zettel/${x.id}`, { replace: true }) }} onNew={() => nav('/zettel/neu')} />
       </Sheet>
 
       <Sheet open={menu} onClose={() => setMenu(false)} title="Zettel">
+        <Guests z={z} store={store} />
         <Invite z={z} store={store} />
-        <p className="text-sm text-muted my-3">{z.shared ? 'Alle Mitspieler mit Account sehen diesen Zettel und können eintragen. Ohne Netz trägst du einfach weiter ein, der Rest kommt nach.' : 'Der Zettel liegt nur auf diesem Handy und bleibt gespeichert, auch wenn du die App schließt.'}</p>
+        <p className="text-sm text-muted my-3">Feld antippen = eintragen, doppelt antippen = streichen.</p>
         <button type="button" data-testid="z-discard" disabled={busy} onClick={async () => { if (!sure) setSure(true); else if (await drop()) { toast('Zettel weggeworfen'); nav('/zettel', { replace: true }) } }}
           className={`w-full h-14 rounded-2xl font-black disabled:opacity-50 ${sure ? 'bg-loss text-white' : 'border border-loss/50 text-loss'}`}>
           {sure ? (z.shared && z.owner === me ? 'Für alle wegwerfen? Nochmal tippen' : 'Wirklich? Nochmal tippen') : z.shared && z.owner && z.owner !== me ? 'Bei mir ausblenden' : 'Zettel wegwerfen'}
@@ -303,6 +308,23 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
+  )
+}
+
+/** Gäste umbenennen, auch mitten im Spiel */
+function Guests({ z, store }: { z: Zettel; store: ZettelStore }) {
+  const guests = z.players.filter((p) => p.guest)
+  if (!guests.length) return null
+  return (
+    <div className="glass rounded-2xl p-3 mb-3 flex flex-col gap-2">
+      <div className="text-base font-bold">Gäste umbenennen</div>
+      {guests.map((g) => (
+        <input key={`${g.id}-${g.name}`} defaultValue={g.name} maxLength={14} enterKeyHint="done" aria-label={`Name von ${g.name}`} data-testid="z-guest-name" onFocus={(e) => e.target.select()}
+          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+          onBlur={(e) => { const n = e.target.value.trim(); if (!n) e.target.value = g.name; else if (n !== g.name) store.change(z.id, (x) => rename(x, g.id, n)) }}
+          className="h-12 rounded-xl bg-white/10 px-3 text-base font-bold outline-none focus:ring-2 ring-cyan" />
+      ))}
     </div>
   )
 }
@@ -342,7 +364,7 @@ function Invite({ z, store }: { z: Zettel; store: ZettelStore }) {
               {m.online && <OnlineDot on />}+ {m.name}
             </button>
           ))}
-          {!free.length && <span className="text-xs text-muted">Keine weiteren Kumpels in deiner Liste. Neue fügst du auf der Startseite unter „Kumpels“ hinzu.</span>}
+          {!free.length && <span className="text-sm text-muted">Keine weiteren Kumpels in deiner Liste. Neue fügst du auf der Startseite unter „Kumpels“ hinzu.</span>}
         </div>
       )}
     </div>

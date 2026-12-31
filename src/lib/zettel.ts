@@ -1,9 +1,9 @@
 // Zettel: am Tisch würfeln, am Handy eintragen. Reine Logik – Speichern und Teilen macht zettelStore.ts.
-import { CATEGORIES, Category, DEFAULT_RULES, Rules, Scores, SIX_RULES, isComplete, kit, pointsFor } from './scoring'
+import { CATEGORIES, Category, DEFAULT_RULES, FIXED3, Rules, Scores, SIX_RULES, isComplete, kit, pointsFor } from './scoring'
 
 export interface ZPlayer { id: string; name: string; guest: boolean; scores: Scores; bonus: number }
 /** Eine Änderung. Immer mit fertigen Werten, damit doppeltes Anwenden nichts kaputt macht (Server: zettel_ops) */
-export interface Op { p: string; c?: Category; v?: number | null; b?: number; cur?: number }
+export interface Op { p: string; /** Gast umbenennen */ n?: string; c?: Category; v?: number | null; b?: number; cur?: number }
 /** Rückgängig: was stand vorher drin? (`players` = Schnappschuss aus alten App-Versionen) */
 interface Back { p: string; c?: Category; from: number | null; to: number | null; b: number; cur: number }
 type Undo = Back | { players: ZPlayer[]; cur: number }
@@ -74,7 +74,7 @@ export function applyOp(z: Zettel, op: Op): Zettel {
   }
   // Extra-Kniffel gibt es nur mit gültigem Kniffel
   const bonus = z.rules.extraBonus && scores.kniffel === 50 ? op.b ?? p.bonus : 0
-  const n = { ...z, players: z.players.map((x, j) => (j === i ? { ...x, scores, bonus } : x)) }
+  const n = { ...z, players: z.players.map((x, j) => (j === i ? { ...x, scores, bonus, ...(op.n?.trim() && x.guest ? { name: op.n.trim().slice(0, 14) } : {}) } : x)) }
   return { ...n, cur: op.cur ?? (isNew ? nextOpen(n, i) : z.cur) }
 }
 
@@ -88,6 +88,13 @@ const push = (z: Zettel, op: Op): Zettel => (z.shared ? { ...z, pending: [...(z.
 
 /** Feld von Spieler `at` eintragen (pts = null leert es) */
 export const enter = (z: Zettel, c: Category, pts: number | null, at = z.cur): Zettel => act(z, { p: z.players[at].id, c, v: pts })
+export const rename = (z: Zettel, id: string, name: string): Zettel => { const op: Op = { p: id, n: name }; return push(applyOp(z, op), op) }
+/** Zettel mit den Punkten vom 30./31.12.2026 (v2) auf die aktuellen umrechnen. Gestrichen bleibt gestrichen. Server: zettel_upgrade */
+export const outdated = (z: Zettel) => z.rules.variant === 'six' && z.rules.v === 2
+export const upgrade = (z: Zettel): Zettel => (!outdated(z) ? z : {
+  ...z, rules: SIX_RULES, undo: [],
+  players: z.players.map((p) => ({ ...p, scores: Object.fromEntries((Object.entries(p.scores) as [Category, number][]).map(([c, v]) => [c, v > 0 ? FIXED3[c] ?? v : 0])) })),
+})
 export const canExtra = (z: Zettel, at = z.cur) => {
   const p = z.players[at]
   return z.rules.extraBonus && p.scores.kniffel === 50 && p.bonus < 100 * (CATEGORIES.length - 1)
@@ -124,7 +131,7 @@ export function mergeRow(z: Zettel | undefined, r: ZRow): Zettel {
   const pending = !z ? [] : z.shared ? z.pending ?? [] : z.players.flatMap((p) =>
     (Object.entries(p.scores) as [Category, number][]).map(([c, v]): Op => ({ p: p.id, c, v })).concat(p.bonus ? [{ p: p.id, b: p.bonus }] : []))
   const base: Zettel = {
-    id: r.id, rules: r.rules, players: r.players, cur: r.cur, undo: z?.undo ?? [], startedAt: r.started_at, name: r.name || undefined,
+    id: r.id, rules: r.rules, players: r.players, cur: r.cur, undo: z?.rules.v === r.rules.v ? z?.undo ?? [] : [], startedAt: r.started_at, name: r.name || undefined,
     shared: true, owner: r.owner, rev: r.rev, pending,
   }
   return pending.reduce(applyOp, base)
