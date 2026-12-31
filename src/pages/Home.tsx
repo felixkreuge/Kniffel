@@ -27,7 +27,7 @@ type MatchRow = Match & { match_players: { user_id: string; forfeited: boolean; 
 
 type GameRow = Game & { game_players: { user_id: string; total: number; scores: Record<string, number>; profiles: Pick<Profile, 'display_name'> }[] }
 
-const NEWS_KEY = 'news-saal11'
+const NEWS_KEY = 'news-saal12'
 export function Home() {
   const { profile } = useAuth()
   const nav = useNavigate()
@@ -270,7 +270,7 @@ export function Home() {
               <span className="text-2xl">✨</span>
               <div className="flex-1 text-sm">
                 <div className="font-black">Was ist neu</div>
-                <div className="text-muted text-xs leading-snug">⚓ Schiffe versenken gibt es jetzt klassisch oder mit Extras (Aufklärer, Bombe, Torpedo) · 📝 Zettel: Feld lange drücken = streichen · 🎲 6er-Kniffel: Bonus oben ist jetzt +45 (ab 73 Punkten)</div>
+                <div className="text-muted text-xs leading-snug">🛍️ Shop: über 60 neue Designs für alle Spiele, helle Hintergründe, Würfeltische und die Sölden-Edition 🏔️ · 📝 Zettel: neue Tabelle, Feld lange drücken = streichen · ⚓ Schiffe versenken: klassisch oder mit Extras</div>
               </div>
               <button onClick={closeNews} className="w-12 h-12 -m-2 grid place-items-center text-muted" data-testid="whats-new-close" aria-label="Schließen">✕</button>
             </div>

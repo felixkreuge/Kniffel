@@ -28,8 +28,10 @@ export function Face({ value, style, size }: { value: number; style: DiceStyle; 
         <div className="pips">
           {Array.from({ length: 9 }, (_, i) =>
             PIPS[value]?.includes(i) ? (
-              style.pipStyle === 'stars' ? (
-                <span key={i} style={{ color: style.pip, fontSize: size * 0.2, placeSelf: 'center', lineHeight: 1 }}>★</span>
+              style.pipStyle === 'stars' || style.pipStyle === 'peaks' ? (
+                <span key={i} style={{ color: style.pip, fontSize: size * 0.2, placeSelf: 'center', lineHeight: 1 }}>{style.pipStyle === 'stars' ? '★' : '▲'}</span>
+              ) : style.pipStyle === 'skulls' ? (
+                <Skull key={i} color={style.pip} size={size * 0.23} />
               ) : (
                 <span
                   key={i}
@@ -45,6 +47,10 @@ export function Face({ value, style, size }: { value: number; style: DiceStyle; 
       )}
     </div>
   )
+}
+
+function Skull({ color, size }: { color: string; size: number }) {
+  return <svg viewBox="0 0 20 20" width={size} height={size} style={{ placeSelf: 'center' }} aria-hidden><path fillRule="evenodd" fill={color} d="M10 1C5 1 2 4.5 2 8.5c0 2.6 1.2 4.3 3 5.3V17c0 1 .7 2 2 2h6c1.3 0 2-1 2-2v-3.200c1.800-1 3-2.700 3-5.3C18 4.5 15 1 10 1ZM6.700 7a2.200 2.200 0 1 1 0 4.400 2.200 2.200 0 0 1 0-4.400Zm6.600 0a2.200 2.200 0 1 1 0 4.400 2.200 2.200 0 0 1 0-4.400ZM10 11.500l1.200 2.300H8.800Z" /></svg>
 }
 
 interface DieProps {

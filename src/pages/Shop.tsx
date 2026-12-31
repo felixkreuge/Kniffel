@@ -6,16 +6,19 @@ import { Page, Sheet, TopBar, useToast } from '../components/ui'
 import { Cup } from '../components/Cup'
 import { Die } from '../components/Die'
 import { CoinIcon, CoinPill } from '../components/Coins'
-import { CARD_BACKS, DECKEL, DICE_PRESETS, DiceFinish, DiceStyle, GEAR_SLOTS, PipStyle, TILES, gearOf, resolveDice, type GearSlot } from '../lib/cosmetics'
+import { CARD_BACKS, DECKEL, DICE_PRESETS, FELTS, DiceFinish, DiceStyle, GEAR_SLOTS, PipStyle, TILES, gearOf, resolveDice, type GearSlot } from '../lib/cosmetics'
 import { errText, supabase } from '../lib/supabase'
 import { fx } from '../lib/fx'
 import { fmt, levelFor } from '../lib/levels'
 import type { ShopItem } from '../lib/types'
 
+const WHAT: Record<string, string> = { cup: 'Becher', dice: 'Würfel', bg: 'App-Hintergrund', felt: 'Kniffel-Tisch', cards: 'Mau-Mau', fleet: 'Schiffe versenken', deckel: 'Schocken', tiles: 'Stadt-Land-Fluss' }
 const SWATCHES = ['#005ca9', '#0a6fd1', '#ffffff', '#0b1a2e', '#e0234e', '#ffc83d', '#39ff88', '#3fd0ff', '#5b2bd6', '#ff7a00', '#ff4fa3', '#2a2f38']
 const FINISHES: { k: DiceFinish; l: string }[] = [{ k: 'gloss', l: 'Glanz' }, { k: 'matte', l: 'Matt' }, { k: 'metal', l: 'Metall' }, { k: 'glass', l: 'Glas' }]
-const PIPSTYLES: { k: PipStyle; l: string }[] = [{ k: 'pips', l: 'Punkte' }, { k: 'numbers', l: 'Zahlen' }, { k: 'stars', l: 'Sterne' }]
-type Tab = 'cup' | 'dice' | 'bg' | 'saal'
+const PIPSTYLES: { k: PipStyle; l: string }[] = [{ k: 'pips', l: 'Punkte' }, { k: 'numbers', l: 'Zahlen' }, { k: 'stars', l: 'Sterne' }, { k: 'peaks', l: 'Berge' }, { k: 'skulls', l: 'Pirat' }]
+type Tab = 'cup' | 'dice' | 'bg' | 'saal' | 'soelden'
+/** Urlaubs-Edition: in jeder Kategorie ein Stück */
+const isSoelden = (id: string) => id.endsWith(':soelden')
 
 function shade(hex: string, f: number) {
   const n = parseInt(hex.slice(1), 16)
@@ -37,13 +40,20 @@ export function Preview({ item, big }: { item: ShopItem; big?: boolean }) {
       </div>
     )
   }
+  if (kind === 'felt') {
+    return (
+      <div className={`relative overflow-hidden rounded-2xl border border-white/20 flex flex-col justify-end ${big ? 'w-44 h-60 p-3' : 'w-24 h-28 p-1.5'}`} style={{ background: FELTS[id]?.page ?? '#00224a' }}>
+        <div className={`rounded-xl flex justify-center gap-1 ${big ? 'p-3' : 'p-1.5'}`} style={{ background: FELTS[id]?.tray }}>{[5, 6].map((v) => <Die key={v} value={v} style={resolveDice({ preset: 'classic' })} size={big ? 50 : 28} />)}</div>
+      </div>
+    )
+  }
   if (kind === 'cards') {
     const w = big ? 70 : 40
     return <div className="flex">{[0, 1, 2].slice(0, big ? 3 : 2).map((i) => <div key={i} className="rounded-lg border-2 border-white/80 shadow-lg" style={{ width: w, height: w * 1.45, marginLeft: i ? -w * 0.45 : 0, transform: `rotate(${(i - 1) * 8}deg)`, background: CARD_BACKS[id] }} />)}</div>
   }
   if (kind === 'fleet') {
     const c = big ? 34 : 17
-    return <div className="flex flex-col rounded-xl overflow-hidden p-1" style={{ background: `url(${SEA}) center/220px` }}>{KLASSEN.filter((_, i) => i !== 3 && i !== 1).map(({ k, len }) => <img key={k} src={art(id, k, 'h')} alt="" style={{ width: len * c, height: c }} />)}</div>
+    return <div className="flex flex-col rounded-xl overflow-hidden p-1" style={{ background: `url(${SEA}) center/220px` }}>{KLASSEN.filter((_, i) => i !== 3 && i !== 1).map(({ k, len }) => <img key={k} src={art(id, k, 'h')} alt="" loading="lazy" style={{ width: len * c, height: c }} />)}</div>
   }
   if (kind === 'deckel') {
     const d = DECKEL[id]; const w = big ? 90 : 52
@@ -138,6 +148,7 @@ export function Shop() {
               >
                 {eq && <Badge cls="bg-cyan text-night">AKTIV</Badge>}
                 {own && !eq && <Badge cls="bg-white/15">BESITZT</Badge>}
+                {!own && isSoelden(it.id) && <Badge cls="bg-loss text-white">🏔️ SPECIAL</Badge>}
                 {locked && <Badge cls="bg-loss/80">🔒 LVL {it.min_level}</Badge>}
                 <div className={`flex-1 grid place-items-center ${locked ? 'opacity-40 grayscale' : ''}`}><Preview item={it} /></div>
                 <div className="font-black leading-tight text-center">{it.name}</div>
@@ -155,12 +166,20 @@ export function Shop() {
       <TopBar title="Shop" right={<CoinPill value={profile!.coins} />} />
       <div className="px-4">
         <div className="glass rounded-3xl p-1 flex mb-4">
-          {([['cup', 'Becher'], ['dice', 'Würfel'], ['bg', 'Look'], ['saal', '🎮 Saal']] as const).map(([k, l]) => (
-            <button key={k} onClick={() => setTab(k)} data-testid={`tab-${k}`} className={`flex-1 py-2.5 rounded-[20px] font-bold text-sm ${tab === k ? 'bg-white text-navy' : 'text-muted'}`}>{l}</button>
+          {([['cup', 'Becher'], ['dice', 'Würfel'], ['bg', 'Look'], ['saal', 'Spiele'], ['soelden', '🏔️']] as const).map(([k, l]) => (
+            <button key={k} onClick={() => setTab(k)} aria-label={k === 'soelden' ? 'Sölden-Edition' : l} data-testid={`tab-${k}`} className={`${k === 'soelden' ? 'w-12' : 'flex-1'} h-12 rounded-[20px] font-bold text-sm ${tab === k ? 'bg-white text-navy' : 'text-muted'}`}>{l}</button>
           ))}
         </div>
 
-        {tab === 'saal' ? (
+        {tab === 'soelden' ? (
+          <div data-testid="shop-soelden">
+            <div className="glass rounded-3xl p-4 mb-3">
+              <div className="font-black text-xl">🏔️ Sölden-Edition</div>
+              <div className="text-sm text-muted">Für den Urlaub: ein Stück aus jeder Kategorie, ohne Level.</div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">{items.filter((i) => isSoelden(i.id)).map((i) => <div key={i.id} className="flex flex-col gap-1.5"><div className="text-sm font-bold text-center truncate">{WHAT[i.id.split(':')[0]]}</div>{card(i)}</div>)}</div>
+          </div>
+        ) : tab === 'saal' ? (
           <div className="flex flex-col gap-5" data-testid="shop-saal">
             {GEAR_SLOTS.map((g) => (
               <section key={g.slot}>

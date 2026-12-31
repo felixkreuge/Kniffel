@@ -66,6 +66,7 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
   Fundament in `supabase/migrations/0011_matches_ships.sql`
 - Schiffe versenken: `match/Ships.tsx` + `match/ships/` (`SeaBoard` Feld, Zielen, Einschläge; `effects` Partikel; `art` Bilder). Bilder sind gerenderte 3D-Modelle, neu erzeugen: `scripts/schiffe/README.md`.
   Zwei Modi beim Start: Klassisch / Mit Extras (`settings.specials`, Migration 0026): `ships_special` mit radar/bomb/torpedo je einmal, Spiegel in `src/games/ships/rules.ts`, letzter Zug für die Animation in `state.last`
+- Shop-Designs: jeder Artikel in `shop_items` braucht ein Design in `lib/cosmetics.ts`, `Cup.tsx` (`SCENES`) oder `index.css` (`src/lib/shop.test.ts` prüft das). Helle Hintergründe in `HELL` eintragen. Sölden-Edition = Artikel mit `:soelden`, eine pro Kategorie
 - Casino: `src/pages/casino/`, Shop: `src/pages/Shop.tsx` + Tabelle `shop_items`, Statistik: `src/pages/Stats.tsx`
 - Pläne: `PLAN.md`, `docs/PLAN-neue-spiele.md`, `docs/VORSCHLAG-turniermodus.md` (zurückgestellt, 31.12.2026), Steckbriefe neuer Spiele in `docs/spiele/`
 

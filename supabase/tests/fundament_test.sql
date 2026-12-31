@@ -30,6 +30,8 @@ select t_assert((select coins from profiles where id = '00000000-0000-0000-0000-
 -- Spielesaal-Designs: nur Gekauftes ausrüsten (als e2)
 update profiles set gear = '{"cards":"classic","deckel":"classic"}' where id = auth.uid();
 select t_expect_error($$update profiles set gear = '{"cards":"gold"}' where id = auth.uid()$$, 'nicht freigeschaltet');
+select t_expect_error($$update profiles set gear = '{"felt":"gruen"}' where id = auth.uid()$$, 'nicht freigeschaltet');
+update profiles set gear = gear || '{"felt":"classic"}' where id = auth.uid();
 select t_expect_error($$update profiles set gear = '{"hack":"x"}' where id = auth.uid()$$, 'Unbekanntes Design');
 do $$ begin perform buy_item('deckel:kiez'); end $$;
 update profiles set gear = gear || '{"deckel":"kiez"}' where id = auth.uid();

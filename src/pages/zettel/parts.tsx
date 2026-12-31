@@ -61,46 +61,56 @@ export function ZettelTable({ z, turn, me, filter, flash, onTap, onHold, onPick,
   const [upper, ...lower] = groupsOf(z.rules)
   const nothing = !show(k.cats).length
   const cols = z.players.length + 1
-  const bg = 'bg-[#04193a]'
+  const bg = 'bg-night'
   const stick = `sticky left-0 z-10 ${bg}`
 
-  const cell = (p: Pick<ZPlayer, 'id' | 'name' | 'scores'>, i: number, c: Category, g: Group) => {
+  const cell = (p: Pick<ZPlayer, 'id' | 'name' | 'scores'>, i: number, c: Category) => {
     if (!fits(p, c)) return <span className="block h-12" data-testid={`t-${c}-${i}`} data-state="hidden" />
     const v = p.scores[c]
     const hot = flash?.c === c && flash.p === p.id
     const state = v === undefined ? 'open' : v === 0 ? 'struck' : 'filled'
-    const look = hot ? (v === 0 ? 'bg-loss text-white' : 'bg-white text-navy')
-      : state === 'open' ? `border-2 border-dashed ${i === turn ? 'border-white/50' : 'border-white/15'}`
-      : state === 'struck' ? 'bg-loss/15 text-loss' : `text-white ${g.cell}`
+    const mine = i === turn
+    // Ausgefüllt = grün mit Haken, gestrichen = rotes Kreuz, offen = leerer Rahmen. Wer dran ist, hat blaue Rahmen
+    const look = hot ? (v === 0 ? 'border-loss bg-loss text-white' : 'border-white bg-white text-navy')
+      : state === 'filled' ? 'border-win/70 bg-win/20 text-win'
+      : state === 'struck' ? 'border-loss/45 bg-loss/12 text-loss'
+      : mine ? 'border-hertha-light bg-hertha/30 text-white' : 'border-white/12 bg-white/4 text-white/35'
+    const pot = pots?.[p.id]?.[c]
     return (
       <button type="button" onClick={() => onTap(c, p.id)} {...(onHold && v === undefined ? press(() => onHold(c, p.id)) : {})} data-testid={`t-${c}-${i}`} data-state={state} data-flash={hot ? '1' : undefined}
         aria-label={`${p.name}, ${k.labels[c]}: ${v === undefined ? 'offen' : v === 0 ? 'gestrichen' : v}`}
-        className={`block w-full h-12 rounded-xl text-xl font-black active:scale-95 transition-transform ${look}`}>{v === undefined ? <span className={pots?.[p.id]?.[c] ? 'text-cyan' : 'text-white/30'}>{pots?.[p.id]?.[c] ?? ''}</span> : v === 0 ? '✕' : v}</button>
+        className={`relative block w-full h-12 rounded-xl border-2 text-xl font-black active:scale-95 transition-transform ${look}`}>
+        {v === undefined ? (pot ? <span className="text-cyan">{pot}</span> : '–') : v === 0 ? '✕' : v}
+        {state === 'filled' && !hot && <span aria-hidden className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-win text-night text-[10px] leading-[14px] font-sans">✓</span>}
+      </button>
     )
   }
   const rows = (g: Group) => show(g.cats).map((c) => (
     <tr key={c} data-testid={`t-row-${c}`}>
-      <th scope="row" className={`${stick} text-left font-bold text-[15px] leading-tight pr-1 pl-3`}><span className={`absolute left-0 inset-y-1 w-1.5 rounded-full ${g.bar}`} />{k.labels[c]}</th>
-      {z.players.map((p, i) => <td key={p.id} className="p-0.5">{cell(p, i, c, g)}</td>)}
+      <th scope="row" className={`${stick} text-left font-semibold text-base text-white leading-tight pr-1 pl-3`}><span className={`absolute left-0 inset-y-2 w-1 rounded-full ${g.bar}`} />{k.labels[c]}</th>
+      {z.players.map((p, i) => <td key={p.id} className="p-0.5">{cell(p, i, c)}</td>)}
     </tr>
   ))
-  const band = (label: ReactNode, vals: ReactNode[], cls: string, id: string, pin = '') => (
+  /** Summenzeile ohne Rahmen; die Spalte von dem, der dran ist, bleibt blau hinterlegt */
+  const band = (label: ReactNode, vals: ReactNode[], id: string, pin = '') => (
     <tr data-testid={id}>
-      <th scope="row" className={`${stick} ${pin && `${pin} z-[15]`} text-left text-[15px] font-black py-1 pr-1 pl-3`}>{label}</th>
-      {vals.map((v, i) => <td key={z.players[i].id} className={`px-0.5 py-1 ${bg} ${pin && `sticky ${pin} z-[12]`}`}><span className={`grid place-items-center h-11 rounded-xl px-1 text-center leading-tight ${cls}`}>{v}</span></td>)}
+      <th scope="row" className={`${stick} ${pin && `${pin} z-[15]`} text-left text-base font-black py-1 pr-1 pl-3 leading-tight`}>{label}</th>
+      {vals.map((v, i) => <td key={z.players[i].id} className={`p-0.5 ${bg} ${pin && `sticky ${pin} z-[12]`}`}><span className={`grid place-items-center h-11 rounded-xl px-1 text-center text-lg font-black leading-none ${i === turn ? 'bg-hertha/45' : ''}`}>{v}</span></td>)}
     </tr>
   )
+  /** Feine Linie zwischen den Blöcken */
+  const line = (id: string) => <tr key={id} aria-hidden><td colSpan={cols} className="py-1.5"><div className="h-px bg-white/15" /></td></tr>
 
   return (
     <div data-testid="z-table-view" className={`flex-1 min-h-0 overflow-auto no-scrollbar mx-2 px-1 rounded-t-2xl ${bg}`}>
       <table className="w-full table-fixed border-separate border-spacing-0" style={{ minWidth: 122 + z.players.length * 58 }}>
         <thead>
           <tr>
-            <th className={`sticky left-0 top-0 z-30 ${bg} w-[122px]`} />
+            <th className={`sticky left-0 top-0 z-30 ${bg} w-[122px] pl-3 text-left text-base font-semibold text-muted`}>Spieler</th>
             {z.players.map((p, i) => (
               <th key={p.id} scope="col" className={`sticky top-0 z-20 ${bg} px-0.5 py-1`}>
-                <button type="button" onClick={() => onPick(p.id)} aria-pressed={i === turn} data-testid={`t-player-${i}`} className={`w-full flex flex-col justify-center h-14 rounded-xl px-1 ${i === turn ? 'bg-white text-navy' : 'bg-white/10'}`}>
-                  <span className="block text-sm font-black truncate">{!secret && sums[i].total === best && best > 0 && '👑'}{p.id === me ? 'Du' : p.name}</span>
+                <button type="button" onClick={() => onPick(p.id)} aria-pressed={i === turn} data-testid={`t-player-${i}`} className={`w-full flex flex-col justify-center h-14 rounded-xl px-1 ${i === turn ? 'bg-hertha text-white ring-2 ring-inset ring-hertha-light' : 'bg-white/8'}`}>
+                  <span className="block text-base font-black truncate">{!secret && sums[i].total === best && best > 0 && '👑'}{p.id === me ? 'Du' : p.name}</span>
                   <span className="block font-mono text-xl font-black leading-none">{secret ? '?' : sums[i].total}</span>
                 </button>
               </th>
@@ -109,12 +119,15 @@ export function ZettelTable({ z, turn, me, filter, flash, onTap, onHold, onPick,
         </thead>
         <tbody className="font-mono [&_th]:font-sans">
           {rows(upper)}
-          {/* Trennt oben und unten und bleibt beim Scrollen im Blick */}
-          {band(<>Bonus<span className="block text-xs font-semibold text-muted">ab {k.threshold}</span></>, sums.map((s) => (s.bonus
-            ? <span className="text-lg font-black">+{s.bonus}</span>
-            : <span className="text-base font-black">{s.upper}<span className="text-xs opacity-70">/{k.threshold}</span></span>)), 'bg-gold/15 text-gold', 't-bonus', 'top-16 bottom-0')}
+          {line('l-oben')}
+          {band('Summe oben', sums.map((s) => s.upper), 't-upper')}
+          {/* Bleibt beim Scrollen im Blick */}
+          {band(<>Bonus +{k.bonus}<span className="block text-xs font-semibold text-muted">ab {k.threshold} Punkten</span></>, sums.map((s) => (s.bonus
+            ? <span className="text-win">+{s.bonus}</span>
+            : <span className="text-gold"><span className="block text-[11px] font-sans font-bold opacity-80">noch</span>{k.threshold - s.upper}</span>)), 't-bonus', 'top-16 bottom-0')}
+          {line('l-unten')}
           {lower.map(rows)}
-          {z.rules.extraBonus && z.players.some((p) => p.bonus > 0) && band('Extra', sums.map((s) => (s.kniffelBonus ? `+${s.kniffelBonus}` : '–')), 'bg-gold/15 text-gold font-black', 't-extra')}
+          {z.rules.extraBonus && z.players.some((p) => p.bonus > 0) && band('Extra', sums.map((s) => (s.kniffelBonus ? `+${s.kniffelBonus}` : '–')), 't-extra')}
           {nothing && <tr><td colSpan={cols} className="py-6 text-center text-muted font-sans">Nichts mehr offen 🎉</td></tr>}
         </tbody>
       </table>

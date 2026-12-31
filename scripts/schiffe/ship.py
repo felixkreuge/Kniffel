@@ -28,6 +28,16 @@ SKINS={
  'spree':dict(hull=(.012,.09,.33),deck=(.50,.32,.17),sup=(.86,.88,.90),gun=(.03,.2,.55),wood=True,metal=.1,rough=.35,stripe=(.9,.92,.95)),
  'rost': dict(hull=(.26,.075,.025),deck=(.20,.11,.07),sup=(.42,.21,.10),gun=(.17,.09,.06),wood=False,metal=.2,rough=.85,stripe=(.35,.28,.2)),
  'gold': dict(hull=(.62,.33,.05),deck=(.22,.10,.05),sup=(.95,.62,.17),gun=(.8,.45,.08),wood=True,metal=.85,rough=.26,stripe=(1,.85,.5)),
+ 'rot':  dict(hull=(.50,.012,.015),deck=(.42,.25,.13),sup=(.88,.87,.85),gun=(.35,.02,.025),wood=True,metal=.1,rough=.35,stripe=(.95,.95,.95)),
+ 'camo': dict(hull=(.06,.115,.035),deck=(.10,.105,.05),sup=(.17,.23,.085),gun=(.05,.07,.03),wood=False,metal=.05,rough=.85,stripe=(.30,.27,.13)),
+ 'pirat':dict(hull=(.012,.012,.015),deck=(.20,.095,.045),sup=(.05,.05,.058),gun=(.42,.015,.02),wood=True,metal=.3,rough=.35,stripe=(.65,.02,.03)),
+ 'flamingo':dict(hull=(.80,.08,.27),deck=(.86,.62,.62),sup=(.95,.80,.84),gun=(.60,.04,.20),wood=False,metal=.05,rough=.35,stripe=(1,1,1)),
+ 'karibik':dict(hull=(.0,.36,.36),deck=(.62,.44,.25),sup=(.93,.92,.86),gun=(.95,.42,.05),wood=True,metal=.05,rough=.35,stripe=(1,.75,.15)),
+ 'lila': dict(hull=(.13,.03,.42),deck=(.09,.06,.20),sup=(.42,.26,.78),gun=(.02,.55,.70),wood=False,metal=.45,rough=.3,stripe=(.1,.85,1)),
+ 'retter':dict(hull=(.90,.20,.01),deck=(.17,.30,.22),sup=(.92,.92,.92),gun=(.05,.14,.35),wood=False,metal=.05,rough=.4,stripe=(.05,.15,.5)),
+ # Sölden: Pistenrot, Schnee auf Deck, Aufbauten wie eine Holzhütte
+ 'soelden':dict(hull=(.60,.012,.02),deck=(.90,.94,.99),sup=(.36,.17,.07),gun=(.82,.88,.95),wood=False,metal=.05,rough=.5,stripe=(1,1,1)),
+ 'weiss':dict(hull=(.82,.85,.88),deck=(.55,.34,.17),sup=(.95,.95,.95),gun=(.03,.12,.33),wood=True,metal=.05,rough=.25,stripe=(.03,.16,.5)),
 }
 def new(mesh,name,m):
     o=bpy.data.objects.new(name,mesh); bpy.context.collection.objects.link(o); o.data.materials.append(m); return o

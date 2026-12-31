@@ -3,7 +3,8 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Die, Face } from './Die'
 import { Cup } from './Cup'
 import { Sheet } from './ui'
-import { DiceStyle } from '../lib/cosmetics'
+import { DiceStyle, FELTS } from '../lib/cosmetics'
+import { useGear } from '../lib/gear'
 import {
   Category, Rules, Scores, UPPER,
   extraBonusFor, isKniffel, kit, potentials, totals,
@@ -207,6 +208,7 @@ export function GameView(p: Props) {
   const [upperGroup, ...lowerGroups] = groupsOf(p.rules)
   /** Verdeckte Mitspieler (unabhängiges Duell) kommen nicht in die Tabelle */
   const shown = p.players.filter((x) => !x.hidden)
+  const felt = FELTS[useGear('felt')]
   const openCount = k.cats.length - Object.keys(viewed.scores).length
   const anyHeld = showDice && p.held.some(Boolean)
 
@@ -218,6 +220,7 @@ export function GameView(p: Props) {
       data-busy={(p.busy ?? p.rolling) ? '1' : '0'}
       data-turn={p.canAct ? '1' : '0'}
     >
+      {felt.page && <div className="fixed inset-0 -z-1 pointer-events-none" style={{ background: felt.page }} data-testid="felt" />}
       {p.top}
       <div className="relative px-3 h-0">
         <div className="absolute inset-x-3 -top-1 z-10">{p.banner}</div>
@@ -248,10 +251,10 @@ export function GameView(p: Props) {
       <div className="shrink-0 px-3 pb-2">
         {/* Würfelschale */}
         <div className="relative mt-1.5">
-          <div className="relative mx-auto w-full rounded-[22px] bg-hertha-light/20 border border-white/10 p-2" data-testid="dice">
+          <div className="relative mx-auto w-full rounded-[22px] border border-white/10 p-2" style={{ background: felt.tray }} data-testid="dice">
             {/* Reihe oben: rausgelegt */}
-            <div className="absolute inset-x-2 top-2 h-[50px] rounded-[14px] border-2 border-dashed border-gold/40 bg-gold/5 grid place-items-center pointer-events-none">
-              {!anyHeld && <span className="text-sm font-black text-gold/60">Rausgelegt</span>}
+            <div className={`absolute inset-x-2 top-2 h-[50px] rounded-[14px] border-2 border-dashed border-gold/40 ${felt.page ? 'bg-night/55' : 'bg-gold/5'} grid place-items-center pointer-events-none`}>
+              {!anyHeld && <span className="text-sm font-black text-gold/80">Rausgelegt</span>}
             </div>
             {/* Reihe unten: im Becher */}
             <div className="absolute inset-x-2 bottom-2 h-[50px] rounded-[14px] bg-navy/60 pointer-events-none" />

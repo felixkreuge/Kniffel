@@ -64,6 +64,25 @@ input { user-select: text; -webkit-user-select: text; }
 .app-bg.bg-gold { background: radial-gradient(80% 50% at 50% 0%, rgba(255,215,106,.5), transparent 60%), linear-gradient(180deg, #3a2600 0%, #1f1400 60%, #0d0800 100%); }
 .app-bg.bg-gold::before { background: repeating-linear-gradient(115deg, rgba(255,200,61,.07) 0 38px, transparent 38px 92px); }
 
+.app-bg.bg-soelden { background: url('./assets/shop/berge-tag.svg') 50% 100% / 100% 62% no-repeat, radial-gradient(40% 22% at 78% 10%, #ffe9a8, transparent 70%), linear-gradient(180deg, #1f7ad4 0%, #6bb6ef 60%); }
+.app-bg.bg-himmel { background: radial-gradient(38% 9% at 22% 16%, #ffffffb0, transparent 70%), radial-gradient(46% 9% at 82% 34%, #ffffff90, transparent 70%), radial-gradient(50% 10% at 30% 70%, #ffffff80, transparent 70%), linear-gradient(180deg, #1c74cf 0%, #4aa0e6 60%, #7cc0f2 100%); }
+.app-bg.bg-schnee { background: linear-gradient(180deg, #4f86b8 0%, #7fafd6 60%, #b4d3ec 100%); }
+.app-bg.bg-schnee::before, .app-bg.bg-huette::before { background: radial-gradient(3px 3px at 20px 30px, #fff, transparent), radial-gradient(2px 2px at 90px 120px, #fff, transparent), radial-gradient(4px 4px at 160px 70px, #ffffffd0, transparent), radial-gradient(2px 2px at 210px 190px, #fff, transparent) 0 0 / 240px 220px; background-size: 240px 220px; }
+.app-bg.bg-karibik { background: radial-gradient(60% 30% at 80% 0%, #fff3c4, transparent 70%), linear-gradient(180deg, #1590c9 0%, #12a7a7 55%, #26bfa8 82%, #e6c98a 100%); }
+.app-bg.bg-mandarine { background: radial-gradient(90% 50% at 50% 0%, #ffc15a, transparent 70%), linear-gradient(180deg, #f08a24 0%, #d9541e 100%); }
+.app-bg.bg-minze { background: radial-gradient(90% 50% at 20% 0%, #8ff0cf, transparent 70%), linear-gradient(180deg, #2fae8a 0%, #14806f 100%); }
+.app-bg.bg-zucker { background: linear-gradient(170deg, #f08cc0 0%, #c67ad6 45%, #6ea3ea 100%); }
+.app-bg.bg-lavendel { background: radial-gradient(80% 50% at 80% 0%, #d9c4ff, transparent 70%), linear-gradient(180deg, #9a7be0 0%, #6a4fc0 100%); }
+.app-bg.bg-kirsche { background: radial-gradient(90% 50% at 50% 0%, #ff7d92, transparent 70%), linear-gradient(180deg, #d92a4a 0%, #96102e 100%); }
+.app-bg.bg-gluehen { background: url('./assets/shop/berge-gluehen.svg') 50% 100% / 100% 58% no-repeat, linear-gradient(180deg, #2a1748 0%, #8a3568 40%, #e0705a 75%); }
+.app-bg.bg-huette { background: url('./assets/shop/berge-nacht.svg') 50% 100% / 100% 55% no-repeat, linear-gradient(180deg, #050d22 0%, #14305c 70%); }
+.app-bg.bg-nordlicht { background: radial-gradient(60% 22% at 25% 28%, #19e0a088, transparent 70%), radial-gradient(60% 26% at 75% 40%, #8a55ee88, transparent 70%), radial-gradient(80% 16% at 50% 14%, #3fd0ff55, transparent 70%), linear-gradient(180deg, #050b22 0%, #04101c 100%); }
+.app-bg:is(.bg-soelden, .bg-himmel, .bg-karibik, .bg-mandarine, .bg-minze, .bg-zucker, .bg-lavendel, .bg-kirsche, .bg-gluehen, .bg-nordlicht)::before { background: none; }
+
+/* Heller Hintergrund: Karten dunkler, Nebentexte heller, weiße Schrift mit Schatten */
+.hell { --color-muted: #d3e2f7; text-shadow: 0 1px 2px rgba(0, 20, 50, .5); }
+.hell .glass { background: linear-gradient(160deg, rgba(4, 28, 66, .74), rgba(4, 28, 66, .84)); }
+.hell :is(.btn-white, .btn-gold, .bg-white, .bg-gold, .bg-cyan, .bg-win) { text-shadow: none; }
 
 .glass {
   /* Kein backdrop-filter und kein bewegter Hintergrund: kostet auf Handys in jedem Bild Rechenzeit */

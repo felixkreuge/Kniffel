@@ -1,6 +1,7 @@
-import { ReactNode } from 'react'
+import { ReactNode, useEffect } from 'react'
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/auth'
+import { isBright } from './lib/cosmetics'
 import { BottomNav, Spinner, ToastProvider } from './components/ui'
 import { Presence } from './components/Presence'
 import { Login } from './pages/Login'
@@ -43,7 +44,9 @@ function Guard({ children, nav }: { children: ReactNode; nav?: boolean }) {
 /** Gekaufter Hintergrund */
 function Background() {
   const { profile } = useAuth()
-  return <div className={`app-bg bg-${profile?.background ?? 'hertha'}`} />
+  const bg = profile?.background ?? 'hertha'
+  useEffect(() => { document.documentElement.classList.toggle('hell', isBright(bg)) }, [bg])
+  return <div className={`app-bg bg-${bg}`} />
 }
 
 export function App() {
