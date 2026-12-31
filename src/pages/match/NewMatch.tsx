@@ -9,10 +9,10 @@ import type { Profile } from '../../lib/types'
 import { Mate, loadMates } from '../../lib/friends'
 import { OnlineDot } from '../../components/Friends'
 import type { Intent } from './NewKniffel'
-import { GAMES, GameKind, PlayMode } from './types'
+import { GAMES, PlayMode, SaalGame } from './types'
 
 type Settings = Record<string, unknown>
-const DEFAULTS: Record<GameKind, Settings> = {
+const DEFAULTS: Record<SaalGame, Settings> = {
   ships: { touch: false, again: true, salvo: false, specials: true },
   schocken: { halves: 2, flip6: true },
   maumau: { seven: true, stack7: true, eight: true, jack: true, ace: false, rounds: 'multi' },
@@ -22,11 +22,11 @@ const DEFAULTS: Record<GameKind, Settings> = {
 const EXTRAS_KEY = 'ships-extras'
 const loadExtras = () => { try { return localStorage.getItem(EXTRAS_KEY) !== '0' } catch { return true } }
 const saveExtras = (on: boolean) => { try { localStorage.setItem(EXTRAS_KEY, on ? '1' : '0') } catch { /* egal */ } }
-const defaultsOf = (g: GameKind): Settings => ({ ...DEFAULTS[g], ...(g === 'ships' ? { specials: loadExtras() } : {}), __game: g })
+const defaultsOf = (g: SaalGame): Settings => ({ ...DEFAULTS[g], ...(g === 'ships' ? { specials: loadExtras() } : {}), __game: g })
 export const SLF_EXTRA = ['Marke', 'Fußballverein', 'Essen & Trinken', 'Promi', 'Berliner Kiez', 'Film/Serie', 'Sportart']
 const STAKES = [0, 50, 100, 250, 500, 1000]
 
-export function NewMatchSheet({ game, intent, friend, onClose }: { game: GameKind | null; intent?: Intent; friend?: Mate; onClose: () => void }) {
+export function NewMatchSheet({ game, intent, friend, onClose }: { game: SaalGame | null; intent?: Intent; friend?: Mate; onClose: () => void }) {
   const { profile } = useAuth()
   const nav = useNavigate()
   const toast = useToast()

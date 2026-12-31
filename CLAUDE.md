@@ -66,7 +66,10 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
   Fundament in `supabase/migrations/0011_matches_ships.sql`
 - Schiffe versenken: `match/Ships.tsx` + `match/ships/` (`SeaBoard` Feld, Zielen, Einschläge; `effects` Partikel; `art` Bilder). Bilder sind gerenderte 3D-Modelle, neu erzeugen: `scripts/schiffe/README.md`.
   Zwei Modi beim Start: Klassisch / Mit Extras (`settings.specials`, Migration 0026): `ships_special` mit radar/bomb/torpedo je einmal, Spiegel in `src/games/ships/rules.ts`, letzter Zug für die Animation in `state.last`
-- Shop-Designs: jeder Artikel in `shop_items` braucht ein Design in `lib/cosmetics.ts`, `Cup.tsx` (`SCENES`) oder `index.css` (`src/lib/shop.test.ts` prüft das). Helle Hintergründe in `HELL` eintragen. Sölden-Edition = Artikel mit `:soelden`, eine pro Kategorie
+- Shop-Designs: `ptable`/`deck` = Pokertisch/Kartenblatt; jeder Artikel in `shop_items` braucht ein Design in `lib/cosmetics.ts`, `Cup.tsx` (`SCENES`) oder `index.css` (`src/lib/shop.test.ts` prüft das). Helle Hintergründe in `HELL` eintragen. Sölden-Edition = Artikel mit `:soelden`, eine pro Kategorie
+- Poker (Texas Hold'em, im Casino): `src/pages/poker/` (`PokerLobby`, `Setup` Einstellungen, `Poker` Tisch + Knöpfe, `Table` Filz/Plätze, `logic` Zustand lesen, `Recap`, `Board` Rangliste), Regeln `src/games/poker/rules.ts`
+  (Vektoren `vectors.json`), Server `0028_poker.sql`, läuft als `matches.game = 'poker'`. Handkarten nur in `match_private`, Board in `match_hidden`. Einsatz höchstens 1.000, auch gegen Bots: das Haus zahlt für sie ein, sie spielen dann
+  immer Stufe 3 (`poker_pro`). Unter 5 Händen keine Coins/XP. Steckbrief: `docs/spiele/poker.md`
 - Casino: `src/pages/casino/`, Shop: `src/pages/Shop.tsx` + Tabelle `shop_items`, Statistik: `src/pages/Stats.tsx`
 - Pläne: `PLAN.md`, `docs/PLAN-neue-spiele.md`, `docs/VORSCHLAG-turniermodus.md` (zurückgestellt, 31.12.2026), Steckbriefe neuer Spiele in `docs/spiele/`
 

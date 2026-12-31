@@ -7,7 +7,7 @@ test('Shop: Sölden-Edition, Würfeltisch kaufen und beim Kniffel sehen', async 
   const shot = async (n: string) => { if (process.env.SHOT) { await p.waitForTimeout(500); await p.screenshot({ path: `${process.env.SHOT}-${n}.png` }) } }
   await p.goto('/#/shop')
   await p.getByTestId('tab-soelden').click()
-  await expect(p.getByTestId('shop-soelden').locator('[data-testid^="item-"]')).toHaveCount(8)
+  await expect(p.getByTestId('shop-soelden').locator('[data-testid^="item-"]')).toHaveCount(10)
   await shot('soelden')
   await p.getByTestId('tab-saal').click()
   await expect(p.getByTestId('item-fleet:pirat')).toBeVisible()

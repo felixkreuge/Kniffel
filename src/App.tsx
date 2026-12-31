@@ -26,6 +26,7 @@ import { Scratch } from './pages/casino/Scratch'
 import { CoinDuel } from './pages/casino/CoinDuel'
 import { BearRace } from './pages/casino/BearRace'
 import { JackpotWatcher } from './pages/casino/Jackpot'
+import { PokerLobby } from './pages/poker/PokerLobby'
 import { MatchPage } from './pages/match/MatchPage'
 import { LocalMatch } from './pages/match/LocalMatch'
 import { Roulette } from './pages/casino/Roulette'
@@ -61,6 +62,7 @@ export function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/" element={<Guard nav><Home /></Guard>} />
             <Route path="/casino" element={<Guard nav><Casino /></Guard>} />
+            <Route path="/casino/poker" element={<Guard><PokerLobby /></Guard>} />
             <Route path="/casino/slots" element={<Guard><Slots /></Guard>} />
             <Route path="/casino/deluxe" element={<Guard><DeluxeSlots /></Guard>} />
             <Route path="/casino/crash" element={<Guard><Crash /></Guard>} />

@@ -65,10 +65,12 @@ const HELL = ['soelden', 'himmel', 'schnee', 'karibik', 'mandarine', 'minze', 'z
 export const isBright = (bg?: string) => HELL.includes(bg ?? '')
 
 // ───────────── Spielesaal-Designs (Shop-Kategorie „saal“, Profil-Spalte gear) ─────────────
-export type GearSlot = 'felt' | 'cards' | 'fleet' | 'deckel' | 'tiles'
+export type GearSlot = 'felt' | 'cards' | 'fleet' | 'deckel' | 'tiles' | 'ptable' | 'deck'
 export const GEAR_SLOTS: { slot: GearSlot; label: string; icon: string }[] = [
   { slot: 'felt', label: 'Kniffel · Würfeltisch', icon: '🎲' },
-  { slot: 'cards', label: 'Mau-Mau · Kartenrücken', icon: '🃏' },
+  { slot: 'ptable', label: 'Poker · Tisch', icon: '♠\uFE0E' },
+  { slot: 'deck', label: 'Poker · Kartenblatt', icon: '🃏' },
+  { slot: 'cards', label: 'Poker & Mau-Mau · Kartenrücken', icon: '🃏' },
   { slot: 'fleet', label: 'Schiffe versenken · Flotte', icon: '⚓' },
   { slot: 'deckel', label: 'Schocken · Bierdeckel', icon: '🍺' },
   { slot: 'tiles', label: 'Stadt-Land-Fluss · Buchstabe', icon: '✍️' },
@@ -92,18 +94,53 @@ export const FELTS: Record<string, { page?: string; tray: string }> = {
   gold: { page: 'radial-gradient(90% 50% at 50% 0%,#a87a1a,transparent 70%),linear-gradient(180deg,#4a3300,#1c1200)', tray: 'linear-gradient(135deg,#ffe28a,#c8901a 60%,#ffd76a)' },
 }
 
+/** Klassische Casino-Rückseite: Rautengitter mit weißem Rand */
+const rueck = (a: string, b: string) => `linear-gradient(#fff,#fff) 50% 0/100% 5% no-repeat,linear-gradient(#fff,#fff) 50% 100%/100% 5% no-repeat,linear-gradient(#fff,#fff) 0 50%/7% 100% no-repeat,linear-gradient(#fff,#fff) 100% 50%/7% 100% no-repeat,repeating-linear-gradient(45deg,#ffffff59 0 1px,transparent 1px 6px),repeating-linear-gradient(-45deg,#ffffff59 0 1px,transparent 1px 6px),radial-gradient(circle,${a},${b})`
 export const CARD_BACKS: Record<string, string> = {
   classic: 'repeating-linear-gradient(45deg,#005ca9 0 5px,#0a6fd1 5px 10px)',
   kiez: 'repeating-linear-gradient(90deg,#ffffff 0 6px,#005ca9 6px 12px)',
   neon: 'radial-gradient(circle at 50% 50%,#3fd0ff55,transparent 60%),repeating-linear-gradient(135deg,#0d0d1a 0 4px,#1a0b2e 4px 8px)',
   gold: 'radial-gradient(circle at 30% 25%,#fff6,transparent 40%),repeating-linear-gradient(45deg,#ffd76a 0 5px,#b8860b 5px 10px)',
   soelden: BERGE,
+  casino: rueck('#b3142e', '#7d0a1d'),
+  casinoblau: rueck('#1d4f9c', '#12336a'),
+  schwarz: 'radial-gradient(circle at 50% 50%,#ffd76a 0 12%,transparent 13%),repeating-conic-gradient(from 45deg,#1b1b22 0 25%,#2c2c36 0 50%) 0 0/12px 12px',
+  herz: 'radial-gradient(circle at 34% 38%,#ff5a7a 0 18%,transparent 19%),radial-gradient(circle at 66% 38%,#ff5a7a 0 18%,transparent 19%),conic-gradient(from 315deg at 50% 72%,#ff5a7a 0 90deg,transparent 0) 50% 100%/62% 60% no-repeat,#5a0b1e',
   karo: KARO,
   wald: 'repeating-conic-gradient(from 45deg at 50% 0%,#0f6b43 0 25%,#0a4a2e 0 50%) 0 0/16px 16px',
   flamingo: 'repeating-radial-gradient(circle at 50% 110%,#ff9ec7 0 6px,#f0468a 6px 12px)',
   karibik: 'repeating-linear-gradient(170deg,#2fe0d0 0 7px,#0a8f9e 7px 14px)',
   royal: 'radial-gradient(circle,#ffd76a 0 1.5px,transparent 2px) 0 0/12px 12px,linear-gradient(135deg,#5b2bd6,#2a0f6e)',
   galaxy: 'radial-gradient(1px 1px at 8px 10px,#fff,transparent) 0 0/22px 26px,radial-gradient(circle at 65% 30%,#c77dff,transparent 55%),radial-gradient(circle at 25% 80%,#4cc9f0,transparent 50%),#07031a',
+}
+/** Pokertisch: Filz, Rand, Linie auf dem Filz */
+export const PTABLES: Record<string, { felt: string; rail: string; line: string }> = {
+  classic: { felt: 'radial-gradient(ellipse at 50% 42%,#1c8a55,#0a4a2c 78%)', rail: 'linear-gradient(160deg,#5b3318,#2a1408)', line: '#ffffff40' },
+  soelden: { felt: `radial-gradient(ellipse at 50% 45%,#0d3f75cc,#0a2c54f2 85%),${BERGE}`, rail: 'linear-gradient(160deg,#ffffff,#a9cdee)', line: '#ffffff66' },
+  blau: { felt: 'radial-gradient(ellipse at 50% 42%,#1d63c9,#0a2a63 78%)', rail: 'linear-gradient(160deg,#2b2f3a,#0e1016)', line: '#ffffff45' },
+  rot: { felt: 'radial-gradient(ellipse at 50% 42%,#a81b3a,#4b0717 78%)', rail: 'linear-gradient(160deg,#4a2412,#1d0c05)', line: '#ffd76a55' },
+  schwarz: { felt: 'radial-gradient(ellipse at 50% 42%,#33363f,#101116 78%)', rail: 'linear-gradient(160deg,#8b8f99,#2a2c33)', line: '#ffffff30' },
+  lila: { felt: 'radial-gradient(ellipse at 50% 42%,#6d3fd0,#28104f 78%)', rail: 'linear-gradient(160deg,#2a1746,#0f0720)', line: '#ffffff45' },
+  holz: { felt: 'repeating-linear-gradient(92deg,#0000001f 0 2px,transparent 2px 46px),radial-gradient(ellipse at 50% 42%,#a56a37,#56301a 85%)', rail: 'linear-gradient(160deg,#3b1f0e,#170a04)', line: '#ffe2b055' },
+  kiez: { felt: 'repeating-linear-gradient(115deg,#ffffff14 0 26px,transparent 26px 62px),radial-gradient(ellipse at 50% 42%,#0a6fd1,#003a73 80%)', rail: 'linear-gradient(160deg,#ffffff,#b9cbe0)', line: '#ffffff80' },
+  flamingo: { felt: 'radial-gradient(ellipse at 50% 42%,#ee5c98,#8c1f56 80%)', rail: 'linear-gradient(160deg,#ffe0ee,#ff9ec7)', line: '#ffffff66' },
+  neon: { felt: 'repeating-linear-gradient(0deg,#ff3fd01f 0 1px,transparent 1px 34px),repeating-linear-gradient(90deg,#3fd0ff1f 0 1px,transparent 1px 34px),radial-gradient(ellipse at 50% 42%,#1d0a45,#0b0221 80%)', rail: 'linear-gradient(135deg,#ff3fd0,#3fd0ff)', line: '#3fd0ff99' },
+  gold: { felt: 'radial-gradient(ellipse at 50% 42%,#14503a,#06231a 80%)', rail: 'linear-gradient(135deg,#ffe28a,#b8860b 45%,#fff1b0 60%,#a8760a)', line: '#ffd76aaa' },
+}
+
+/** Kartenblatt: Farben für ♠ ♥ ♦ ♣, Untergrund, Rahmen. big = extragroße Zeichen */
+export interface DeckStyle { bg: string; suits: [string, string, string, string]; edge: string; robe: [string, string]; big?: boolean; serif?: boolean }
+const SCHWARZ = '#0b1a2e', ROT = '#d62839'
+export const DECKS: Record<string, DeckStyle> = {
+  classic: { bg: 'linear-gradient(160deg,#ffffff,#eef2f7)', suits: [SCHWARZ, ROT, ROT, SCHWARZ], edge: '#cfd8e3', robe: ['#d62839', '#1d4f9c'] },
+  soelden: { bg: 'linear-gradient(180deg,#d7ecfb 0%,#ffffff 45%)', suits: ['#0a3c66', '#d81f2a', '#d81f2a', '#0a3c66'], edge: '#7cc4ee', robe: ['#d81f2a', '#3f9be8'] },
+  vier: { bg: 'linear-gradient(160deg,#ffffff,#eef2f7)', suits: [SCHWARZ, ROT, '#1c6fe0', '#0f8a45'], edge: '#cfd8e3', robe: ['#d62839', '#1c6fe0'] },
+  gross: { bg: '#ffffff', suits: ['#000000', '#e0001b', '#e0001b', '#000000'], edge: '#9aa7b8', robe: ['#e0001b', '#1d4f9c'], big: true },
+  vintage: { bg: 'radial-gradient(circle at 50% 40%,#fbf0d4,#e6d0a2)', suits: ['#2b1a0e', '#9c1f1f', '#9c1f1f', '#2b1a0e'], edge: '#a8824a', robe: ['#9c1f1f', '#31533f'], serif: true },
+  nacht: { bg: 'linear-gradient(160deg,#2a3142,#11151f)', suits: ['#e8f1ff', '#ff6b81', '#ff6b81', '#e8f1ff'], edge: '#55617a', robe: ['#ff6b81', '#5b8cff'] },
+  pastell: { bg: 'linear-gradient(160deg,#fff7fb,#eaf3ff)', suits: ['#5b4b9a', '#e85d8f', '#d9822b', '#2f8f7a'], edge: '#d9c9ea', robe: ['#e85d8f', '#8fb7f0'] },
+  neon: { bg: 'linear-gradient(160deg,#190b36,#090216)', suits: ['#3fd0ff', '#ff4fc3', '#ffb03f', '#4dff9a'], edge: '#ff3fd0', robe: ['#ff4fc3', '#3fd0ff'] },
+  gold: { bg: 'linear-gradient(135deg,#fff6d2,#e9c25c 55%,#fff0b8)', suits: ['#2a1a00', '#a3122b', '#a3122b', '#2a1a00'], edge: '#8a6200', robe: ['#a3122b', '#2a1a00'], serif: true },
 }
 /** Flotten mit gerenderten Bildern (src/assets/ships, scripts/schiffe) */
 export const FLEETS = ['grau', 'spree', 'rost', 'gold', 'soelden', 'weiss', 'rot', 'retter', 'karibik', 'camo', 'flamingo', 'lila', 'pirat']
@@ -131,9 +168,9 @@ export const TILES: Record<string, string> = {
   karibik: 'bg-gradient-to-br from-[#2fe0d0] to-[#0a7f9e] text-[#fff3c4]',
   lava: 'bg-gradient-to-br from-[#120302] to-[#5a1206] text-[#ff8a2a] ring-2 ring-[#ff5a1a]',
 }
-export const GEAR_DEFAULT: Record<GearSlot, string> = { felt: 'classic', cards: 'classic', fleet: 'grau', deckel: 'classic', tiles: 'classic' }
+export const GEAR_DEFAULT: Record<GearSlot, string> = { ptable: 'classic', deck: 'classic', felt: 'classic', cards: 'classic', fleet: 'grau', deckel: 'classic', tiles: 'classic' }
 export function gearOf(raw: unknown, slot: GearSlot): string {
   const v = ((raw ?? {}) as Record<string, string>)[slot]
-  const tbl: Record<GearSlot, string[]> = { felt: Object.keys(FELTS), cards: Object.keys(CARD_BACKS), fleet: FLEETS, deckel: Object.keys(DECKEL), tiles: Object.keys(TILES) }
+  const tbl: Record<GearSlot, string[]> = { ptable: Object.keys(PTABLES), deck: Object.keys(DECKS), felt: Object.keys(FELTS), cards: Object.keys(CARD_BACKS), fleet: FLEETS, deckel: Object.keys(DECKEL), tiles: Object.keys(TILES) }
   return v && tbl[slot].includes(v) ? v : GEAR_DEFAULT[slot]
 }

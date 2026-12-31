@@ -6,6 +6,8 @@ import { CoinPill } from '../../components/Coins'
 import { useAuth } from '../../lib/auth'
 import { DailyWheelCard } from './DailyWheel'
 import { JackpotBar } from './Jackpot'
+import { PTABLES } from '../../lib/cosmetics'
+import { PCard } from '../poker/parts'
 import { Wheel } from '../../components/Wheel'
 
 const MINI_ROULETTE = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26]
@@ -52,6 +54,13 @@ export function Casino() {
       <div className="px-4 flex flex-col gap-3">
         <JackpotBar />
         <DailyWheelCard />
+        <motion.button whileTap={{ scale: 0.97 }} onClick={() => nav('/casino/poker')} data-testid="casino-poker"
+          className="relative overflow-hidden rounded-3xl h-40 p-4 text-left shadow-xl border-[6px] border-[#4a2912]" style={{ background: PTABLES.classic.felt }}>
+          <div className="absolute right-4 top-5 flex">{[0, 12].map((c, i) => <div key={c} className={i ? '-ml-7 rotate-12 translate-y-1' : '-rotate-6'}><PCard c={c} w={66} deck="classic" /></div>)}</div>
+          <span className="absolute left-3 top-3 text-[10px] font-black bg-gold text-night rounded-full px-2 py-0.5">NEU</span>
+          <div className="absolute bottom-3 left-4 right-4"><div className="text-3xl font-black italic leading-none">Poker</div>
+            <div className="text-sm font-semibold text-white/85 mt-1">Texas Hold’em mit Kumpels oder Bots</div></div>
+        </motion.button>
         {SECTIONS.map((sec) => (
           <section key={sec.title}>
             <div className="font-black text-lg px-1 mb-2 mt-1">{sec.title}</div>

@@ -72,6 +72,13 @@ export const fx = {
   },
   hold() { vibrate(12); click(0, 2600, 0.18, 0.03) },
   score() { vibrate(20); tone(0, 660); tone(0.08, 990) },
+  // Poker
+  card() { noise(0, 0.07, 5200, 1800, 0.16, 'bandpass') },
+  deal(n = 2) { for (let i = 0; i < n; i++) noise(i * 0.09, 0.06, 5200, 1800, 0.13, 'bandpass') },
+  chips() { vibrate(10); for (let i = 0; i < 4; i++) click(i * 0.045 + Math.random() * 0.02, 3800 + Math.random() * 1800, 0.22, 0.03) },
+  knock() { vibrate([8, 60, 8]); click(0, 320, 0.5, 0.06); click(0.13, 300, 0.45, 0.06) },
+  muck() { noise(0, 0.14, 2600, 700, 0.14, 'bandpass') },
+  allin() { vibrate([20, 30, 20, 30, 60]); for (let i = 0; i < 12; i++) click(i * 0.04 + Math.random() * 0.03, 3200 + Math.random() * 2400, 0.25, 0.035); sweep(0.05, 180, 60, 0.5, 0.2) },
   // Schiffe versenken
   cannon() { vibrate(25); noise(0, 0.35, 1400, 90, 0.5); sweep(0, 130, 40, 0.3, 0.35) },
   splash() { vibrate(10); noise(0, 0.55, 700, 2600, 0.16, 'bandpass'); noise(0.12, 0.5, 2500, 500, 0.08, 'bandpass') },
