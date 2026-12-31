@@ -3,7 +3,7 @@ import { motion } from 'framer-motion'
 import { useAuth } from '../../lib/auth'
 import { errText, supabase } from '../../lib/supabase'
 import { Sheet, useToast } from '../../components/ui'
-import { Wheel, WheelSeg, nextRotation } from '../../components/Wheel'
+import { SpinHint, Wheel, WheelSeg, nextRotation } from '../../components/Wheel'
 import { fx } from '../../lib/fx'
 
 // Reihenfolge = claim_daily() im SQL
@@ -59,9 +59,10 @@ export function DailyWheelCard() {
       </motion.button>
       <Sheet open={open} onClose={() => !spinning && setOpen(false)} title="Tägliches Glücksrad">
         <div className="py-2">
-          <Wheel segs={SEGS} rotation={rot} spinning={spinning} size={290} />
+          <Wheel segs={SEGS} rotation={rot} spinning={spinning} size={290} onSpin={available && won === null && !spinning ? spin : undefined} />
         </div>
         <div className="h-12 grid place-items-center">
+          {available && won === null && !spinning && <SpinHint />}
           {won !== null && <motion.div initial={{ scale: 0.4 }} animate={{ scale: 1 }} className="text-3xl font-black text-gold" data-testid="daily-won">+{won} Coins!</motion.div>}
         </div>
         <motion.button

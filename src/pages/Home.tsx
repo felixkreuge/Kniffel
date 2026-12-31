@@ -26,7 +26,7 @@ type MatchRow = Match & { match_players: { user_id: string; forfeited: boolean; 
 
 type GameRow = Game & { game_players: { user_id: string; total: number; scores: Record<string, number>; profiles: Pick<Profile, 'display_name'> }[] }
 
-const NEWS_KEY = 'news-saal13'
+const NEWS_KEY = 'news-saal14'
 export function Home() {
   const { profile } = useAuth()
   const nav = useNavigate()
@@ -216,7 +216,7 @@ export function Home() {
               <span className="text-2xl">✨</span>
               <div className="flex-1 text-sm">
                 <div className="font-black">Was ist neu</div>
-                <div className="text-muted text-xs leading-snug">✏️ Neuer Name? Kannst du jetzt im Profil ändern · 🧹 Offene Spiele, die eine Woche liegen, werden gelöscht · 🛍️ Shop: über 60 neue Designs für alle Spiele, helle Hintergründe, Würfeltische und die Sölden-Edition 🏔️ · 📝 Zettel: neue Tabelle, Feld lange drücken = streichen · ⚓ Schiffe versenken: klassisch oder mit Extras</div>
+                <div className="text-muted text-xs leading-snug">🎡 Glücksräder und Roulette: jetzt mit dem Finger drehen · ✏️ Neuer Name? Kannst du jetzt im Profil ändern · 🧹 Offene Spiele, die eine Woche liegen, werden gelöscht · 🛍️ Shop: über 60 neue Designs für alle Spiele, helle Hintergründe, Würfeltische und die Sölden-Edition 🏔️ · 📝 Zettel: neue Tabelle, Feld lange drücken = streichen · ⚓ Schiffe versenken: klassisch oder mit Extras</div>
               </div>
               <button onClick={closeNews} className="w-12 h-12 -m-2 grid place-items-center text-muted" data-testid="whats-new-close" aria-label="Schließen">✕</button>
             </div>

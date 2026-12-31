@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { TopBar } from '../../components/ui'
+import { TopBar, useToast } from '../../components/ui'
 import { CoinIcon, CoinPill } from '../../components/Coins'
-import { Wheel, WheelSeg, nextRotation } from '../../components/Wheel'
+import { SpinHint, Wheel, WheelSeg, nextRotation } from '../../components/Wheel'
 import { useCasino } from './useCasino'
 import { fx } from '../../lib/fx'
 import { fmt } from '../../lib/levels'
@@ -18,6 +18,7 @@ const key = (b: { type: string; value?: number }) => `${b.type}:${b.value ?? ''}
 
 export function Roulette() {
   const { play, busy, last, coins } = useCasino('roulette')
+  const toast = useToast()
   const [chip, setChip] = useState(5)
   const [bets, setBets] = useState<Record<string, Bet>>({})
   const [rot, setRot] = useState(0)
@@ -33,7 +34,8 @@ export function Roulette() {
     setBets((b) => ({ ...b, [k]: { type, value, amount: (b[k]?.amount ?? 0) + chip } }))
   }
   const spin = async () => {
-    if (!total || busy) return
+    if (busy || spinning) return
+    if (!total) { toast('Erst Chips setzen'); return }
     setSpinning(true)
     fx.shake()
     const r = await play(null, { bets: Object.values(bets) }, 4300)
@@ -70,7 +72,7 @@ export function Roulette() {
       <TopBar back="/casino" title="Roulette" right={<CoinPill value={coins} />} />
       <div className="px-3 flex flex-col gap-3">
         <div className="relative">
-          <Wheel segs={SEGS} rotation={rot} spinning={spinning} size={250} />
+          <Wheel segs={SEGS} rotation={rot} spinning={spinning} size={250} onSpin={busy || spinning ? undefined : spin} />
           <div className="absolute right-0 top-0 flex flex-col gap-1">
             {history.map((n, i) => (
               <span key={i} className="w-7 h-7 rounded-full grid place-items-center text-[11px] font-black border border-white/30" style={{ background: colorOf(n), opacity: 1 - i * 0.07 }}>{n}</span>
@@ -78,6 +80,7 @@ export function Roulette() {
           </div>
         </div>
         <div className="h-9 grid place-items-center" data-testid="roulette-result">
+          {!last && !busy && <SpinHint />}
           {last && res !== undefined && !busy && (
             <motion.div initial={{ scale: 0.5 }} animate={{ scale: 1 }} className="flex items-center gap-3">
               <span className="w-9 h-9 rounded-full grid place-items-center font-black" style={{ background: colorOf(res) }}>{res}</span>
