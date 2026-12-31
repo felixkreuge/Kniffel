@@ -145,5 +145,5 @@ export const loadInput = (part: InputPart): InputMode => { try { return (localSt
 export const saveInput = (part: InputPart, m: InputMode) => { try { localStorage.setItem(`${INPUT_KEY}-${part}`, m) } catch { /* egal */ } }
 
 // ── Filter für Zettel und Tabelle ──
-export type Filter = 'all' | 'open' | 'done'
-export const inFilter = (f: Filter, filled: boolean) => f === 'all' || (f === 'done') === filled
+export type Filter = 'all' | 'open'
+export const inFilter = (f: Filter, filled: boolean) => f === 'all' || !filled

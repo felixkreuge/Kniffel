@@ -18,6 +18,11 @@ const DEFAULTS: Record<GameKind, Settings> = {
   maumau: { seven: true, stack7: true, eight: true, jack: true, ace: false, rounds: 'multi' },
   slf: { rounds: 5, time: 90, cats: ['Stadt', 'Land', 'Fluss', 'Name', 'Tier', 'Beruf'] },
 }
+/** Zuletzt gewählter Modus beim Schiffe versenken */
+const EXTRAS_KEY = 'ships-extras'
+const loadExtras = () => { try { return localStorage.getItem(EXTRAS_KEY) !== '0' } catch { return true } }
+const saveExtras = (on: boolean) => { try { localStorage.setItem(EXTRAS_KEY, on ? '1' : '0') } catch { /* egal */ } }
+const defaultsOf = (g: GameKind): Settings => ({ ...DEFAULTS[g], ...(g === 'ships' ? { specials: loadExtras() } : {}), __game: g })
 export const SLF_EXTRA = ['Marke', 'Fußballverein', 'Essen & Trinken', 'Promi', 'Berliner Kiez', 'Film/Serie', 'Sportart']
 const STAKES = [0, 50, 100, 250, 500, 1000]
 
@@ -40,7 +45,7 @@ export function NewMatchSheet({ game, intent, friend, onClose }: { game: GameKin
 
   useEffect(() => {
     if (!game) return
-    setSettings({ ...DEFAULTS[game], __game: game }); setBots(1); setNames([profile?.display_name ?? 'Spieler 1', 'Spieler 2']); setMode((md) => (GAMES[game].modes[md] && !(intent && (md === 'bot' || md === 'local')) ? md : 'live')); setPicked(friend ? [friend] : []); setQ(''); setMax(Math.min(GAMES[game].max, game === 'ships' ? 2 : 4))
+    setSettings(defaultsOf(game)); setBots(1); setNames([profile?.display_name ?? 'Spieler 1', 'Spieler 2']); setMode((md) => (GAMES[game].modes[md] && !(intent && (md === 'bot' || md === 'local')) ? md : 'live')); setPicked(friend ? [friend] : []); setQ(''); setMax(Math.min(GAMES[game].max, game === 'ships' ? 2 : 4))
     loadMates().then(setRecent)
   }, [game, intent, friend])
   useEffect(() => {
@@ -54,7 +59,7 @@ export function NewMatchSheet({ game, intent, friend, onClose }: { game: GameKin
 
   if (!game || !info) return <Sheet open={false} onClose={onClose}>{null}</Sheet>
   // Erster Render nach Spielwechsel: Effekt hat Defaults evtl. noch nicht gesetzt
-  const settings: Settings = rawSettings.__game === game ? rawSettings : { ...DEFAULTS[game], __game: game }
+  const settings: Settings = rawSettings.__game === game ? rawSettings : defaultsOf(game)
   const set = (k: string, v: unknown) => setSettings((s) => ({ ...s, [k]: v }))
   const toggle = (f: { id: string; name: string }) => setPicked((ps) => ps.some((p) => p.id === f.id) ? ps.filter((p) => p.id !== f.id) : ps.length >= info.max - 1 ? ps : [...ps, f])
 
@@ -101,13 +106,27 @@ export function NewMatchSheet({ game, intent, friend, onClose }: { game: GameKin
           ))}
         </div>
 
+        {/* Spielmodus: gleiche Optik, mit oder ohne Extras */}
+        {game === 'ships' && (
+          <div>
+            <div className="text-sm font-bold mb-2">Spielmodus</div>
+            <div className="grid grid-cols-2 gap-2">
+              {([[false, '⚓ Klassisch', 'Nur schießen, wie auf Papier'], [true, '🚀 Mit Extras', 'Aufklärer, Bombe und Torpedo']] as const).map(([on, t, d]) => (
+                <button key={t} type="button" onClick={() => { set('specials', on); saveExtras(on) }} aria-pressed={!!settings.specials === on} data-testid={on ? 'ships-mode-extras' : 'ships-mode-classic'}
+                  className={`min-h-16 rounded-2xl p-3 text-left border-2 ${!!settings.specials === on ? 'border-gold bg-gold/10' : 'border-white/10 bg-white/5'}`}>
+                  <div className="font-black">{t}</div><div className="text-xs text-muted leading-tight">{d}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Regeln */}
         <div className="glass rounded-2xl px-4 divide-y divide-white/10">
           {game === 'ships' && <>
             <Toggle on={!settings.touch} onChange={(v) => set('touch', !v)} label="Schiffe dürfen sich nicht berühren" />
             <Toggle on={!!settings.again} onChange={(v) => set('again', v)} label="Treffer = nochmal schießen" />
             <Toggle on={!!settings.salvo} onChange={(v) => set('salvo', v)} label="Salve" hint="So viele Schüsse wie eigene Schiffe schwimmen" />
-            <Toggle on={!!settings.specials} onChange={(v) => set('specials', v)} label="Extras" hint="Jeder hat je einmal Aufklärer, Bombe und Torpedo" />
           </>}
           {game === 'schocken' && <>
             <Toggle on={settings.halves === 2} onChange={(v) => set('halves', v ? 2 : 1)} label="Zwei Halbzeiten + Finale" hint="Aus = Kurzvariante mit einer Halbzeit" />

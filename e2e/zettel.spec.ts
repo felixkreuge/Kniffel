@@ -176,21 +176,15 @@ test('6er-Zettel: neue Felder, Tastenfeld, Filter, Tabelle, mehrere Zettel', asy
   await p.getByTestId('z-filter-open').click()
   await expect(p.getByTestId('z-threeKind')).toHaveCount(0)
   await expect(p.getByTestId('z-bonus')).toBeVisible()
-  await p.getByTestId('z-filter-done').click()
-  await expect(p.getByTestId('z-threeKind')).toBeVisible()
-  await expect(p.getByTestId('z-chance')).toHaveCount(0)
-  await expect(p.getByTestId('z-bonus')).toBeVisible()
+  await expect(p.getByTestId('z-filter-done')).toHaveCount(0)
   await p.getByTestId('z-filter-all').click()
   await p.getByTestId('z-table').click()
   await expect(p.getByTestId('t-row-villa').locator('[data-state=struck]')).toHaveCount(1)
-  for (const f of ['open', 'done', 'all']) { await p.getByTestId(`z-filter-${f}`).click(); await expect(p.getByTestId('t-bonus')).toBeVisible() }
+  for (const f of ['open', 'all']) { await p.getByTestId(`z-filter-${f}`).click(); await expect(p.getByTestId('t-bonus')).toBeVisible() }
   // Der Filter gilt für jedes Feld einzeln: bisher nur Dreierpasch (Spieler 1) und Zwei Drillinge gestrichen (Oma)
   const states = (c: string) => Promise.all([0, 1].map((i) => p.getByTestId(`t-${c}-${i}`).getAttribute('data-state')))
   await p.getByTestId('z-filter-open').click()
   expect([await states('threeKind'), await states('villa'), await states('chance')]).toEqual([['hidden', 'open'], ['open', 'hidden'], ['open', 'open']])
-  await p.getByTestId('z-filter-done').click()
-  await expect(p.locator('[data-testid^="t-row-"]')).toHaveCount(2)
-  expect([await states('threeKind'), await states('villa')]).toEqual([['filled', 'hidden'], ['hidden', 'struck']])
   await p.getByTestId('z-filter-all').click()
   await expect(p.locator('[data-testid^="t-row-"]')).toHaveCount(22)
   // In der Tabelle eintragen: Straßen 30/40/50, Full House 25, 6er-Kniffel 75, für beide Spieler
@@ -206,7 +200,29 @@ test('6er-Zettel: neue Felder, Tastenfeld, Filter, Tabelle, mehrere Zettel', asy
   await p.getByTestId('z-key-ok').click()
   await expect(p.getByTestId('t-chance-1')).toHaveText('22')
   await ready(p)
-  await p.getByTestId('t-over33-1').dblclick()
+  // Lange drücken fragt genauso nach; Loslassen darf im Fenster nichts auslösen
+  const cdp = await p.context().newCDPSession(p)
+  const hold = async (t: string, dy = 0) => {
+    await p.getByTestId(t).scrollIntoViewIfNeeded()
+    const b = (await p.getByTestId(t).boundingBox())!; const at = { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] })
+    if (dy) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at.x, y: at.y + dy }] })
+    await p.waitForTimeout(700)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await p.waitForTimeout(400)
+  }
+  // Scrollen ist kein Halten
+  await hold('t-over33-1', -40)
+  await expect(p.getByTestId('z-strike-yes')).toHaveCount(0)
+  // Auch in der Einzelansicht
+  await p.getByTestId('z-table').click()
+  await hold('z-over33')
+  await expect(p.getByRole('dialog')).toContainText('wirklich streichen?')
+  await p.getByTestId('z-strike-no').click()
+  await expect(p.getByRole('dialog')).toHaveCount(0)
+  await p.getByTestId('z-table').click()
+  await hold('t-over33-1')
+  await expect(p.getByTestId('t-over33-1')).toHaveAttribute('data-state', 'open')
   await p.getByTestId('z-strike-yes').click()
   await expect(p.getByTestId('t-over33-1')).toHaveAttribute('data-state', 'struck')
   await ready(p)

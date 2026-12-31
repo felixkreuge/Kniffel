@@ -73,7 +73,7 @@ export const GAMES: Record<GameKind, GameInfo> = {
     name: 'Schiffe versenken', icon: '⚓', min: 2, max: 2, grad: 'from-[#0a6fd1] to-[#002d5a]', sub: 'Flotte verstecken, Gegner versenken',
     added: '2026-12-03', modes: { live: true, async: true, bot: true, local: true },
     rules: ['Jeder versteckt 5 Schiffe (5, 4, 3, 3, 2 Felder) auf seinem 10×10-Feld.', 'Abwechselnd wird geschossen: Finger auflegen, zielen, loslassen = Feuer.',
-      'Mit Extras hat jeder je einmal: 📡 Aufklärer (zählt Schiffsteile in 3×3 Feldern, danach schießt du normal), 💣 Bombe (5 Felder als Kreuz) und 🚀 Torpedo (läuft von links durch die Reihe bis zum ersten Schiff).',
+      'Zwei Modi: „Klassisch“ ist nur schießen. „Mit Extras“ hat jeder zusätzlich je einmal: 📡 Aufklärer (zählt Schiffsteile in 3×3 Feldern, danach schießt du normal), 💣 Bombe (5 Felder als Kreuz) und 🚀 Torpedo (läuft von links durch die Reihe bis zum ersten Schiff).',
       'Wer zuerst alle gegnerischen Schiffe versenkt, gewinnt.'],
     homeTurn: (m, me) => turnOf(m, me) || (m.status === 'playing' && m.state?.phase === 'place' && !m.state?.ready?.[me]),
   },

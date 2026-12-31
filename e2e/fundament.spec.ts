@@ -84,6 +84,8 @@ test('Pass & Play: Schiffe mit Übergabe-Bildschirm', async ({ browser }) => {
   if (await A.page.getByTestId('whats-new').isVisible()) await A.page.getByTestId('whats-new-close').click()
   await A.page.getByTestId('saal-ships').click()
   await A.page.getByTestId('saal-mode-local').click()
+  await A.page.getByTestId('ships-mode-classic').click()
+  if (process.env.SHOT) await A.page.screenshot({ path: process.env.SHOT + '-start.png' })
   await A.page.getByTestId('local-name-0').fill('Kai')
   await A.page.getByTestId('local-name-1').fill('Lea')
   await A.page.getByTestId('match-local-go').click()
@@ -99,5 +101,7 @@ test('Pass & Play: Schiffe mit Übergabe-Bildschirm', async ({ browser }) => {
   await expect(A.page.getByTestId('handover-go').or(A.page.getByTestId('ships-status'))).toBeVisible()
   if (await A.page.getByTestId('handover-go').isVisible()) await A.page.getByTestId('handover-go').click()
   await expect(A.page.getByTestId('ships-status')).toBeVisible()
+  await expect(A.page.getByTestId('extra-bomb')).toHaveCount(0) // klassisch
+  if (process.env.SHOT) await A.page.screenshot({ path: process.env.SHOT + '-klassisch.png' })
   expect(A.errors).toEqual([])
 })

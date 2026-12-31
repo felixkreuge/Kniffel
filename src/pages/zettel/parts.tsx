@@ -3,8 +3,9 @@ import { Category, Rules, kit, totals } from '../../lib/scoring'
 import { Filter, ZPlayer, inFilter, rangeText } from '../../lib/zettel'
 import { Group, groupsOf } from './groups'
 import { fx } from '../../lib/fx'
+import { useLongPress } from '../../lib/press'
 
-const FILTERS: { k: Filter; t: string }[] = [{ k: 'all', t: 'Alle' }, { k: 'open', t: 'Offen' }, { k: 'done', t: 'Erledigt' }]
+const FILTERS: { k: Filter; t: string }[] = [{ k: 'all', t: 'Alle' }, { k: 'open', t: 'Offen' }]
 export function FilterBar({ value, onChange, prefix }: { value: Filter; onChange: (f: Filter) => void; prefix: string }) {
   return (
     <div className="flex rounded-2xl bg-black/30 p-1" role="group" aria-label="Felder filtern">
@@ -41,14 +42,17 @@ export function Keypad({ values, onOk }: { values: number[]; onOk: (v: number) =
 const TOP = ['bg-hertha-light', 'bg-loss', 'bg-gold', 'bg-win', 'bg-cyan', 'bg-[#b07cff]', 'bg-white', 'bg-[#ff8a00]']
 
 /** Alle Spieler nebeneinander, jedes Feld lässt sich antippen. Namen, Bonus und Gesamt bleiben beim Scrollen stehen. */
-export function ZettelTable({ z, turn, me, filter, flash, onTap, onPick, pots, secret }: {
+export function ZettelTable({ z, turn, me, filter, flash, onTap, onHold, onPick, pots, secret }: {
   z: { rules: Rules; players: Pick<ZPlayer, 'id' | 'name' | 'scores' | 'bonus'>[] }; turn: number; me?: string; filter: Filter; flash: { p: string; c: Category } | null; onTap: (c: Category, player: string) => void; onPick: (player: string) => void
+  /** Offenes Feld lange gedrückt */
+  onHold?: (c: Category, player: string) => void
   /** Punktestand noch nicht verraten */
   secret?: boolean
   /** Beim Würfeln am Handy: was der Wurf je Spieler bringen würde */
   pots?: Record<string, Partial<Record<Category, number>>>
 }) {
   const k = kit(z.rules)
+  const press = useLongPress()
   const sums = z.players.map((p) => totals(p.scores, p.bonus, z.rules))
   const best = Math.max(...sums.map((s) => s.total))
   // Gefiltert wird jedes Feld einzeln; eine Zeile bleibt, solange sie bei mindestens einem Spieler passt
@@ -69,7 +73,7 @@ export function ZettelTable({ z, turn, me, filter, flash, onTap, onPick, pots, s
       : state === 'open' ? `border-2 border-dashed ${i === turn ? 'border-white/50' : 'border-white/15'}`
       : state === 'struck' ? 'bg-loss/15 text-loss' : `text-white ${g.cell}`
     return (
-      <button type="button" onClick={() => onTap(c, p.id)} data-testid={`t-${c}-${i}`} data-state={state} data-flash={hot ? '1' : undefined}
+      <button type="button" onClick={() => onTap(c, p.id)} {...(onHold && v === undefined ? press(() => onHold(c, p.id)) : {})} data-testid={`t-${c}-${i}`} data-state={state} data-flash={hot ? '1' : undefined}
         aria-label={`${p.name}, ${k.labels[c]}: ${v === undefined ? 'offen' : v === 0 ? 'gestrichen' : v}`}
         className={`block w-full h-12 rounded-xl text-xl font-black active:scale-95 transition-transform ${look}`}>{v === undefined ? <span className={pots?.[p.id]?.[c] ? 'text-cyan' : 'text-white/30'}>{pots?.[p.id]?.[c] ?? ''}</span> : v === 0 ? '✕' : v}</button>
     )
@@ -111,7 +115,7 @@ export function ZettelTable({ z, turn, me, filter, flash, onTap, onPick, pots, s
             : <span className="text-base font-black">{s.upper}<span className="text-xs opacity-70">/{k.threshold}</span></span>)), 'bg-gold/15 text-gold', 't-bonus', 'top-16 bottom-0')}
           {lower.map(rows)}
           {z.rules.extraBonus && z.players.some((p) => p.bonus > 0) && band('Extra', sums.map((s) => (s.kniffelBonus ? `+${s.kniffelBonus}` : '–')), 'bg-gold/15 text-gold font-black', 't-extra')}
-          {nothing && <tr><td colSpan={cols} className="py-6 text-center text-muted font-sans">{filter === 'open' ? 'Nichts mehr offen 🎉' : 'Noch nichts ausgefüllt'}</td></tr>}
+          {nothing && <tr><td colSpan={cols} className="py-6 text-center text-muted font-sans">Nichts mehr offen 🎉</td></tr>}
         </tbody>
       </table>
     </div>

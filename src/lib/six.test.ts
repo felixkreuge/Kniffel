@@ -96,8 +96,8 @@ describe('Zettel', () => {
     expect(z.players[0].scores.superChance).toBe(44)
     expect(totals(z.players[0].scores, 0, z.rules).total).toBe(44)
   })
-  it('Filter: gestrichen zählt als erledigt', () => {
-    expect(['all', 'open', 'done'].map((f) => [inFilter(f as 'all', true), inFilter(f as 'all', false)])).toEqual([[true, true], [false, true], [true, false]])
+  it('Filter: gestrichen zählt nicht mehr als offen', () => {
+    expect((['all', 'open'] as const).map((f) => [inFilter(f, true), inFilter(f, false)])).toEqual([[true, true], [false, true]])
   })
   it('übernimmt den einen Zettel aus der alten App ohne Verlust', () => {
     const old = { id: 'x', rules: OLD_SIX, cur: 1, startedAt: '', undo: [], players: [{ id: 'a', name: 'A', guest: false, scores: { onePair: 12 }, bonus: 0 }, { id: 'g', name: 'Oma', guest: true, scores: {}, bonus: 0 }] }

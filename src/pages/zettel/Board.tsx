@@ -11,6 +11,7 @@ import { OnlineDot } from '../../components/Friends'
 import { InputSettings, SecretToggle } from '../../components/ZettelSettings'
 import { useSecret } from '../../lib/secret'
 import { fx } from '../../lib/fx'
+import { useLongPress } from '../../lib/press'
 import { Group, groupsOf } from './groups'
 import { FilterBar, Keypad, ZettelTable } from './parts'
 import { ZettelList } from './ZettelPage'
@@ -115,6 +116,13 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
     if (last) return // erster Tipp gilt: er darf nicht verloren gehen, nur weil gleich das nächste Feld kommt
     tapped.current = { c, p: id, t: setTimeout(() => { tapped.current = null; single.current(c, id) }, DOUBLE_MS) }
   }
+  /** Offenes Feld lange gedrückt: gleiche Rückfrage wie beim Doppeltippen */
+  const held = useRef<(c: Category, id: string) => void>(() => {})
+  held.current = (c, id) => {
+    if (lock.current || open || ask || z.players.find((x) => x.id === id)?.scores[c] !== undefined) return
+    forget(); fx.hold(); setAsk({ c, p: id })
+  }
+  const press = useLongPress()
   const pick = (id: string) => { if (!lock.current && !tapped.current) setLook(id) }
   const strike = () => {
     if (!ask) return
@@ -158,7 +166,7 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
     const gold = g.id === 'kniffel'
     const state = v === undefined ? 'open' : v === 0 ? 'struck' : 'filled'
     return (
-      <motion.button key={c} type="button" whileTap={flash ? undefined : { scale: 0.95 }} onClick={() => tap(c)} data-testid={`z-${c}`} data-flash={hot ? '1' : undefined} data-state={state}
+      <motion.button key={c} type="button" whileTap={flash ? undefined : { scale: 0.95 }} onClick={() => tap(c)} {...(v === undefined ? press(() => held.current(c, p.id)) : {})} data-testid={`z-${c}`} data-flash={hot ? '1' : undefined} data-state={state}
         animate={{ scale: hot ? [1, 1.06, 1] : 1 }}
         aria-label={`${k.labels[c]}${v !== undefined ? `: ${v === 0 ? 'gestrichen' : v}` : ''}`}
         className={`relative overflow-hidden min-h-14 rounded-xl pl-4 pr-3 flex items-center gap-1 text-left ${wide ? 'col-span-2' : ''} ${hot ? (v === 0 ? 'bg-loss text-white' : 'bg-white text-navy shadow-[0_0_24px_rgba(255,255,255,.55)]') : v !== undefined ? 'bg-black/40' : `ring-1 ring-inset ${g.open}`}`}>
@@ -223,7 +231,7 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
         )}
       </div>
 
-      {table ? <ZettelTable z={z} turn={cur} me={me} filter={filter} secret={secret} flash={flash} onTap={tap} onPick={pick} /> : <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3 pt-0.5 flex flex-col gap-3">
+      {table ? <ZettelTable z={z} turn={cur} me={me} filter={filter} secret={secret} flash={flash} onTap={tap} onHold={(c, id) => held.current(c, id)} onPick={pick} /> : <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3 pt-0.5 flex flex-col gap-3">
         {block(upper)}
         {/* Trennt oben und unten; bleibt beim Scrollen und bei jedem Filter sichtbar */}
         <div className="sticky top-0 z-10 shrink-0 h-11 rounded-xl bg-night border border-white/15 flex items-center gap-2 px-3 text-[15px] font-bold text-muted" data-testid="z-bonus">
@@ -232,7 +240,7 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
           <span className={t.bonus ? 'text-win' : ''}>{t.bonus ? `Bonus +${k.bonus} ✓` : `noch ${k.threshold - t.upper}`}</span>
         </div>
         {lower.map(block)}
-        {nothing && <div className="py-10 text-center text-muted font-semibold">{filter === 'open' ? 'Nichts mehr offen 🎉' : 'Noch nichts ausgefüllt'}</div>}
+        {nothing && <div className="py-10 text-center text-muted font-semibold">Nichts mehr offen 🎉</div>}
       </div>}
 
       {/* Daumenzone */}
@@ -265,7 +273,7 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
         </>}
       </Sheet>
 
-      {/* Doppeltippen: erst nachfragen, dann streichen */}
+      {/* Doppeltippen oder lange drücken: erst nachfragen, dann streichen */}
       <Sheet open={!!ask} onClose={() => setAsk(null)} title={ask ? `${k.labels[ask.c]} wirklich streichen?` : ''}>
         <p className="text-base text-muted mb-3">{z.players.find((x) => x.id === ask?.p)?.name} bekommt dort 0 Punkte.</p>
         <div className="flex gap-2">
@@ -283,7 +291,7 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
         <div className="glass rounded-2xl p-3 mb-3"><InputSettings /></div>
         <Guests z={z} store={store} />
         <Invite z={z} store={store} />
-        <p className="text-sm text-muted my-3">Feld antippen = eintragen, doppelt antippen = streichen.</p>
+        <p className="text-sm text-muted my-3">Feld antippen = eintragen, doppelt antippen oder lange drücken = streichen.</p>
         <button type="button" data-testid="z-discard" disabled={busy} onClick={async () => { if (!sure) setSure(true); else if (await drop()) { toast('Zettel weggeworfen'); nav('/zettel', { replace: true }) } }}
           className={`w-full h-14 rounded-2xl font-black disabled:opacity-50 ${sure ? 'bg-loss text-white' : 'border border-loss/50 text-loss'}`}>
           {sure ? (z.shared && z.owner === me ? 'Für alle wegwerfen? Nochmal tippen' : 'Wirklich? Nochmal tippen') : z.shared && z.owner && z.owner !== me ? 'Bei mir ausblenden' : 'Zettel wegwerfen'}

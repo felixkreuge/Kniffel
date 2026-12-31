@@ -11,6 +11,7 @@ test('Schiffe versenken: komplettes Live-Spiel mit Einsatz', async ({ browser })
 
   // A lädt B direkt ein, 100 Coins Einsatz
   await A.page.getByTestId('saal-ships').click()
+  await A.page.getByTestId('ships-mode-extras').click()
   await A.page.getByTestId('stake-100').click()
   await A.page.getByTestId('match-search').fill(nB.slice(0, 6))
   await A.page.getByTestId(`match-pick-${nB}`).click()

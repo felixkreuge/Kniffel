@@ -50,7 +50,7 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
   Logik `lib/zettel.ts`, Speicher + Abgleich `lib/zettelStore.ts`. Mehrere gleichzeitig. Nur mit Gästen: bleibt auf dem Handy, Wertung per `paper_submit`.
   Mit Accounts: geteilt über Tabelle `zettel` (Migration 0021), Änderungen feldweise per `zettel_ops` (`applyOp` = Spiegel in TS), offline gesammelt in `pending`,
   Abschluss per `zettel_finish`, bestätigt wird wie immer mit `paper_answer`
-- Feldarten auf dem Zettel: Reihenfolge und Farben in `pages/zettel/groups.ts` (Zettel + Tabelle). Streichen nur per Doppeltippen mit Rückfrage
+- Feldarten auf dem Zettel: Reihenfolge und Farben in `pages/zettel/groups.ts` (Zettel + Tabelle). Streichen nur per Doppeltippen oder langem Drücken (`lib/press.ts`), immer mit Rückfrage
 - Einstellungen fürs Handy (`components/ZettelSettings.tsx`, im Profil und im Zettel-Menü, `localStorage`): Eingabe oben/unten getrennt (`loadInput(part)`),
   „Spannend bis zum Schluss“ (`lib/secret.ts`): Punktestände als `?`, bis alle fertig sind (Zettel, `GameView`, Startseite)
 - Push: Trigger auf `games`/`matches` → `push_notify` → pg_net → Edge Function `supabase/functions/push` (Migration 0019; Texte in `push_say`),
@@ -65,7 +65,7 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
 - Spielesaal: `src/pages/match/` (`types.ts` = Spiel-Registry `GAMES`, `NewMatch.tsx`, `MatchPage.tsx`, je Spiel eine Komponente),
   Fundament in `supabase/migrations/0011_matches_ships.sql`
 - Schiffe versenken: `match/Ships.tsx` + `match/ships/` (`SeaBoard` Feld, Zielen, Einschläge; `effects` Partikel; `art` Bilder). Bilder sind gerenderte 3D-Modelle, neu erzeugen: `scripts/schiffe/README.md`.
-  Extras (`settings.specials`, Migration 0026): `ships_special` mit radar/bomb/torpedo je einmal, Spiegel in `src/games/ships/rules.ts`, letzter Zug für die Animation in `state.last`
+  Zwei Modi beim Start: Klassisch / Mit Extras (`settings.specials`, Migration 0026): `ships_special` mit radar/bomb/torpedo je einmal, Spiegel in `src/games/ships/rules.ts`, letzter Zug für die Animation in `state.last`
 - Casino: `src/pages/casino/`, Shop: `src/pages/Shop.tsx` + Tabelle `shop_items`, Statistik: `src/pages/Stats.tsx`
 - Pläne: `PLAN.md`, `docs/PLAN-neue-spiele.md`, `docs/VORSCHLAG-turniermodus.md` (zurückgestellt, 31.12.2026), Steckbriefe neuer Spiele in `docs/spiele/`
 

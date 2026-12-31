@@ -180,7 +180,7 @@ export function MatchPage() {
 const SETTING_LABELS: Record<string, (v: unknown) => string | null> = {
   touch: (v) => (v ? 'Schiffe dürfen sich berühren' : 'Schiffe berühren sich nicht'),
   again: (v) => (v ? 'Treffer = nochmal schießen' : null),
-  specials: (v) => (v ? 'Extras: Aufklärer, Bombe, Torpedo' : null),
+  specials: (v) => (v ? 'Modus „Mit Extras“: Aufklärer, Bombe, Torpedo' : 'Modus „Klassisch“: ohne Extras'),
   salvo: (v) => (v ? 'Salve: ein Schuss pro schwimmendem Schiff' : null),
   halves: (v) => (v === 1 ? 'Kurzvariante: eine Halbzeit' : 'Zwei Halbzeiten + Finale'),
   flip6: (v) => (v ? 'Sechsen drehen erlaubt' : null),
