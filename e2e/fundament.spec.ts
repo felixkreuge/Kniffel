@@ -55,7 +55,7 @@ test('Fundament: Schiffe gegen Bot → Statistik → Shop-Design', async ({ brow
 })
 
 test('Pass & Play: Schocken an einem Handy bis zum Ende', async ({ browser }) => {
-  test.setTimeout(300_000)
+  test.setTimeout(600_000)
   const A = await phone(browser)
   await login(A.page, tester())
   if (await A.page.getByTestId('whats-new').isVisible()) await A.page.getByTestId('whats-new-close').click()

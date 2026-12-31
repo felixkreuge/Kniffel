@@ -21,10 +21,20 @@ test('Schiffe versenken: komplettes Live-Spiel mit Einsatz', async ({ browser })
   await expect(B.page.getByTestId('matches-list')).toContainText('Schiffe versenken', { timeout: 15_000 })
   await B.page.getByTestId('matches-list').getByText('Schiffe versenken').click()
 
-  // A platziert per Hand: falscher Platz wird abgelehnt, dann Zufall
-  await A.page.getByTestId('place-8').click() // 5er waagerecht ab x=8 passt nicht
-  await expect(A.page.getByText('Passt nicht')).toBeVisible()
-  await A.page.getByTestId('place-0').click() // 5er bei 0
+  // A stellt per Hand um: antippen dreht, ziehen verschiebt, nichts darf sich berühren
+  const ship = A.page.getByTestId('place').locator('[data-ship]').last() // U-Boot (2)
+  const lage = async () => { const [, x, y, d] = (await ship.getAttribute('data-ship'))!.split(':'); return { x: +x, y: +y, d } }
+  const grab = async () => { const b = (await A.page.getByTestId('place').boundingBox())!; const { x, y, d } = await lage(); const u = b.width / 10; return { u, b, px: b.x + (x + (d === 'h' ? 1 : 0.5)) * u, py: b.y + (y + (d === 'v' ? 1 : 0.5)) * u } }
+  const before = await lage()
+  let g = await grab()
+  await A.page.mouse.click(g.px, g.py)
+  await expect.poll(async () => (await lage()).d).not.toBe(before.d)
+  g = await grab()
+  const mid = await lage()
+  await A.page.mouse.move(g.px, g.py); await A.page.mouse.down()
+  await A.page.mouse.move(g.b.x + (mid.x < 5 ? 8 : 2) * g.u, g.py, { steps: 5 }); await A.page.mouse.up()
+  const after = await lage()
+  expect(Number.isInteger(after.x) && Number.isInteger(after.y)).toBe(true) // eingerastet
   await A.page.getByTestId('ships-random').click()
   await A.page.getByTestId('ships-ready').click()
   await B.page.getByTestId('ships-random').click()
@@ -33,7 +43,6 @@ test('Schiffe versenken: komplettes Live-Spiel mit Einsatz', async ({ browser })
   await expect(B.page.getByTestId('ships-status')).toBeVisible({ timeout: 15_000 })
 
   // Extras: je einmal, Aufklärer beendet den Zug nicht. Danach schießen, bis einer gewinnt
-  test.setTimeout(600_000)
   const turn = async () => { for (;;) { for (const P of [A, B]) if ((await P.page.getByTestId('table').getAttribute('data-turn')) === '1') return P; await A.page.waitForTimeout(100) } }
   const first = await turn()
   await first.page.getByTestId('extra-radar').click()

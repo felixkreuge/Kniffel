@@ -15,7 +15,7 @@ export const coord = (c: number) => `${'ABCDEFGHIJ'[c % 10]}${Math.floor(c / 10)
 export function ShipImg({ s, skin, wreck, className = '' }: { s: Ship; skin: string; wreck?: boolean; className?: string }) {
   const v = s.dir === 'v'
   return (
-    <div className={`absolute pointer-events-none ${className}`} style={{ left: `${s.x * 10}%`, top: `${s.y * 10}%`, width: `${s.len * 10}%`, height: '10%', transformOrigin: '0 0', transform: v ? 'rotate(90deg) translateY(-100%)' : undefined }}>
+    <div data-ship={`${s.len}:${s.x}:${s.y}:${s.dir}`} className={`absolute pointer-events-none ${className}`} style={{ left: `${s.x * 10}%`, top: `${s.y * 10}%`, width: `${s.len * 10}%`, height: '10%', transformOrigin: '0 0', transform: v ? 'rotate(90deg) translateY(-100%)' : undefined }}>
       <img src={art(skin, klasse(s), s.dir)} alt="" draggable={false} className={`w-full h-full select-none ${wreck ? 'ship-wreck' : ''}`} />
     </div>
   )

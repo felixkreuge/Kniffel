@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { phone, login, tester } from './helpers'
+import { phone, login, tester, pickShot } from './helpers'
 const OUT = process.env.SHOTS
 test.skip(!OUT, 'nur für Screenshots')
 test('Schiffe Screens', async ({ browser }) => {
@@ -14,7 +14,7 @@ test('Schiffe Screens', async ({ browser }) => {
   await A.page.getByTestId('match-search').fill(nB.slice(0, 6))
   await A.page.getByTestId(`match-pick-${nB}`).click()
   await A.page.getByTestId('match-go').click()
-  await A.page.getByTestId('place-0').click(); await A.page.getByTestId('place-22').click()
+  await expect(A.page.getByTestId('place')).toBeVisible()
   await A.page.waitForTimeout(400)
   await A.page.screenshot({ path: `${OUT}/s2-place.png` })
   await A.page.getByTestId('ships-random').click(); await A.page.getByTestId('ships-ready').click()
@@ -22,7 +22,7 @@ test('Schiffe Screens', async ({ browser }) => {
   for (let i = 0; i < 24; i++) {
     for (const P of [A, B]) {
       if ((await P.page.getByTestId('table').getAttribute('data-turn')) === '1') {
-        await P.page.getByTestId(`enemy-${(i * 7 + (P === A ? 3 : 5)) % 100}`).click().catch(() => {})
+        await P.page.getByTestId(`enemy-${await pickShot(P.page)}`).click().catch(() => {})
         await P.page.waitForTimeout(250)
       }
     }
