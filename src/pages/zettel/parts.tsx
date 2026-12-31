@@ -81,7 +81,7 @@ export function ZettelTable({ z, turn, me, filter, flash, onTap, onHold, onPick,
         aria-label={`${p.name}, ${k.labels[c]}: ${v === undefined ? 'offen' : v === 0 ? 'gestrichen' : v}`}
         className={`relative block w-full h-12 rounded-xl border-2 text-xl font-black active:scale-95 transition-transform ${look}`}>
         {v === undefined ? (pot ? <span className="text-cyan">{pot}</span> : '–') : v === 0 ? '✕' : v}
-        {state === 'filled' && !hot && <span aria-hidden className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-win text-night text-[10px] leading-[14px] font-sans">✓</span>}
+        {state === 'filled' && !hot && <svg aria-hidden viewBox="0 0 14 14" className="absolute top-0.5 right-0.5 w-3.5 h-3.5"><circle cx="7" cy="7" r="7" className="fill-win" /><path d="m4 7.2 2 2 4-4.4" className="stroke-night" strokeWidth="1.8" fill="none" /></svg>}
       </button>
     )
   }
