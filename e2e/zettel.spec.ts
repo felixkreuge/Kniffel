@@ -183,6 +183,15 @@ test('6er-Zettel: neue Felder, Tastenfeld, Filter, Tabelle, mehrere Zettel', asy
   await p.getByTestId('z-table').click()
   await expect(p.getByTestId('t-row-villa').locator('[data-state=struck]')).toHaveCount(1)
   for (const f of ['open', 'done', 'all']) { await p.getByTestId(`z-filter-${f}`).click(); await expect(p.getByTestId('t-bonus')).toBeVisible() }
+  // Der Filter gilt für jedes Feld einzeln: bisher nur Dreierpasch (Spieler 1) und Zwei Drillinge gestrichen (Oma)
+  const states = (c: string) => Promise.all([0, 1].map((i) => p.getByTestId(`t-${c}-${i}`).getAttribute('data-state')))
+  await p.getByTestId('z-filter-open').click()
+  expect([await states('threeKind'), await states('villa'), await states('chance')]).toEqual([['hidden', 'open'], ['open', 'hidden'], ['open', 'open']])
+  await p.getByTestId('z-filter-done').click()
+  await expect(p.locator('[data-testid^="t-row-"]')).toHaveCount(2)
+  expect([await states('threeKind'), await states('villa')]).toEqual([['filled', 'hidden'], ['hidden', 'struck']])
+  await p.getByTestId('z-filter-all').click()
+  await expect(p.locator('[data-testid^="t-row-"]')).toHaveCount(22)
   // In der Tabelle eintragen: Straßen 30/40/50, Full House 25, 6er-Kniffel 75, für beide Spieler
   let sum = 17
   for (const [c, v] of [['smallStraight', 30], ['largeStraight', 40], ['fullStraight', 50], ['fullHouse', 25], ['kniffel', 75]] as const) {

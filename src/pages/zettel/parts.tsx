@@ -49,8 +49,9 @@ export function ZettelTable({ z, turn, me, filter, flash, onTap, onPick, pots }:
   const k = kit(z.rules)
   const sums = z.players.map((p) => totals(p.scores, p.bonus, z.rules))
   const best = Math.max(...sums.map((s) => s.total))
-  // Zeile erledigt = alle Spieler haben das Feld ausgefüllt oder gestrichen
-  const show = (cs: Category[]) => cs.filter((c) => flash?.c === c || inFilter(filter, z.players.every((p) => p.scores[c] !== undefined)))
+  // Gefiltert wird jedes Feld einzeln; eine Zeile bleibt, solange sie bei mindestens einem Spieler passt
+  const fits = (p: Pick<ZPlayer, 'id' | 'scores'>, c: Category) => (flash?.c === c && flash.p === p.id) || inFilter(filter, p.scores[c] !== undefined)
+  const show = (cs: Category[]) => cs.filter((c) => z.players.some((p) => fits(p, c)))
   const [upper, ...lower] = groupsOf(z.rules)
   const nothing = !show(k.cats).length
   const cols = z.players.length + 1
@@ -58,6 +59,7 @@ export function ZettelTable({ z, turn, me, filter, flash, onTap, onPick, pots }:
   const stick = `sticky left-0 z-10 ${bg}`
 
   const cell = (p: Pick<ZPlayer, 'id' | 'name' | 'scores'>, i: number, c: Category, g: Group) => {
+    if (!fits(p, c)) return <span className="block h-12" data-testid={`t-${c}-${i}`} data-state="hidden" />
     const v = p.scores[c]
     const hot = flash?.c === c && flash.p === p.id
     const state = v === undefined ? 'open' : v === 0 ? 'struck' : 'filled'
@@ -107,7 +109,7 @@ export function ZettelTable({ z, turn, me, filter, flash, onTap, onPick, pots }:
             : <span className="text-base font-black">{s.upper}<span className="text-xs opacity-70">/{k.threshold}</span></span>)), 'bg-gold/15 text-gold', 't-bonus', 'top-16 bottom-0')}
           {lower.map(rows)}
           {z.rules.extraBonus && z.players.some((p) => p.bonus > 0) && band('Extra', sums.map((s) => (s.kniffelBonus ? `+${s.kniffelBonus}` : '–')), 'bg-gold/15 text-gold font-black', 't-extra')}
-          {nothing && <tr><td colSpan={cols} className="py-6 text-center text-muted font-sans">{filter === 'open' ? 'Nichts mehr offen 🎉' : 'Noch keine Zeile ist bei allen ausgefüllt'}</td></tr>}
+          {nothing && <tr><td colSpan={cols} className="py-6 text-center text-muted font-sans">{filter === 'open' ? 'Nichts mehr offen 🎉' : 'Noch nichts ausgefüllt'}</td></tr>}
         </tbody>
       </table>
     </div>
