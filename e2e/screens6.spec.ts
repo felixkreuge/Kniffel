@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { phone, register, uniq } from './helpers'
+import { phone, login, tester } from './helpers'
 const OUT = process.env.SHOTS
 test.skip(!OUT, 'nur für Screenshots')
 test('Schiffe Screens', async ({ browser }) => {
   test.setTimeout(200_000)
   const A = await phone(browser); const B = await phone(browser)
-  const nB = uniq('e2eT')
-  await register(A.page, uniq('e2eS')); await register(B.page, nB)
+  const nB = tester()
+  await login(A.page, tester()); await login(B.page, nB)
   await A.page.screenshot({ path: `${OUT}/s0-home.png`, fullPage: true })
   await A.page.getByTestId('saal-ships').click()
   await A.page.waitForTimeout(500)

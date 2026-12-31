@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test'
-import { phone, register, uniq } from './helpers'
+import { phone, login, tester } from './helpers'
 
 test('Stadt-Land-Fluss: 3 Runden zu zweit mit Stopp und Abstimmung', async ({ browser }) => {
   test.setTimeout(400_000)
   const A = await phone(browser); const B = await phone(browser)
-  const nA = uniq('e2eL'); const nB = uniq('e2eK')
-  await register(A.page, nA); await register(B.page, nB)
+  const nA = tester(); const nB = tester()
+  await login(A.page, nA); await login(B.page, nB)
   await A.page.getByTestId('saal-slf').click()
   await A.page.getByTestId('slf-rounds-3').click() // 3 Runden
   await A.page.getByTestId('match-search').fill(nB.slice(0, 6))

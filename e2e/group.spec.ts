@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { phone, playTurn, register, uniq } from './helpers'
+import { phone, playTurn, login, tester } from './helpers'
 
 test('Fenster lassen sich per ✕ und Wischen schließen', async ({ browser }) => {
   const A = await phone(browser)
-  await register(A.page, uniq('e2eF'))
+  await login(A.page, tester())
   await A.page.getByTestId('code-btn').click()
   await expect(A.page.getByRole('dialog')).toBeVisible()
   await A.page.getByTestId('sheet-close').click()
@@ -35,8 +35,8 @@ test('Fenster lassen sich per ✕ und Wischen schließen', async ({ browser }) =
 test('Dreierrunde per Code: Warteraum, Start, reihum, Aufgeben', async ({ browser }) => {
   test.setTimeout(300_000)
   const [A, B, C] = [await phone(browser), await phone(browser), await phone(browser)]
-  const names = [uniq('e2eG'), uniq('e2eH'), uniq('e2eI')]
-  await register(A.page, names[0]); await register(B.page, names[1]); await register(C.page, names[2])
+  const names = [tester(), tester(), tester()]
+  await login(A.page, names[0]); await login(B.page, names[1]); await login(C.page, names[2])
 
   await A.page.getByTestId('code-btn').click()
   await A.page.getByTestId('pick-kniffel').click()
@@ -84,8 +84,8 @@ test('Dreierrunde per Code: Warteraum, Start, reihum, Aufgeben', async ({ browse
 test('Chat: Nachricht ploppt beim anderen auf und verschwindet wieder', async ({ browser }) => {
   const A = await phone(browser)
   const B = await phone(browser)
-  const nameA = uniq('e2eJ'); const nameB = uniq('e2eK')
-  await register(A.page, nameA); await register(B.page, nameB)
+  const nameA = tester(); const nameB = tester()
+  await login(A.page, nameA); await login(B.page, nameB)
   await A.page.getByTestId('challenge-btn').click()
   await A.page.getByTestId('pick-kniffel').click()
   await A.page.getByTestId('duelmode-duel').click()

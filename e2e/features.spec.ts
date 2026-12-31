@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test'
-import { phone, playTurn, register, uniq } from './helpers'
+import { phone, playTurn, login, tester } from './helpers'
 
 test('Login, Kabine, Herausforderung, Aufgeben, Logout/Login', async ({ browser }) => {
   const A = await phone(browser)
   const B = await phone(browser)
-  const nameA = uniq('e2eC')
-  const nameB = uniq('e2eD')
-  await register(A.page, nameA)
-  await register(B.page, nameB)
+  const nameA = tester()
+  const nameB = tester()
+  await login(A.page, nameA)
+  await login(B.page, nameB)
 
   // Doppelter Name wird abgelehnt
   const C = await phone(browser)
@@ -85,7 +85,7 @@ test('Login, Kabine, Herausforderung, Aufgeben, Logout/Login', async ({ browser 
 
 test('Solo-Training und Bot-Spiel laufen', async ({ browser }) => {
   const A = await phone(browser)
-  await register(A.page, uniq('e2eE'))
+  await login(A.page, tester())
   await A.page.getByTestId('mode-solo').click()
   for (let i = 0; i < 3; i++) await playTurn(A.page, 3)
   await A.page.goto('/#/')

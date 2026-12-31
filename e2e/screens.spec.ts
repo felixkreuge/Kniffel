@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { phone, playTurn, register, uniq } from './helpers'
+import { phone, playTurn, login, tester } from './helpers'
 
 const OUT = process.env.SHOTS
 test.skip(!OUT, 'nur für Screenshots')
 
 test('Screenshots', async ({ browser }) => {
   const A = await phone(browser)
-  await register(A.page, uniq('e2eS'))
+  await login(A.page, tester())
   await A.page.screenshot({ path: `${OUT}/1-home.png` })
   await A.page.getByTestId('mode-solo').click()
   for (let i = 0; i < 5; i++) await playTurn(A.page, 2)

@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { phone, playTurn, register, uniq } from './helpers'
+import { phone, playTurn, login, tester } from './helpers'
 
 const OUT = process.env.SHOTS
 test.skip(!OUT, 'nur für Screenshots')
 
 test('Würfelschale & Becher-Animation', async ({ browser }) => {
   const A = await phone(browser)
-  await register(A.page, uniq('e2eA'))
+  await login(A.page, tester())
   await A.page.getByTestId('mode-solo').click()
   for (let i = 0; i < 3; i++) await playTurn(A.page, 1)
   await A.page.getByTestId('roll').click()

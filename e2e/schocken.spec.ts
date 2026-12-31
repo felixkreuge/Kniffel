@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test'
-import { phone, register, uniq } from './helpers'
+import { phone, login, tester } from './helpers'
 
 test('Schocken zu dritt (Kurzvariante) bis zum Ende', async ({ browser }) => {
   test.setTimeout(900_000)
   const [A, B, C] = [await phone(browser), await phone(browser), await phone(browser)]
-  const n = [uniq('e2eW'), uniq('e2eX'), uniq('e2eY')]
-  await register(A.page, n[0]); await register(B.page, n[1]); await register(C.page, n[2])
+  const n = [tester(), tester(), tester()]
+  await login(A.page, n[0]); await login(B.page, n[1]); await login(C.page, n[2])
   await A.page.getByTestId('saal-schocken').click()
   await A.page.getByText('Zwei Halbzeiten + Finale').click() // aus → Kurzvariante
   for (const x of [n[1], n[2]]) {

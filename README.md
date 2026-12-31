@@ -35,7 +35,7 @@ npm install
 npm run dev          # http://localhost:5173
 npm test             # Regel-Tests (Vitest)
 npm run test:sql     # Server-Logik gegen lokales Wegwerf-Postgres
-npm run e2e          # 2 Handys spielen ein komplettes Duell gegen das echte Supabase
+npm run e2e          # 2 Handys spielen ein komplettes Duell gegen das echte Supabase (nur Testaccounts e2eTest1–3)
 ```
 
 ## Datenbank

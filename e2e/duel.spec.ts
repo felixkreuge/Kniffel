@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test'
-import { phone, playTurn, register, uniq } from './helpers'
+import { phone, playTurn, login, tester } from './helpers'
 
 test('Zwei Handys spielen ein komplettes Live-Duell per Code', async ({ browser }) => {
   const A = await phone(browser)
   const B = await phone(browser)
-  const nameA = uniq('e2eA')
-  const nameB = uniq('e2eB')
-  await register(A.page, nameA)
-  await register(B.page, nameB)
+  const nameA = tester()
+  const nameB = tester()
+  await login(A.page, nameA)
+  await login(B.page, nameB)
 
   // A erstellt Spiel mit Code
   await A.page.getByTestId('code-btn').click()

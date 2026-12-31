@@ -70,6 +70,8 @@ $P -f supabase/tests/zettel_test.sql >/dev/null
 echo "✓ Regeln v2 und geteilte Zettel bestanden"
 $P -f supabase/tests/push_test.sql >/dev/null
 echo "✓ Push- und Freunde-Tests bestanden"
+$P -f supabase/tests/testaccounts_test.sql >/dev/null
+echo "✓ Testaccounts-Reset bestanden"
 $P -f supabase/tests/match_test.sql >/dev/null
 echo "✓ Spielesaal-Tests bestanden"
 $P -t -A -f supabase/tests/fundament_test.sql | sed -n '/^{/p' | sed 's/^/  Balancing: /'

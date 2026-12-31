@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test'
-import { phone, register, uniq } from './helpers'
+import { phone, login, tester } from './helpers'
 const OUT = process.env.SHOTS
 test.skip(!OUT, 'nur für Screenshots')
 test('Casino-Paket Screens', async ({ browser }) => {
   test.setTimeout(200_000)
   const A = await phone(browser)
-  await register(A.page, uniq('e2eS'))
+  await login(A.page, tester())
   const shot = (n: string) => A.page.screenshot({ path: `${OUT}/p-${n}.png` })
   await A.page.goto('/#/casino'); await A.page.waitForTimeout(900); await shot('1lobby')
   await A.page.goto('/#/casino/crash'); await A.page.getByRole('button', { name: '10×' }).click(); await A.page.getByTestId('spin').click(); await A.page.waitForTimeout(2600); await shot('2crash')

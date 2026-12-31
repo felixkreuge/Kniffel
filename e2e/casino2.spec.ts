@@ -1,12 +1,12 @@
 import { Page, expect, test } from '@playwright/test'
-import { phone, register, uniq } from './helpers'
+import { phone, login, tester } from './helpers'
 
 const coins = async (p: Page) => Number((await p.getByTestId('coins').first().textContent())!.replace(/\./g, ''))
 
 test('Neue Casino-Spiele: je eine Runde', async ({ browser }) => {
   test.setTimeout(300_000)
   const A = await phone(browser)
-  await register(A.page, uniq('e2eN'))
+  await login(A.page, tester())
   await A.page.getByTestId('nav-Casino').click()
   await expect(A.page.getByTestId('jackpot')).toContainText('JACKPOT')
 
@@ -91,8 +91,8 @@ test('Neue Casino-Spiele: je eine Runde', async ({ browser }) => {
 
 test('Coin-Duell zwischen zwei Handys', async ({ browser }) => {
   const A = await phone(browser); const B = await phone(browser)
-  const nA = uniq('e2eO'); const nB = uniq('e2eP')
-  await register(A.page, nA); await register(B.page, nB)
+  const nA = tester(); const nB = tester()
+  await login(A.page, nA); await login(B.page, nB)
   await A.page.goto('/#/casino/duel'); await B.page.goto('/#/casino/duel')
   await A.page.getByTestId('duel-search').fill(nB.slice(0, 6))
   await A.page.getByTestId(`duel-pick-${nB}`).click()
@@ -114,7 +114,7 @@ test('Coin-Duell zwischen zwei Handys', async ({ browser }) => {
 test('Bärenrennen: wetten und Rennen sehen', async ({ browser }) => {
   test.setTimeout(150_000)
   const A = await phone(browser); const B = await phone(browser)
-  await register(A.page, uniq('e2eQ')); await register(B.page, uniq('e2eR'))
+  await login(A.page, tester()); await login(B.page, tester())
   await A.page.goto('/#/casino/bears'); await B.page.goto('/#/casino/bears')
   await expect(A.page.getByTestId('race-countdown')).toBeVisible()
   // Bei weniger als 5 s Restzeit auf das nächste Rennen warten

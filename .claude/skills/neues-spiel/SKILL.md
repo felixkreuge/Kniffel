@@ -67,7 +67,8 @@ Lege dir eine Aufgabenliste an und arbeite sie ab.
    Ø Länge ausgeben; Ausreißer korrigieren.
 3. Playwright `e2e/<id>.spec.ts` (Vorlage `e2e/ships.spec.ts`, Helfer `e2e/helpers.ts`): 2 Handys live mit Einsatz,
    Nebenbei-Partie, gegen Bot, Pass & Play, danach Statistik-Tab zeigt die Partie. E2E läuft gegen das echte Supabase –
-   also erst **nach** dem Einspielen der Migration (Phase E Schritt 1). Schlägt E2E wegen fehlendem Netz/Zugang fehl,
+   also erst **nach** dem Einspielen der Migration (Phase E Schritt 1). Nur mit den drei festen
+   Testaccounts (`tester()` + `login()`), ein Worker, nicht während Leute spielen. Schlägt E2E wegen fehlendem Netz/Zugang fehl,
    im Bericht sagen, nicht verschweigen.
 4. Screenshots 390×844 (Lobby, Spiel, Großmoment, Ergebnis, Statistik) mit Playwright, deviceScaleFactor 2, ansehen und
    gegen `checkliste.md` §5 (Design) prüfen; Abweichungen beheben.

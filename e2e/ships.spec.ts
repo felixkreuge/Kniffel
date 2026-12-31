@@ -1,13 +1,13 @@
 import { Page, expect, test } from '@playwright/test'
-import { phone, register, uniq } from './helpers'
+import { phone, login, tester } from './helpers'
 
 const coins = async (p: Page) => Number((await p.getByTestId('coins').first().textContent())!.replace(/\./g, ''))
 
 test('Schiffe versenken: komplettes Live-Spiel mit Einsatz', async ({ browser }) => {
   test.setTimeout(600_000)
   const A = await phone(browser); const B = await phone(browser)
-  const nA = uniq('e2eS'); const nB = uniq('e2eT')
-  await register(A.page, nA); await register(B.page, nB)
+  const nA = tester(); const nB = tester()
+  await login(A.page, nA); await login(B.page, nB)
 
   // A lädt B direkt ein, 100 Coins Einsatz
   await A.page.getByTestId('saal-ships').click()
@@ -63,7 +63,7 @@ test('Schiffe versenken: komplettes Live-Spiel mit Einsatz', async ({ browser })
 
 test('Schiffe versenken per Code + Aufgeben', async ({ browser }) => {
   const A = await phone(browser); const B = await phone(browser)
-  await register(A.page, uniq('e2eU')); await register(B.page, uniq('e2eV'))
+  await login(A.page, tester()); await login(B.page, tester())
   await A.page.getByTestId('saal-ships').click()
   await A.page.getByTestId('match-code').click()
   const code = (await A.page.getByTestId('game-code').textContent())!.trim()

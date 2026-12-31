@@ -1,5 +1,5 @@
 import { Page, expect, test } from '@playwright/test'
-import { phone, register, uniq } from './helpers'
+import { phone, login, tester } from './helpers'
 
 const closeRules = async (p: Page) => {
   const sheet = p.getByTestId('rules-sheet')
@@ -9,8 +9,8 @@ const closeRules = async (p: Page) => {
 test('Fundament: Schiffe gegen Bot → Statistik → Shop-Design', async ({ browser }) => {
   test.setTimeout(400_000)
   const A = await phone(browser, { rules: true })
-  const name = uniq('e2eF')
-  await register(A.page, name)
+  const name = tester()
+  await login(A.page, name)
   await expect(A.page.getByTestId('saal-ships')).toBeVisible()
   if (await A.page.getByTestId('whats-new').isVisible()) await A.page.getByTestId('whats-new-close').click()
   await expect(A.page.getByTestId('whats-new')).toBeHidden()
@@ -57,7 +57,7 @@ test('Fundament: Schiffe gegen Bot → Statistik → Shop-Design', async ({ brow
 test('Pass & Play: Schocken an einem Handy bis zum Ende', async ({ browser }) => {
   test.setTimeout(300_000)
   const A = await phone(browser)
-  await register(A.page, uniq('e2eP'))
+  await login(A.page, tester())
   if (await A.page.getByTestId('whats-new').isVisible()) await A.page.getByTestId('whats-new-close').click()
   await A.page.getByTestId('saal-schocken').click()
   await A.page.getByTestId('saal-mode-local').click()
@@ -80,7 +80,7 @@ test('Pass & Play: Schocken an einem Handy bis zum Ende', async ({ browser }) =>
 
 test('Pass & Play: Schiffe mit Übergabe-Bildschirm', async ({ browser }) => {
   const A = await phone(browser)
-  await register(A.page, uniq('e2eQ'))
+  await login(A.page, tester())
   if (await A.page.getByTestId('whats-new').isVisible()) await A.page.getByTestId('whats-new-close').click()
   await A.page.getByTestId('saal-ships').click()
   await A.page.getByTestId('saal-mode-local').click()

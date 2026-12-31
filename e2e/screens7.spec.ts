@@ -1,11 +1,11 @@
 import { test } from '@playwright/test'
-import { phone, register, uniq } from './helpers'
+import { phone, login, tester } from './helpers'
 const OUT = process.env.SHOTS
 test.skip(!OUT, 'nur für Screenshots')
 test('Fundament-Screens', async ({ browser }) => {
   test.setTimeout(300_000)
   const A = await phone(browser)
-  await register(A.page, uniq('e2eW'))
+  await login(A.page, tester())
   await A.page.getByTestId('whats-new').scrollIntoViewIfNeeded()
   await A.page.screenshot({ path: `${OUT}/f0-news.png` })
   await A.page.getByTestId('whats-new-close').click()

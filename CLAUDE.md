@@ -16,6 +16,9 @@ Casino mit Spielgeld, Coins/XP/Level, Shop, Statistik. Sprache in App, Docs und 
   `supabase/tests/run.sh` spielt alle Migrationen zweimal ein.
 - Regeln, die im Client angezeigt werden, existieren doppelt (TS + SQL). Gleichheit über Vektor-Tests absichern (`src/lib/vectors.json`).
 - Coins/XP nur über `grant_reward` bzw. `match_finish`; kein Coin-Farming durch frühes Aufgeben (`state.progress`).
+- **Testen nur mit den drei festen Accounts `e2eTest1`, `e2eTest2`, `e2eTest3`.** Nie andere Accounts anlegen, auch nicht für Screenshots oder kurze
+  Versuche: immer `tester()` + `login()` aus `e2e/helpers.ts` (setzt den Account per `test_reset` zurück, Migration 0023). Es ist die echte Datenbank, auf der
+  auch gespielt wird: immer nur ein Testlauf mit einem Worker, keine Tests, wenn mehrere Leute online sind (`e2e/setup.ts` und `login` brechen dann ab).
 - **Reihenfolge beim Ausrollen:** Migration zuerst live einspielen (Supabase-Connector), **dann** pushen. Sonst ruft die
   veröffentlichte App Funktionen auf, die es noch nicht gibt.
 

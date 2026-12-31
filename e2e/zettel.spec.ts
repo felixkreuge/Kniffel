@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { Page } from '@playwright/test'
-import { phone, playTurn, register, uniq } from './helpers'
+import { phone, playTurn, login, tester } from './helpers'
 
 /** Nach jedem Eintrag bleibt der Zettel etwa 1 Sekunde stehen */
 const strike = async (p: Page, c: string) => { await p.getByTestId(`z-${c}`).dblclick(); await p.getByTestId('z-strike-yes').click() }
@@ -10,7 +10,7 @@ const ready = (p: Page) => expect(p.getByTestId('zettel')).toHaveAttribute('data
 
 test('Zettel: feste Punkte mit einem Tipp, Rest mit zwei, Stand übersteht Neuladen', async ({ browser }) => {
   const A = await phone(browser)
-  await register(A.page, uniq('e2eZ'))
+  await login(A.page, tester())
   await A.page.getByTestId('nav-Zettel').click()
   // Gast erst ohne Namen dazu, dann umbenennen; zweiter Name nur getippt, ohne „+ Gast“
   await A.page.getByTestId('zettel-add-guest').click()
@@ -39,7 +39,7 @@ test('Zettel: feste Punkte mit einem Tipp, Rest mit zwei, Stand übersteht Neula
 
 test('Herausfordern und Code: jedes Spiel wählbar, 6er gegen Bot startet mit 6 Würfeln', async ({ browser }) => {
   const A = await phone(browser)
-  await register(A.page, uniq('e2eY'))
+  await login(A.page, tester())
   await A.page.getByTestId('challenge-btn').click()
   for (const g of ['kniffel', 'ships', 'schocken', 'maumau', 'slf', 'zettel']) await expect(A.page.getByTestId(`pick-${g}`)).toBeVisible()
   await A.page.getByTestId('pick-maumau').click()
@@ -67,8 +67,8 @@ test('Herausfordern und Code: jedes Spiel wählbar, 6er gegen Bot startet mit 6 
 
 test('6er-Kniffel online: Herausfordern, würfeln, eintragen', async ({ browser }) => {
   const [A, B] = [await phone(browser), await phone(browser)]
-  const [nA, nB] = [uniq('e2eX'), uniq('e2eW')]
-  await register(A.page, nA); await register(B.page, nB)
+  const [nA, nB] = [tester(), tester()]
+  await login(A.page, nA); await login(B.page, nB)
   await A.page.getByTestId('challenge-btn').click()
   await A.page.getByTestId('pick-kniffel6').click()
   await A.page.getByTestId('duelmode-duel').click()
@@ -92,8 +92,8 @@ test('6er-Kniffel online: Herausfordern, würfeln, eintragen', async ({ browser 
 
 test('Zettel mit Account: abschicken, Mitspieler bestätigt, zählt in der Statistik', async ({ browser }) => {
   const [A, B] = [await phone(browser), await phone(browser)]
-  const [nA, nB] = [uniq('e2eV'), uniq('e2eU')]
-  await register(A.page, nA); await register(B.page, nB)
+  const [nA, nB] = [tester(), tester()]
+  await login(A.page, nA); await login(B.page, nB)
   await A.page.getByTestId('nav-Zettel').click()
   await A.page.getByTestId('zettel-search').fill(nB)
   await A.page.getByTestId(`zettel-pick-${nB}`).click()
@@ -122,7 +122,7 @@ test('Zettel mit Account: abschicken, Mitspieler bestätigt, zählt in der Stati
 test('6er-Zettel: neue Felder, Tastenfeld, Filter, Tabelle, mehrere Zettel', async ({ browser }) => {
   const A = await phone(browser)
   const p = A.page
-  await register(p, uniq('e2eT'))
+  await login(p, tester())
   await p.getByTestId('nav-Profil').click()
   for (const q of ['upper', 'lower']) await expect(p.getByTestId(`zettel-input-${q}-buttons`)).toHaveAttribute('aria-pressed', 'true')
   await p.getByTestId('zettel-input-lower-keypad').click()
@@ -236,8 +236,8 @@ test('6er-Zettel: neue Felder, Tastenfeld, Filter, Tabelle, mehrere Zettel', asy
 
 test('Geteilter Zettel: beide sehen denselben Stand, offline geht nichts verloren', async ({ browser }) => {
   const [A, B] = [await phone(browser), await phone(browser)]
-  const [nA, nB] = [uniq('e2eS'), uniq('e2eR')]
-  await register(A.page, nA); await register(B.page, nB)
+  const [nA, nB] = [tester(), tester()]
+  await login(A.page, nA); await login(B.page, nB)
   await A.page.getByTestId('challenge-btn').click()
   await A.page.getByTestId('pick-zettel').click()
   await A.page.getByTestId('zettel-search').fill(nB)
@@ -280,8 +280,8 @@ test('Geteilter Zettel: beide sehen denselben Stand, offline geht nichts verlore
 
 test('Laufender Zettel: Kumpel aus der Freundesliste übernimmt den Gast', async ({ browser }) => {
   const [A, B] = [await phone(browser), await phone(browser)]
-  const [nA, nB] = [uniq('e2eP'), uniq('e2eO')]
-  await register(A.page, nA); await register(B.page, nB)
+  const [nA, nB] = [tester(), tester()]
+  await login(A.page, nA); await login(B.page, nB)
   await A.page.getByTestId('friends-open').click()
   await A.page.getByTestId('friend-search').fill(nB)
   await A.page.getByTestId(`add-${nB}`).click()
@@ -311,8 +311,8 @@ test('Laufender Zettel: Kumpel aus der Freundesliste übernimmt den Gast', async
 
 test('Alter 6er-Zettel: umrechnen auf die neuen Punkte, auch geteilt', async ({ browser }) => {
   const [A, B] = [await phone(browser), await phone(browser)]
-  const [nA, nB] = [uniq('e2eN'), uniq('e2eM')]
-  await register(A.page, nA); await register(B.page, nB)
+  const [nA, nB] = [tester(), tester()]
+  await login(A.page, nA); await login(B.page, nB)
   const id = crypto.randomUUID()
   const uid = (p: Page) => p.evaluate(() => JSON.parse(localStorage.getItem('kniffel-auth')!).user.id as string)
   const [a, b] = [await uid(A.page), await uid(B.page)]
@@ -334,7 +334,7 @@ test('Alter 6er-Zettel: umrechnen auf die neuen Punkte, auch geteilt', async ({ 
 
 test('Eingabe oben/unten getrennt, Punktestand geheim bis zum Schluss', async ({ browser }) => {
   const { page: p, errors } = await phone(browser)
-  await register(p, uniq('e2eL'))
+  await login(p, tester())
   await p.evaluate(() => { const id = JSON.parse(localStorage.getItem('kniffel-auth')!).user.id
     const low = { threeKind: 17, fourKind: 0, fullHouse: 25, smallStraight: 30, largeStraight: 40, kniffel: 0 }
     const pl = (pid: string, name: string, x: object) => ({ id: pid, name, guest: pid !== id, bonus: 0, scores: { twos: 6, threes: 9, fours: 12, fives: 15, sixes: 18, ...low, ...x } })

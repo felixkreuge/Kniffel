@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test'
-import { phone, register, uniq } from './helpers'
+import { phone, login, tester } from './helpers'
 const OUT = process.env.SHOTS
 test.skip(!OUT, 'nur für Screenshots')
 test('Glücksrad 2.0', async ({ browser }) => {
   test.setTimeout(240_000)
   const A = await phone(browser)
-  await register(A.page, uniq('e2eS'))
+  await login(A.page, tester())
   await A.page.goto('/#/casino/wheel')
   await A.page.waitForTimeout(600)
   await A.page.screenshot({ path: `${OUT}/w1.png` })

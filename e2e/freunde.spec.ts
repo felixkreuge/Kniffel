@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { phone, register, uniq } from './helpers'
+import { phone, login, tester } from './helpers'
 
 const shot = async (p: import('@playwright/test').Page, n: string) => { if (process.env.SHOT) { await p.waitForTimeout(700); await p.screenshot({ path: `${process.env.SHOT}/${n}.png` }) } }
 
 test('Kumpels: anfragen, annehmen, online sehen, mit einem Tipp herausfordern', async ({ browser }) => {
   const [A, B] = [await phone(browser), await phone(browser)]
-  const [nA, nB] = [uniq('e2eF'), uniq('e2eG')]
-  await register(A.page, nA); await register(B.page, nB)
+  const [nA, nB] = [tester(), tester()]
+  await login(A.page, nA); await login(B.page, nB)
   await A.page.getByTestId('friends-open').click()
   await A.page.getByTestId('friend-search').fill(nB)
   await A.page.getByTestId(`add-${nB}`).click()
@@ -63,7 +63,7 @@ test('Push: anschalten, Nachricht anzeigen, Antippen öffnet das Spiel, ausschal
     }
     PushManager.prototype.getSubscription = async () => (w.__sub ?? null) as PushSubscription | null
   })
-  await register(A.page, uniq('e2eP'))
+  await login(A.page, tester())
   await shot(A.page, 'pushkarte')
   await A.page.getByTestId('push-on').click()
   await expect(A.page.getByText('ich sag dir Bescheid')).toBeVisible()

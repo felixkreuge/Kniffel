@@ -1,6 +1,21 @@
-import { Browser, Page, expect } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { Browser, Page, expect, test } from '@playwright/test'
 
-export const uniq = (p: string) => `${p}${Date.now().toString(36).slice(-5)}${Math.floor(Math.random() * 100)}`
+const cfg = readFileSync('src/config.ts', 'utf8')
+const API = cfg.match(/'(https:[^']+supabase\.co)'/)![1]
+const KEY = cfg.match(/'(sb_publishable_[^']+)'/)![1]
+const DOMAIN = cfg.match(/USER_DOMAIN = '([^']+)'/)![1]
+
+// Getestet wird gegen die echte Datenbank, und zwar IMMER nur mit diesen drei Accounts. Nie neue anlegen.
+const ACCOUNTS = ['e2eTest1', 'e2eTest2', 'e2eTest3'] as const
+let used = { test: '', n: 0 }
+/** Nächster fester Testaccount in diesem Test (höchstens drei) */
+export function tester(): string {
+  const id = `${test.info().testId}-${test.info().retry}-${test.info().repeatEachIndex}`
+  if (used.test !== id) used = { test: id, n: 0 }
+  if (used.n >= ACCOUNTS.length) throw new Error('Es gibt nur drei Testaccounts')
+  return ACCOUNTS[used.n++]
+}
 
 export async function phone(browser: Browser, opts: { rules?: boolean } = {}) {
   const ctx = await browser.newContext({ ...(await import('@playwright/test')).devices['iPhone 13'], baseURL: 'http://localhost:4173' })
@@ -12,12 +27,23 @@ export async function phone(browser: Browser, opts: { rules?: boolean } = {}) {
   return { ctx, page, errors }
 }
 
-export async function register(page: Page, name: string, pw = 'geheim1') {
+/** Testaccount auf Anfang setzen (Migration 0023) und einloggen */
+export async function login(page: Page, name: string, pw = 'geheim1') {
+  if (!(ACCOUNTS as readonly string[]).includes(name)) throw new Error(`${name} ist kein Testaccount`)
   await page.goto('/#/login')
-  await page.getByRole('button', { name: 'Neu hier' }).click()
-  await page.getByLabel('Benutzername').fill(name)
-  await page.getByLabel(/Passwort/).fill(pw)
-  await page.getByRole('button', { name: 'Account erstellen' }).click()
+  const real = await page.evaluate(async ({ api, key, email, pw }) => {
+    const post = async (path: string, body: object, token = key) => {
+      const r = await fetch(`${api}${path}`, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${token}` } })
+      if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text()}`)
+      return r.json()
+    }
+    const session = await post('/auth/v1/token?grant_type=password', { email, password: pw })
+    const real = await post('/rest/v1/rpc/test_reset', {}, session.access_token) as number
+    localStorage.setItem('kniffel-auth', JSON.stringify(session))
+    return real
+  }, { api: API, key: KEY, email: `${name.toLowerCase()}@${DOMAIN}`, pw })
+  if (real > 2) throw new Error(`Gerade sind ${real} echte Leute in der App. Tests erst später, sonst wird es für sie langsam.`)
+  await page.reload()
   await expect(page.getByTestId('level-card')).toContainText(name)
 }
 

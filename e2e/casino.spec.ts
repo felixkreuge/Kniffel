@@ -1,11 +1,11 @@
 import { Page, expect, test } from '@playwright/test'
-import { phone, register, uniq } from './helpers'
+import { phone, login, tester } from './helpers'
 
 const coins = async (p: Page) => Number((await p.getByTestId('coins').first().textContent())!.replace(/\./g, ''))
 
 test('Casino: Tagesrad, Slots, Roulette, Glücksrad, Über/Unter, Münzwurf', async ({ browser }) => {
   const A = await phone(browser)
-  await register(A.page, uniq('e2eK'))
+  await login(A.page, tester())
   await A.page.getByTestId('nav-Casino').click()
   expect(await coins(A.page)).toBe(500)
 

@@ -1,14 +1,14 @@
 import { expect, test } from '@playwright/test'
-import { phone, playTurn, register, uniq } from './helpers'
+import { phone, playTurn, login, tester } from './helpers'
 
 test('Unabhängiges Duell: jeder spielt für sich, Auflösung am Ende', async ({ browser }) => {
   test.setTimeout(400_000)
   const A = await phone(browser)
   const B = await phone(browser)
-  const nameA = uniq('e2eU')
-  const nameB = uniq('e2eV')
-  await register(A.page, nameA)
-  await register(B.page, nameB)
+  const nameA = tester()
+  const nameB = tester()
+  await login(A.page, nameA)
+  await login(B.page, nameB)
 
   // A fordert B unabhängig heraus und spielt sofort alles durch
   await A.page.getByTestId('challenge-btn').click()
@@ -41,10 +41,10 @@ test('Unabhängiges Duell: jeder spielt für sich, Auflösung am Ende', async ({
 test('Live-Duell übersteht ein Funkloch', async ({ browser }) => {
   const A = await phone(browser)
   const B = await phone(browser)
-  const nameA = uniq('e2eW')
-  const nameB = uniq('e2eX')
-  await register(A.page, nameA)
-  await register(B.page, nameB)
+  const nameA = tester()
+  const nameB = tester()
+  await login(A.page, nameA)
+  await login(B.page, nameB)
   await A.page.getByTestId('challenge-btn').click()
   await A.page.getByTestId('pick-kniffel').click()
   await A.page.getByTestId('duelmode-duel').click()
