@@ -46,8 +46,7 @@ test('Login, Kabine, Herausforderung, Aufgeben, Logout/Login', async ({ browser 
 
   // A fordert B direkt heraus → B bekommt Live-Benachrichtigung
   await A.page.goto('/#/')
-  await A.page.getByTestId('challenge-btn').click()
-  await A.page.getByTestId('pick-kniffel').click()
+  await A.page.getByTestId('saal-kniffel').click()
   await A.page.getByTestId('search-user').fill(nameB.slice(0, 6))
   await A.page.getByTestId(`challenge-${nameB}`).click()
   await A.page.getByTestId('challenge-go').click()
@@ -75,21 +74,25 @@ test('Login, Kabine, Herausforderung, Aufgeben, Logout/Login', async ({ browser 
   await A.page.getByLabel('Benutzername').fill(nameA.toUpperCase())
   await A.page.getByLabel(/Passwort/).fill('geheim1')
   await A.page.getByRole('button', { name: 'Los geht’s' }).click()
-  await expect(A.page.getByText('Mehr Modi')).toBeVisible()
+  await expect(A.page.getByTestId('friends-bar')).toBeVisible()
 
   // Session bleibt nach Reload
   await A.page.reload()
-  await expect(A.page.getByText('Mehr Modi')).toBeVisible()
+  await expect(A.page.getByTestId('friends-bar')).toBeVisible()
   expect([...A.errors, ...B.errors, ...C.errors]).toEqual([])
 })
 
 test('Solo-Training und Bot-Spiel laufen', async ({ browser }) => {
   const A = await phone(browser)
   await login(A.page, tester())
-  await A.page.getByTestId('mode-solo').click()
+  await A.page.getByTestId('saal-kniffel').click()
+  await A.page.getByTestId('duelmode-solo').click()
+  await A.page.getByTestId('kniffel-start').click()
   for (let i = 0; i < 3; i++) await playTurn(A.page, 3)
   await A.page.goto('/#/')
-  await A.page.getByTestId('mode-bot').click()
+  await A.page.getByTestId('saal-kniffel').click()
+  await A.page.getByTestId('duelmode-bot').click()
+  await A.page.getByTestId('kniffel-start').click()
   await playTurn(A.page, 2)
   // Bot zieht selbst und gibt den Zug zurück
   await expect(A.page.getByTestId('table')).toHaveAttribute('data-turn', '0')

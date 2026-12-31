@@ -221,7 +221,7 @@ function Lobby({ m, players, me, online, onStart, onLeave }: { m: Match; players
   const toast = useToast()
   const info = GAMES[m.game]
   const url = `${location.origin}${location.pathname}#/join/${m.code}`
-  const text = `${info.icon} ${info.name}! Komm rein: ${url} (Code ${m.code})`
+  const text = `${info.icon} ${info.name}! Komm rein: ${url}`
   const host = m.created_by === me
   const share = async () => {
     try { if (navigator.share) await navigator.share({ title: info.name, text }); else { await navigator.clipboard.writeText(text); toast('Link kopiert 📋', 'good') } } catch { /* abgebrochen */ }
@@ -231,10 +231,6 @@ function Lobby({ m, players, me, online, onStart, onLeave }: { m: Match; players
       <TopBar back="/" title={`${info.name} · ${players.length}/${m.max_players}`} />
       <div className="flex-1 flex flex-col items-center px-6 gap-4 text-center pb-safe">
         <div className="text-6xl mt-2">{info.icon}</div>
-        <div>
-          <div className="text-sm text-muted font-semibold">Spielcode</div>
-          <div className="font-mono font-black text-6xl tracking-[.15em] text-glow" data-testid="game-code">{m.code}</div>
-        </div>
         {m.stake > 0 && <div className="flex items-center gap-1 text-sm font-bold text-gold"><CoinIcon size={16} /> Einsatz {fmt(m.stake)} pro Spieler · Pott {fmt(m.pot)}</div>}
         <div className="w-full glass rounded-2xl p-3 flex flex-col gap-1.5" data-testid="lobby">
           {Array.from({ length: m.max_players }, (_, i) => players[i]).map((p, i) => (
@@ -249,14 +245,14 @@ function Lobby({ m, players, me, online, onStart, onLeave }: { m: Match; players
             </div>
           ))}
         </div>
-        <p className="text-muted text-sm">{host ? 'Teil den Code. Bei vollem Tisch geht’s automatisch los – oder du startest früher.' : 'Warte, bis der Gastgeber startet …'}</p>
+        <p className="text-muted text-sm">{host ? 'Schick den Link rum. Bei vollem Tisch geht’s automatisch los – oder du startest früher.' : 'Warte, bis der Gastgeber startet …'}</p>
         <div className="w-full flex flex-col gap-2">
           {host && m.max_players > 2 && (
             <motion.button whileTap={{ scale: 0.97 }} disabled={players.length < 2} onClick={onStart} data-testid="start-game" className="h-14 rounded-2xl btn-gold font-black text-lg disabled:opacity-40">
               {players.length < 2 ? 'Warte auf Mitspieler …' : `Jetzt starten (${players.length} Spieler)`}
             </motion.button>
           )}
-          <motion.button whileTap={{ scale: 0.97 }} onClick={share} className="h-14 rounded-2xl btn-white font-black text-lg">Link teilen</motion.button>
+          <motion.button whileTap={{ scale: 0.97 }} onClick={share} data-testid="share-link" data-code={m.code} className="h-14 rounded-2xl btn-white font-black text-lg">Link teilen</motion.button>
           <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" className="h-14 rounded-2xl bg-[#25d366] text-[#053d1c] font-black text-lg grid place-items-center">Per WhatsApp schicken</a>
           <button onClick={onLeave} className="h-12 text-muted font-semibold">{host ? 'Abbrechen' : 'Verlassen'}</button>
         </div>

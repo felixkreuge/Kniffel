@@ -87,14 +87,13 @@ test('Schiffe versenken: komplettes Live-Spiel mit Einsatz', async ({ browser })
   expect([...A.errors, ...B.errors]).toEqual([])
 })
 
-test('Schiffe versenken per Code + Aufgeben', async ({ browser }) => {
+test('Schiffe versenken per Link + Aufgeben', async ({ browser }) => {
   const A = await phone(browser); const B = await phone(browser)
   await login(A.page, tester()); await login(B.page, tester())
   await A.page.getByTestId('saal-ships').click()
   await A.page.getByTestId('match-code').click()
-  const code = (await A.page.getByTestId('game-code').textContent())!.trim()
-  await B.page.getByTestId('code-input').fill(code)
-  await B.page.getByTestId('join-btn').click()
+  const code = (await A.page.getByTestId('share-link').getAttribute('data-code'))!
+  await B.page.goto(`/#/join/${code}`)
   await expect(B.page.getByTestId('ships-ready')).toBeVisible({ timeout: 15_000 })
   await expect(A.page.getByTestId('ships-ready')).toBeVisible({ timeout: 15_000 })
   await B.page.getByTestId('menu').click()

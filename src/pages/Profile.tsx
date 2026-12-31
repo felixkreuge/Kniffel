@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { FormEvent, useState } from 'react'
+import { errText } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { Page, Toggle, TopBar, useToast } from '../components/ui'
 import { setSoundOn, soundOn, fx } from '../lib/fx'
@@ -19,10 +20,7 @@ export function ProfilePage() {
       <div className="px-4 flex flex-col gap-4">
         <div className="glass rounded-3xl p-5 flex items-center gap-4">
           <Cup id={profile!.cup} size={56} />
-          <div>
-            <div className="text-2xl font-black">{profile!.display_name}</div>
-            <div className="text-sm text-muted">@{profile!.username}</div>
-          </div>
+          <NameEdit />
         </div>
         <div className="glass rounded-2xl px-4 divide-y divide-white/10">
           <PushSettings />
@@ -51,5 +49,38 @@ export function ProfilePage() {
         <button onClick={signOut} data-testid="logout" className="h-12 rounded-2xl border border-white/20 font-bold">Ausloggen</button>
       </div>
     </Page>
+  )
+}
+
+function NameEdit() {
+  const { profile, rename } = useAuth()
+  const toast = useToast()
+  const [name, setName] = useState<string | null>(null) // null = nicht am Ändern
+  const [busy, setBusy] = useState(false)
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    if (busy || name === null) return
+    setBusy(true)
+    try { await rename(name); setName(null); toast('Name geändert ✓', 'good') } catch (err) { toast(errText(err), 'error') } finally { setBusy(false) }
+  }
+  if (name === null) return (
+    <>
+      <div className="flex-1 min-w-0">
+        <div className="text-2xl font-black truncate" data-testid="my-name">{profile!.display_name}</div>
+        <div className="text-sm text-muted truncate">Login: {profile!.username}</div>
+      </div>
+      <button type="button" onClick={() => setName(profile!.display_name)} data-testid="name-edit" aria-label="Name ändern" className="w-12 h-12 shrink-0 rounded-xl bg-white/10 text-xl">✏️</button>
+    </>
+  )
+  return (
+    <form onSubmit={save} className="flex-1 min-w-0 flex flex-col gap-2">
+      <input value={name} onChange={(e) => setName(e.target.value)} maxLength={20} autoFocus autoComplete="off" aria-label="Neuer Name" data-testid="name-input"
+        className="w-full h-12 rounded-xl bg-white/10 px-3 text-lg font-bold outline-none focus:ring-2 ring-cyan" />
+      <div className="text-xs text-muted">So sehen dich die anderen. Zum Einloggen nimmst du weiter „{profile!.username}“.</div>
+      <div className="flex gap-2">
+        <button type="button" onClick={() => setName(null)} className="flex-1 h-12 rounded-xl bg-white/10 font-bold">Abbrechen</button>
+        <button disabled={busy || name.trim().length < 3} data-testid="name-save" className="flex-1 h-12 rounded-xl btn-primary font-black disabled:opacity-40">Speichern</button>
+      </div>
+    </form>
   )
 }

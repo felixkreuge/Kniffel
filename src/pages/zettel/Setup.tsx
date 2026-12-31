@@ -5,8 +5,7 @@ import { useAuth } from '../../lib/auth'
 import { supabase } from '../../lib/supabase'
 import { Page, Toggle, TopBar } from '../../components/ui'
 import { ZPlayer, Zettel, newZettel } from '../../lib/zettel'
-import type { Profile } from '../../lib/types'
-import { loadMates } from '../../lib/friends'
+import { findPlayers, loadMates } from '../../lib/friends'
 
 type Seat = Pick<ZPlayer, 'id' | 'name' | 'guest'>
 
@@ -32,8 +31,7 @@ export function Setup({ onStart, back }: { onStart: (z: Zettel) => void; back?: 
   useEffect(() => {
     if (q.trim().length < 2) { setFound([]); return }
     const t = setTimeout(async () => {
-      const { data } = await supabase.from('profiles').select('*').ilike('username', `%${q.trim().toLowerCase()}%`).eq('is_bot', false).neq('id', me).limit(6)
-      setFound(((data as Profile[]) ?? []).map((p) => ({ id: p.id, name: p.display_name, guest: false })))
+      setFound((await findPlayers(q, me, 6)).map((p) => ({ ...p, guest: false })))
     }, 250)
     return () => clearTimeout(t)
   }, [q, me])

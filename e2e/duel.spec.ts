@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { phone, playTurn, login, tester } from './helpers'
 
-test('Zwei Handys spielen ein komplettes Live-Duell per Code', async ({ browser }) => {
+test('Zwei Handys spielen ein komplettes Live-Duell per Link', async ({ browser }) => {
   const A = await phone(browser)
   const B = await phone(browser)
   const nameA = tester()
@@ -9,16 +9,14 @@ test('Zwei Handys spielen ein komplettes Live-Duell per Code', async ({ browser 
   await login(A.page, nameA)
   await login(B.page, nameB)
 
-  // A erstellt Spiel mit Code
-  await A.page.getByTestId('code-btn').click()
-  await A.page.getByTestId('pick-kniffel').click()
+  // A erstellt Spiel mit Link
+  await A.page.getByTestId('saal-kniffel').click()
   await A.page.getByTestId('create-duel').click()
-  const code = (await A.page.getByTestId('game-code').textContent())!.trim()
+  const code = (await A.page.getByTestId('share-link').getAttribute('data-code'))!
   expect(code).toMatch(/^[A-Z0-9]{4}$/)
 
-  // B tritt per Code bei
-  await B.page.getByTestId('code-input').fill(code.toLowerCase())
-  await B.page.getByTestId('join-btn').click()
+  // B öffnet den Link
+  await B.page.goto(`/#/join/${code.toLowerCase()}`)
   await expect(B.page.getByTestId('roll')).toBeVisible()
   // A wechselt live vom Warteraum ins Spiel
   await expect(A.page.getByTestId('roll')).toBeVisible()

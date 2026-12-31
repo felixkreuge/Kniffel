@@ -17,6 +17,8 @@ interface AuthCtx {
   signUp: (u: string, p: string) => Promise<void>
   signOut: () => Promise<void>
   updateProfile: (patch: Partial<Pick<Profile, 'cup' | 'dice' | 'background' | 'gear'>>) => Promise<void>
+  /** Anzeigename ändern, der Login-Name bleibt */
+  rename: (name: string) => Promise<void>
   /** Lokal ändern (z. B. Coins nach Casino-Spiel) */
   patchLocal: (patch: Partial<Profile>) => void
   refreshProfile: () => Promise<void>
@@ -82,6 +84,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) { setProfile(before); throw error }
     setProfile(data as Profile)
   }
+  const rename = async (name: string) => {
+    const { data, error } = await supabase.rpc('set_display_name', { p_name: name })
+    if (error) throw error
+    setProfile((p) => (p ? { ...p, display_name: data as string } : p))
+  }
   const coinHold = useRef(false)
   const holdCoins = useCallback((on: boolean) => { coinHold.current = on }, [])
   const patchLocal = useCallback((patch: Partial<Profile>) => setProfile((p) => (p ? { ...p, ...patch } : p)), [])
@@ -105,6 +112,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [uid, loadProfile])
 
   return (
-    <Ctx.Provider value={{ session, profile, loading, signIn, signUp, signOut, updateProfile, patchLocal, refreshProfile, holdCoins }}>{children}</Ctx.Provider>
+    <Ctx.Provider value={{ session, profile, loading, signIn, signUp, signOut, updateProfile, rename, patchLocal, refreshProfile, holdCoins }}>{children}</Ctx.Provider>
   )
 }

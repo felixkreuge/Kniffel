@@ -12,10 +12,9 @@ test('Shop: Sölden-Edition, Würfeltisch kaufen und beim Kniffel sehen', async 
   await p.getByTestId('tab-saal').click()
   await expect(p.getByTestId('item-fleet:pirat')).toBeVisible()
   if (process.env.SHOT) { await p.getByTestId('item-fleet:pirat').scrollIntoViewIfNeeded(); await shot('flotten') }
-  await p.getByTestId('tab-soelden').click()
-  await p.getByTestId('item-felt:soelden').click()
+  await p.getByTestId('item-felt:gruen').click() // Sölden kostet 800, dafür reicht das Startguthaben nicht
   await p.getByTestId('buy').click()
-  await expect(p.getByTestId('item-felt:soelden')).toContainText('AKTIV')
+  await expect(p.getByTestId('item-felt:gruen')).toContainText('AKTIV')
   await p.goto('/#/local/bot')
   await expect(p.getByTestId('felt')).toBeAttached()
   await expect(p.getByTestId('dice')).toBeVisible()

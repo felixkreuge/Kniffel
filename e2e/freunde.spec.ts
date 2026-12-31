@@ -26,11 +26,12 @@ test('Kumpels: anfragen, annehmen, online sehen, mit einem Tipp herausfordern', 
   await expect(A.page.getByTestId('challenge-go')).toContainText(`Los gegen ${nB}`)
   await A.page.getByTestId('challenge-go').click()
   await expect(A.page.getByTestId('table')).toBeVisible()
-  // Laufendes Spiel steht bei B ganz oben, über „Herausfordern“
+  // Laufendes Spiel steht bei B ganz oben, Kumpels ganz unten
   await B.page.getByTestId('sheet-close').click()
   const run = B.page.getByTestId('running')
   await expect(run).toContainText(`Live vs ${nA}`)
-  expect((await run.boundingBox())!.y).toBeLessThan((await B.page.getByTestId('challenge-btn').boundingBox())!.y)
+  expect((await run.boundingBox())!.y).toBeLessThan((await B.page.getByTestId('saal-kniffel').boundingBox())!.y)
+  expect((await B.page.getByTestId('friends-bar').boundingBox())!.y).toBeGreaterThan((await B.page.getByTestId('saal-slf').boundingBox())!.y)
   await B.page.evaluate(() => window.scrollTo(0, 0))
   await shot(B.page, 'start')
   // A legt das Handy weg → offline

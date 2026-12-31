@@ -44,3 +44,11 @@ export function seenText(f: Friend): string {
   const d = Math.round(min / 1440)
   return d === 1 ? 'gestern' : `vor ${d} Tagen`
 }
+
+/** Spieler suchen: nach Anzeigename oder Login-Name */
+export async function findPlayers(q: string, me: string, max = 8): Promise<Mate[]> {
+  const t = q.replace(/["\\%*]/g, '').trim()
+  if (t.length < 2) return []
+  const { data } = await supabase.from('profiles').select('id, display_name').or(`display_name.ilike."%${t}%",username.ilike."%${t}%"`).eq('is_bot', false).neq('id', me).limit(max)
+  return ((data ?? []) as { id: string; display_name: string }[]).map((p) => ({ id: p.id, name: p.display_name }))
+}

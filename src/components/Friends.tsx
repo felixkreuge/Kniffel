@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { errText, supabase } from '../lib/supabase'
-import { Friend, Mate, lastOpponents, seenText } from '../lib/friends'
+import { Friend, Mate, findPlayers, lastOpponents, seenText } from '../lib/friends'
 import { Sheet, useToast } from './ui'
 
 const GRAD = ['from-hertha-light to-hertha', 'from-[#ff4d6d] to-[#a4133c]', 'from-[#ffc83d] to-[#c77d00]', 'from-[#39ff88] to-[#0a8f45]', 'from-[#b07cff] to-[#4a1fa0]']
@@ -68,8 +68,7 @@ export function FriendsSheet({ open, me, rows, reload, onClose, onPick }: { open
   useEffect(() => {
     if (q.trim().length < 2) { setFound([]); return }
     const t = setTimeout(async () => {
-      const { data } = await supabase.from('profiles').select('id, display_name').ilike('username', `%${q.trim().toLowerCase()}%`).eq('is_bot', false).neq('id', me).limit(8)
-      setFound(((data ?? []) as { id: string; display_name: string }[]).map((p) => ({ id: p.id, name: p.display_name })))
+      setFound(await findPlayers(q, me, 8))
     }, 250)
     return () => clearTimeout(t)
   }, [q, me])
@@ -116,7 +115,7 @@ export function FriendsSheet({ open, me, rows, reload, onClose, onPick }: { open
         )}
 
         <div className="flex flex-col gap-2">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Benutzername suchen…" autoCapitalize="none" data-testid="friend-search"
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name suchen…" autoCapitalize="none" data-testid="friend-search"
             className="h-12 rounded-xl bg-white/10 px-3 font-semibold outline-none focus:ring-2 ring-cyan" />
           {!searching && offers.length > 0 && <div className="text-xs font-bold text-muted px-1">Schon zusammen gezockt</div>}
           {offers.map((f) => (

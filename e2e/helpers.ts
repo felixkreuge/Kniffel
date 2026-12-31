@@ -31,7 +31,7 @@ export async function phone(browser: Browser, opts: { rules?: boolean } = {}) {
 export async function login(page: Page, name: string, pw = 'geheim1') {
   if (!(ACCOUNTS as readonly string[]).includes(name)) throw new Error(`${name} ist kein Testaccount`)
   await page.goto('/#/login')
-  const real = await page.evaluate(async ({ api, key, email, pw }) => {
+  const real = await page.evaluate(async ({ api, key, email, pw, name }) => {
     const post = async (path: string, body: object, token = key) => {
       const r = await fetch(`${api}${path}`, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${token}` } })
       if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text()}`)
@@ -39,9 +39,10 @@ export async function login(page: Page, name: string, pw = 'geheim1') {
     }
     const session = await post('/auth/v1/token?grant_type=password', { email, password: pw })
     const real = await post('/rest/v1/rpc/test_reset', {}, session.access_token) as number
+    await post('/rest/v1/rpc/set_display_name', { p_name: name }, session.access_token)
     localStorage.setItem('kniffel-auth', JSON.stringify(session))
     return real
-  }, { api: API, key: KEY, email: `${name.toLowerCase()}@${DOMAIN}`, pw })
+  }, { api: API, key: KEY, email: `${name.toLowerCase()}@${DOMAIN}`, pw, name })
   if (real > 2) throw new Error(`Gerade sind ${real} echte Leute in der App. Tests erst später, sonst wird es für sie langsam.`)
   await page.reload()
   await expect(page.getByTestId('level-card')).toContainText(name)

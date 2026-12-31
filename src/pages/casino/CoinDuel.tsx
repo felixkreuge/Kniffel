@@ -7,7 +7,7 @@ import { CoinIcon } from '../../components/Coins'
 import { BigButton, CasinoPage, sleep, useCasinoApi } from './common'
 import { DICE_PRESETS } from '../../lib/cosmetics'
 import { fx } from '../../lib/fx'
-import type { Profile } from '../../lib/types'
+import { Mate, findPlayers } from '../../lib/friends'
 
 interface Duel { id: string; challenger: string; opponent: string; amount: number; status: string; rounds: { c: number[]; o: number[] }[] | null; winner: string | null; created_at: string }
 const AMOUNTS = [50, 100, 250, 500, 1000, 2500]
@@ -19,8 +19,8 @@ export function CoinDuel() {
   const [duels, setDuels] = useState<Duel[]>([])
   const [names, setNames] = useState<Record<string, string>>({})
   const [q, setQ] = useState('')
-  const [found, setFound] = useState<Profile[]>([])
-  const [opp, setOpp] = useState<Profile | null>(null)
+  const [found, setFound] = useState<Mate[]>([])
+  const [opp, setOpp] = useState<Mate | null>(null)
   const [amount, setAmount] = useState(100)
   const [show, setShow] = useState<Duel | null>(null)
 
@@ -49,8 +49,7 @@ export function CoinDuel() {
   useEffect(() => {
     if (q.trim().length < 2) { setFound([]); return }
     const t = setTimeout(async () => {
-      const { data } = await supabase.from('profiles').select('*').ilike('username', `%${q.trim().toLowerCase()}%`).eq('is_bot', false).neq('id', me.id).limit(6)
-      setFound((data as Profile[]) ?? [])
+      setFound(await findPlayers(q, me.id, 6))
     }, 250)
     return () => clearTimeout(t)
   }, [q, me.id])
@@ -96,8 +95,8 @@ export function CoinDuel() {
         <div className="font-black text-lg">Neues Duell</div>
         {opp ? (
           <div className="flex items-center gap-2 rounded-xl bg-white/10 p-2">
-            <span className="w-8 h-8 rounded-full bg-hertha grid place-items-center font-black">{opp.display_name[0]}</span>
-            <span className="flex-1 font-bold">{opp.display_name}</span>
+            <span className="w-8 h-8 rounded-full bg-hertha grid place-items-center font-black">{opp.name[0]}</span>
+            <span className="flex-1 font-bold">{opp.name}</span>
             <button onClick={() => setOpp(null)} className="text-muted px-2">✕</button>
           </div>
         ) : (
@@ -105,7 +104,7 @@ export function CoinDuel() {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Gegner suchen…" data-testid="duel-search" autoCapitalize="none"
               className="h-11 rounded-xl bg-white/10 px-3 font-semibold outline-none focus:ring-2 ring-cyan" />
             {found.map((f) => (
-              <button key={f.id} onClick={() => setOpp(f)} data-testid={`duel-pick-${f.display_name}`} className="text-left rounded-xl bg-white/5 px-3 py-2 font-bold">{f.display_name}</button>
+              <button key={f.id} onClick={() => setOpp(f)} data-testid={`duel-pick-${f.name}`} className="text-left rounded-xl bg-white/5 px-3 py-2 font-bold">{f.name}</button>
             ))}
           </>
         )}

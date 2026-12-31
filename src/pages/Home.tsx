@@ -8,13 +8,12 @@ import { errText, supabase } from '../lib/supabase'
 import { Logo, Page, useToast } from '../components/ui'
 import { kit } from '../lib/scoring'
 import type { Game, Profile } from '../lib/types'
-import { Cup } from '../components/Cup'
 import { fx } from '../lib/fx'
 import { CoinPill } from '../components/Coins'
 import { levelProgress, fmt } from '../lib/levels'
 import { berlinToday } from './casino/DailyWheel'
 import { NewMatchSheet } from './match/NewMatch'
-import { GamePicker, GameTiles, Intent, NewKniffelSheet, SaalKind, TileKind, isKniffelKind, loadRules } from './match/NewKniffel'
+import { GamePicker, GameTiles, NewKniffelSheet, SaalKind, TileKind, isKniffelKind } from './match/NewKniffel'
 import { GAMES, Match } from './match/types'
 import { Mate, useFriends } from '../lib/friends'
 import { FriendsBar, FriendsSheet } from '../components/Friends'
@@ -27,7 +26,7 @@ type MatchRow = Match & { match_players: { user_id: string; forfeited: boolean; 
 
 type GameRow = Game & { game_players: { user_id: string; total: number; scores: Record<string, number>; profiles: Pick<Profile, 'display_name'> }[] }
 
-const NEWS_KEY = 'news-saal12'
+const NEWS_KEY = 'news-saal13'
 export function Home() {
   const { profile } = useAuth()
   const nav = useNavigate()
@@ -38,11 +37,10 @@ export function Home() {
   const closeNew = useCallback(() => setNewGame(null), [])
   const [games, setGames] = useState<GameRow[]>([])
   const [matches, setMatches] = useState<MatchRow[]>([])
-  const [newGame, setNewGame] = useState<{ kind: SaalKind; intent?: Intent; friend?: Mate } | null>(null)
+  const [newGame, setNewGame] = useState<{ kind: SaalKind; friend?: Mate } | null>(null)
   const [disabled, setDisabled] = useState<Set<string>>(new Set())
-  const [pick, setPick] = useState<{ intent: Intent; friend?: Mate } | null>(null)
+  const [pick, setPick] = useState<Mate | null>(null)
   const [all, setAll] = useState(false)
-  const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const me = profile!.id
   const friends = useFriends(me)
@@ -50,13 +48,13 @@ export function Home() {
   const [params, setParams] = useSearchParams()
   const [mates, setMates] = useState(false)
   const closeMates = useCallback(() => setMates(false), [])
-  const challenge = (friend: Mate) => { setMates(false); setPick({ intent: 'friends', friend }) }
+  const challenge = (friend: Mate) => { setMates(false); setPick(friend) }
   // aus einer Push-Nachricht (Kumpel-Anfrage)
   useEffect(() => { if (params.has('kumpels')) { setMates(true); setParams({}, { replace: true }) } }, [params, setParams])
   /** Spiel gewählt: Zettel hat eine eigene Seite, alles andere ein Fenster */
-  const choose = (kind: TileKind, intent?: Intent, friend?: Mate) => {
+  const choose = (kind: TileKind, friend?: Mate) => {
     if (kind === 'zettel') nav('/zettel/neu', { state: { seats: friend ? [friend] : [] } satisfies ZettelStart })
-    else setNewGame({ kind, intent, friend })
+    else setNewGame({ kind, friend })
   }
   const load = useCallback(async () => {
     const [{ data }, { data: ms }] = await Promise.all([
@@ -93,17 +91,6 @@ export function Home() {
     setBusy(true)
     try { await fn() } catch (e) { toast(errText(e), 'error') } finally { setBusy(false) }
   }
-  const solo = () => run(async () => {
-    const { data, error } = await supabase.rpc('create_game', { p_mode: 'solo', p_rules: loadRules(), p_opponent: null })
-    if (error) throw error
-    nav(`/game/${data}`)
-  })
-  const join = () => run(async () => {
-    const { data, error } = await supabase.rpc('join_any', { p_code: code })
-    if (error) throw error
-    nav(data.kind === 'match' ? `/match/${data.id}` : `/game/${data.id}`)
-  })
-
   const filled = (g: GameRow, uid: string) => Object.keys(g.game_players.find((p) => p.user_id === uid)?.scores ?? {}).length
   const answer = (g: GameRow, ok: boolean) => run(async () => {
     const { error } = await supabase.rpc('paper_answer', { p_game: g.id, p_ok: ok })
@@ -134,7 +121,7 @@ export function Home() {
         <div className="flex-1 min-w-0">
           <div className="font-bold truncate">
             {g.rules?.variant === 'six' && <span className="text-gold">6er · </span>}
-            {g.mode === 'solo' ? 'Solo-Training' : g.status === 'waiting' ? `Wartet auf ${g.max_players > 2 ? 'Mitspieler' : 'Kumpel'} · ${g.code}` : `${g.mode === 'async' ? 'Unabhängig' : 'Live'} ${n > 2 ? `· ${n}er-Runde` : `vs ${opp?.profiles.display_name ?? '?'}`}`}
+            {g.mode === 'solo' ? 'Solo-Training' : g.status === 'waiting' ? `Wartet auf ${g.max_players > 2 ? 'Mitspieler' : 'Kumpel'}` : `${g.mode === 'async' ? 'Unabhängig' : 'Live'} ${n > 2 ? `· ${n}er-Runde` : `vs ${opp?.profiles.display_name ?? '?'}`}`}
           </div>
           <div className="text-xs text-muted">
             {g.mode === 'async' && opp
@@ -156,7 +143,7 @@ export function Home() {
         <div className={`w-11 h-11 rounded-xl grid place-items-center text-xl bg-gradient-to-br ${GAMES[mt.game].grad}`}>{GAMES[mt.game].icon}</div>
         <div className="flex-1 min-w-0">
           <div className="font-bold truncate">{GAMES[mt.game].name}{others.length ? ` vs ${others.join(', ')}` : ''}</div>
-          <div className="text-xs text-muted">{mt.status === 'waiting' ? `Warteraum · Code ${mt.code}` : mt.vs_bot ? 'Gegen Bot 🤖' : mt.mode === 'async' ? 'Nebenbei' : 'Live'}{mt.pot ? ` · Pott ${mt.pot}` : ''}</div>
+          <div className="text-xs text-muted">{mt.status === 'waiting' ? 'Warteraum' : mt.vs_bot ? 'Gegen Bot 🤖' : mt.mode === 'async' ? 'Nebenbei' : 'Live'}{mt.pot ? ` · Pott ${mt.pot}` : ''}</div>
         </div>
         <div className={`text-xs font-black ${turn ? 'text-cyan' : 'text-muted'}`}>{turn ? 'DU BIST DRAN' : ''}</div>
       </motion.button>
@@ -221,47 +208,6 @@ export function Home() {
         )}
         <PushCard />
 
-        {/* Hero */}
-        <motion.div
-          initial={{ scale: 0.96, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          className="relative overflow-hidden rounded-[28px] p-5 bg-gradient-to-br from-hertha-light via-hertha to-navy shadow-[0_20px_60px_-20px_rgba(43,140,255,.8)]"
-        >
-          <div className="absolute inset-0 opacity-15" style={{ background: 'repeating-linear-gradient(115deg,#fff 0 18px,transparent 18px 44px)' }} />
-          <div className="absolute -right-4 -bottom-6 rotate-12 opacity-90"><Cup id={profile!.cup} size={110} /></div>
-          <div className="relative">
-            <div className="text-[11px] font-black tracking-[.25em] text-white/80">ALLE SPIELE · 2–6 LEUTE</div>
-            <div className="text-[34px] font-black italic leading-[1.05] mt-1">Zock gegen<br />deinen Kumpel.</div>
-            <div className="flex gap-2 mt-4 max-w-[230px]">
-              <motion.button whileTap={{ scale: 0.95 }} onClick={() => setPick({ intent: 'friends' })} className="flex-1 h-12 rounded-2xl btn-white font-black" data-testid="challenge-btn">
-                Herausfordern
-              </motion.button>
-              <motion.button whileTap={{ scale: 0.95 }} onClick={() => setPick({ intent: 'code' })} className="h-12 px-4 rounded-2xl bg-white/15 border border-white/30 font-black" data-testid="code-btn">
-                Code
-              </motion.button>
-            </div>
-          </div>
-        </motion.div>
-
-        {friends.rows && <FriendsBar rows={friends.rows} onOpen={() => setMates(true)} onPick={challenge} />}
-        <FriendsSheet open={mates} me={me} rows={friends.rows ?? []} reload={friends.reload} onClose={closeMates} onPick={challenge} />
-
-        {/* Code eingeben */}
-        <form onSubmit={(e) => { e.preventDefault(); join() }} className="glass rounded-2xl p-2 flex gap-2">
-          <input
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4))}
-            placeholder="CODE"
-            aria-label="Spielcode"
-            data-testid="code-input"
-            autoCapitalize="characters"
-            className="flex-1 min-w-0 h-12 bg-transparent px-3 text-2xl font-mono font-black tracking-[.4em] outline-none placeholder:text-white/20"
-          />
-          <button disabled={code.length !== 4 || busy} className="h-12 px-5 rounded-xl btn-primary font-black disabled:opacity-40" data-testid="join-btn">
-            Beitreten
-          </button>
-        </form>
-
         {/* Spielesaal */}
         <div>
           <div className="font-black text-lg px-1 mb-2">🎮 Spielesaal</div>
@@ -270,34 +216,20 @@ export function Home() {
               <span className="text-2xl">✨</span>
               <div className="flex-1 text-sm">
                 <div className="font-black">Was ist neu</div>
-                <div className="text-muted text-xs leading-snug">🛍️ Shop: über 60 neue Designs für alle Spiele, helle Hintergründe, Würfeltische und die Sölden-Edition 🏔️ · 📝 Zettel: neue Tabelle, Feld lange drücken = streichen · ⚓ Schiffe versenken: klassisch oder mit Extras</div>
+                <div className="text-muted text-xs leading-snug">✏️ Neuer Name? Kannst du jetzt im Profil ändern · 🧹 Offene Spiele, die eine Woche liegen, werden gelöscht · 🛍️ Shop: über 60 neue Designs für alle Spiele, helle Hintergründe, Würfeltische und die Sölden-Edition 🏔️ · 📝 Zettel: neue Tabelle, Feld lange drücken = streichen · ⚓ Schiffe versenken: klassisch oder mit Extras</div>
               </div>
               <button onClick={closeNews} className="w-12 h-12 -m-2 grid place-items-center text-muted" data-testid="whats-new-close" aria-label="Schließen">✕</button>
             </div>
           )}
           <GameTiles disabled={disabled} onPick={(kind) => choose(kind)} prefix="saal" />
         </div>
-        <GamePicker intent={pick?.intent ?? null} friend={pick?.friend} disabled={disabled} onClose={() => setPick(null)} onPick={(kind) => { choose(kind, pick?.intent, pick?.friend); setPick(null) }} />
-        <NewKniffelSheet kind={newGame && isKniffelKind(newGame.kind) ? newGame.kind : null} intent={newGame?.intent} friend={newGame?.friend} onClose={closeNew} />
-        <NewMatchSheet game={newGame && !isKniffelKind(newGame.kind) ? newGame.kind : null} intent={newGame?.intent} friend={newGame?.friend} onClose={closeNew} />
+        <GamePicker friend={pick} disabled={disabled} onClose={() => setPick(null)} onPick={(kind) => { choose(kind, pick ?? undefined); setPick(null) }} />
+        <NewKniffelSheet kind={newGame && isKniffelKind(newGame.kind) ? newGame.kind : null} friend={newGame?.friend} onClose={closeNew} />
+        <NewMatchSheet game={newGame && !isKniffelKind(newGame.kind) ? newGame.kind : null} friend={newGame?.friend} onClose={closeNew} />
 
-        {/* Weitere Modi */}
-        <div className="font-black text-lg px-1 mt-2">Kniffel · Mehr Modi</div>
-        <div className="grid grid-cols-2 gap-2">
-          {[
-            { k: 'solo', icon: '🎯', t: 'Solo', s: 'zählt in Stats', on: () => solo() },
-            { k: 'bot', icon: '🤖', t: 'Gegen Bot', s: 'offline', on: () => nav('/local/bot') },
-            { k: 'pass', icon: '📱', t: 'Pass & Play', s: 'ein Handy', on: () => nav('/local/pass') },
-            { k: 'zettel', icon: '📝', t: 'Zettel', s: 'echte Würfel, Punkte hier', on: () => nav('/zettel/neu') },
-          ].map((m) => (
-            <motion.button key={m.k} whileTap={{ scale: 0.95 }} onClick={m.on} data-testid={`mode-${m.k}`} className="glass rounded-2xl p-3 flex flex-col items-start gap-1 text-left">
-              <span className="text-2xl">{m.icon}</span>
-              <span className="font-black text-sm">{m.t}</span>
-              <span className="text-[10px] text-muted">{m.s}</span>
-            </motion.button>
-          ))}
-        </div>
-
+        {/* Kumpels: ganz unten */}
+        {friends.rows && <FriendsBar rows={friends.rows} onOpen={() => setMates(true)} onPick={challenge} />}
+        <FriendsSheet open={mates} me={me} rows={friends.rows ?? []} reload={friends.reload} onClose={closeMates} onPick={challenge} />
       </div>
     </Page>
   )

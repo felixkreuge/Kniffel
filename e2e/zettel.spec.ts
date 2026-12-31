@@ -37,14 +37,12 @@ test('Zettel: feste Punkte mit einem Tipp, Rest mit zwei, Stand übersteht Neula
   expect(A.errors).toEqual([])
 })
 
-test('Herausfordern und Code: jedes Spiel wählbar, 6er gegen Bot startet mit 6 Würfeln', async ({ browser }) => {
+test('Saal: jedes Spiel wählbar, 6er gegen Bot startet mit 6 Würfeln', async ({ browser }) => {
   const A = await phone(browser)
   await login(A.page, tester())
-  await A.page.getByTestId('challenge-btn').click()
-  for (const g of ['kniffel', 'ships', 'schocken', 'maumau', 'slf', 'zettel']) await expect(A.page.getByTestId(`pick-${g}`)).toBeVisible()
-  await A.page.getByTestId('pick-maumau').click()
+  for (const g of ['kniffel', 'ships', 'schocken', 'maumau', 'slf', 'zettel']) await expect(A.page.getByTestId(`saal-${g}`)).toBeVisible()
+  await A.page.getByTestId('saal-maumau').click()
   await expect(A.page.getByTestId('match-search')).toBeVisible()
-  await expect(A.page.getByRole('dialog')).toHaveCount(1) // Auswahl ist zugeklappt
   await A.page.getByTestId('sheet-close').click()
   await A.page.getByTestId('saal-kniffel6').click()
   await A.page.getByTestId('duelmode-bot').click()
@@ -69,8 +67,7 @@ test('6er-Kniffel online: Herausfordern, würfeln, eintragen', async ({ browser 
   const [A, B] = [await phone(browser), await phone(browser)]
   const [nA, nB] = [tester(), tester()]
   await login(A.page, nA); await login(B.page, nB)
-  await A.page.getByTestId('challenge-btn').click()
-  await A.page.getByTestId('pick-kniffel6').click()
+  await A.page.getByTestId('saal-kniffel6').click()
   await A.page.getByTestId('duelmode-duel').click()
   await A.page.getByTestId('search-user').fill(nB)
   await A.page.getByTestId(`challenge-${nB}`).click()
@@ -130,7 +127,7 @@ test('6er-Zettel: neue Felder, Tastenfeld, Filter, Tabelle, mehrere Zettel', asy
   await expect(p.getByTestId('zettel-input-lower-keypad')).toHaveAttribute('aria-pressed', 'true')
   await expect(p.getByTestId('zettel-input-upper-buttons')).toHaveAttribute('aria-pressed', 'true')
   await p.getByTestId('nav-Spielen').click()
-  await p.getByTestId('mode-zettel').click()
+  await p.getByTestId('saal-zettel').click()
   await p.getByTestId('zettel-six').click()
   await p.getByTestId('zettel-guest').fill('Oma')
   await p.getByTestId('zettel-add-guest').click()
@@ -254,8 +251,7 @@ test('Geteilter Zettel: beide sehen denselben Stand, offline geht nichts verlore
   const [A, B] = [await phone(browser), await phone(browser)]
   const [nA, nB] = [tester(), tester()]
   await login(A.page, nA); await login(B.page, nB)
-  await A.page.getByTestId('challenge-btn').click()
-  await A.page.getByTestId('pick-zettel').click()
+  await A.page.getByTestId('saal-zettel').click()
   await A.page.getByTestId('zettel-search').fill(nB)
   await A.page.getByTestId(`zettel-pick-${nB}`).click()
   await A.page.getByTestId('zettel-guest').fill('Oma')

@@ -3,7 +3,7 @@
 Live-Kniffel gegen deine Kumpels – **mobile first**, blau-weiß, ehrlich auf dem Server gewürfelt.
 
 ## Features
-- **Online-Duell live** per 4-stelligem Code, WhatsApp-Link oder direkter Herausforderung über den Benutzernamen
+- **Online-Duell live** per Link (WhatsApp) oder direkter Herausforderung über den Benutzernamen
 - Würfe, gehaltene Würfel und Emoji-Reaktionen des Gegners in Echtzeit, Online-Anzeige, Revanche, Aufgeben
 - **Solo-Training** (zählt in die Statistik), **gegen Bot „Kalle“**, **Pass & Play** für 2–4 Leute an einem Handy
 - **Spieltisch im Kachel-Layout:** alle 13 Felder auf einen Blick, Würfelschale, 3 Becher als Wurfanzeige, Spieler-Avatare

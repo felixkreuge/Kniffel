@@ -5,8 +5,7 @@ import { useAuth } from '../../lib/auth'
 import { errText, supabase } from '../../lib/supabase'
 import { Sheet, Toggle, useToast } from '../../components/ui'
 import { DEFAULT_RULES, Rules, SIX_RULES } from '../../lib/scoring'
-import type { Profile } from '../../lib/types'
-import { Mate, loadMates } from '../../lib/friends'
+import { Mate, findPlayers, loadMates } from '../../lib/friends'
 import { OnlineDot } from '../../components/Friends'
 import type { ZettelStart } from '../zettel/Setup'
 import { GAMES, GameKind, isNewGame } from './types'
@@ -15,8 +14,6 @@ export type KniffelKind = 'kniffel' | 'kniffel6'
 export type SaalKind = KniffelKind | GameKind
 /** Zettel = mit echten Würfeln spielen, Punkte in der App eintragen */
 export type TileKind = SaalKind | 'zettel'
-/** Woher kommt der Tipp? friends = „Herausfordern“, code = „Code“, sonst Kachel im Saal (alle Modi) */
-export type Intent = 'friends' | 'code'
 
 export const isKniffelKind = (k: SaalKind): k is KniffelKind => k === 'kniffel' || k === 'kniffel6'
 
@@ -34,9 +31,8 @@ export function loadRules(): Rules {
 }
 
 /** Alle Spiele als Kacheln – für Saal und Spielauswahl */
-export function GameTiles({ disabled, intent, onPick, prefix }: { disabled: Set<string>; intent?: Intent; onPick: (k: TileKind) => void; prefix: string }) {
-  // Mit Code beitreten geht beim Zettel nicht, dort holt man Kumpels direkt dazu
-  const kinds: TileKind[] = ['kniffel', 'kniffel6', ...(intent === 'code' ? [] : ['zettel' as const]), ...(Object.keys(GAMES) as GameKind[]).filter((k) => !disabled.has(k))]
+export function GameTiles({ disabled, friend, onPick, prefix }: { disabled: Set<string>; friend?: boolean; onPick: (k: TileKind) => void; prefix: string }) {
+  const kinds: TileKind[] = ['kniffel', 'kniffel6', 'zettel', ...(Object.keys(GAMES) as GameKind[]).filter((k) => !disabled.has(k))]
   return (
     <div className="grid grid-cols-2 gap-2">
       {kinds.map((k) => {
@@ -48,7 +44,7 @@ export function GameTiles({ disabled, intent, onPick, prefix }: { disabled: Set<
             {isNewGame(g) && <span className="absolute left-2 top-2 text-[10px] font-black rounded-full bg-gold text-night px-1.5 py-0.5" data-testid={prefix === 'saal' ? `new-${k}` : undefined}>NEU</span>}
             <div className="absolute bottom-2 left-3 right-2">
               <div className="font-black leading-tight">{g.name}</div>
-              <div className="text-[10px] text-white/75 leading-tight">{k === 'zettel' ? 'Echte Würfel · Punkte hier' : g.min === g.max ? `${g.min} Spieler` : `${intent ? Math.max(2, g.min) : g.min}–${g.max} Spieler`}</div>
+              <div className="text-[10px] text-white/75 leading-tight">{k === 'zettel' ? 'Echte Würfel · Punkte hier' : g.min === g.max ? `${g.min} Spieler` : `${friend ? Math.max(2, g.min) : g.min}–${g.max} Spieler`}</div>
             </div>
           </motion.button>
         )
@@ -57,12 +53,12 @@ export function GameTiles({ disabled, intent, onPick, prefix }: { disabled: Set<
   )
 }
 
-/** Schritt 1 beim Herausfordern / Code: Was wollt ihr zocken? */
-export function GamePicker({ intent, friend, disabled, onPick, onClose }: { intent: Intent | null; friend?: Mate; disabled: Set<string>; onPick: (k: TileKind) => void; onClose: () => void }) {
+/** Kumpel angetippt: Was wollt ihr zocken? */
+export function GamePicker({ friend, disabled, onPick, onClose }: { friend: Mate | null; disabled: Set<string>; onPick: (k: TileKind) => void; onClose: () => void }) {
   return (
-    <Sheet open={!!intent} onClose={onClose} title={friend ? `⚔️ Gegen ${friend.name}` : 'Was wollt ihr zocken?'}>
-      <p className="text-sm text-muted mb-3">{intent === 'code' ? 'Spiel aussuchen – danach bekommst du Code und Link zum Verschicken.' : friend ? 'Was wollt ihr zocken?' : 'Spiel aussuchen – danach wählst du deine Kumpels.'}</p>
-      <GameTiles disabled={disabled} intent={intent ?? 'friends'} onPick={onPick} prefix="pick" />
+    <Sheet open={!!friend} onClose={onClose} title={friend ? `⚔️ Gegen ${friend.name}` : ''}>
+      <p className="text-sm text-muted mb-3">Was wollt ihr zocken?</p>
+      <GameTiles disabled={disabled} friend onPick={onPick} prefix="pick" />
     </Sheet>
   )
 }
@@ -77,7 +73,7 @@ const MODES: { k: KMode; t: string; d: string }[] = [
   { k: 'paper', t: '📝 Zettel', d: 'Echte Würfel, Punkte in der App' },
 ]
 
-export function NewKniffelSheet({ kind, intent, friend, onClose }: { kind: KniffelKind | null; intent?: Intent; friend?: Mate; onClose: () => void }) {
+export function NewKniffelSheet({ kind, friend, onClose }: { kind: KniffelKind | null; friend?: Mate; onClose: () => void }) {
   const { profile } = useAuth()
   const me = profile!.id
   const nav = useNavigate()
@@ -88,7 +84,7 @@ export function NewKniffelSheet({ kind, intent, friend, onClose }: { kind: Kniff
   const [max, setMax] = useState(2)
   const [picked, setPicked] = useState<{ id: string; name: string }[]>([])
   const [q, setQ] = useState('')
-  const [found, setFound] = useState<Profile[]>([])
+  const [found, setFound] = useState<Mate[]>([])
   const [recent, setRecent] = useState<Mate[]>([])
   const [busy, setBusy] = useState(false)
   const rules = six ? SIX_RULES : classic
@@ -103,8 +99,7 @@ export function NewKniffelSheet({ kind, intent, friend, onClose }: { kind: Kniff
   useEffect(() => {
     if (!kind || q.trim().length < 2) { setFound([]); return }
     const t = setTimeout(async () => {
-      const { data } = await supabase.from('profiles').select('*').ilike('username', `%${q.trim().toLowerCase()}%`).eq('is_bot', false).neq('id', me).limit(8)
-      setFound((data as Profile[]) ?? [])
+      setFound(await findPlayers(q, me, 8))
     }, 250)
     return () => clearTimeout(t)
   }, [q, kind, me])
@@ -132,9 +127,9 @@ export function NewKniffelSheet({ kind, intent, friend, onClose }: { kind: Kniff
     nav(`/local/${mode}${six ? '?v=six' : ''}`)
   }
 
-  const modes = MODES.filter((m) => (m.k === 'duel' || m.k === 'async' || !intent || (m.k === 'paper' && intent === 'friends')))
+  const modes = MODES.filter((m) => (m.k === 'duel' || m.k === 'async' || !friend || m.k === 'paper'))
   const together = mode === 'duel' || mode === 'async'
-  const list: Mate[] = q.trim().length >= 2 ? found.map((f) => ({ id: f.id, name: f.display_name })) : recent
+  const list: Mate[] = q.trim().length >= 2 ? found : recent
   const title = kind ? `${KNIFFEL[kind].icon} ${KNIFFEL[kind].name}` : ''
 
   return (
@@ -176,10 +171,10 @@ export function NewKniffelSheet({ kind, intent, friend, onClose }: { kind: Kniff
           </motion.button>
         )}
 
-        {together && intent !== 'code' && (
+        {together && (
           <div className="glass rounded-2xl p-3 flex flex-col gap-2">
             <div className="text-sm font-bold">Kumpels direkt einladen (bis 5)</div>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Benutzername suchen…" data-testid="search-user" autoCapitalize="none"
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name suchen…" data-testid="search-user" autoCapitalize="none"
               className="h-12 rounded-xl bg-white/10 px-3 font-semibold outline-none focus:ring-2 ring-cyan" />
             {list.map((f) => {
               const on = picked.some((x) => x.id === f.id)
@@ -204,9 +199,9 @@ export function NewKniffelSheet({ kind, intent, friend, onClose }: { kind: Kniff
           </div>
         )}
 
-        {together && intent !== 'friends' && (
+        {together && !friend && (
           <div className="glass rounded-2xl p-3 flex flex-col gap-2">
-            <div className="text-sm font-bold">{intent ? 'Wie viele Spieler?' : '… oder mit Code / Link'}</div>
+            <div className="text-sm font-bold">… oder per Link einladen</div>
             <div className="flex gap-1.5">
               {[2, 3, 4, 5, 6].map((n) => (
                 <button key={n} type="button" onClick={() => setMax(n)} data-testid={`players-${n}`}
@@ -215,7 +210,7 @@ export function NewKniffelSheet({ kind, intent, friend, onClose }: { kind: Kniff
             </div>
             {max > 2 && <div className="text-[11px] text-muted">Du startest die Runde, sobald alle drin sind (oder früher).</div>}
             <motion.button whileTap={{ scale: 0.97 }} disabled={busy} onClick={() => createGroup([])} data-testid="create-duel" className="h-14 rounded-2xl btn-white font-black text-lg">
-              Code erstellen
+              Link erstellen
             </motion.button>
           </div>
         )}

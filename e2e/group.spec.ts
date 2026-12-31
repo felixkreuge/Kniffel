@@ -4,11 +4,11 @@ import { phone, playTurn, login, tester } from './helpers'
 test('Fenster lassen sich per ✕ und Wischen schließen', async ({ browser }) => {
   const A = await phone(browser)
   await login(A.page, tester())
-  await A.page.getByTestId('code-btn').click()
+  await A.page.getByTestId('saal-kniffel').click()
   await expect(A.page.getByRole('dialog')).toBeVisible()
   await A.page.getByTestId('sheet-close').click()
   await expect(A.page.getByRole('dialog')).toBeHidden()
-  await A.page.getByTestId('challenge-btn').click()
+  await A.page.getByTestId('saal-kniffel').click()
   // Echte Touch-Geste (wie Finger auf dem Handy)
   await expect(A.page.getByRole('dialog')).toBeVisible()
   await A.page.waitForTimeout(500)
@@ -32,22 +32,20 @@ test('Fenster lassen sich per ✕ und Wischen schließen', async ({ browser }) =
   expect(A.errors).toEqual([])
 })
 
-test('Dreierrunde per Code: Warteraum, Start, reihum, Aufgeben', async ({ browser }) => {
+test('Dreierrunde per Link: Warteraum, Start, reihum, Aufgeben', async ({ browser }) => {
   test.setTimeout(300_000)
   const [A, B, C] = [await phone(browser), await phone(browser), await phone(browser)]
   const names = [tester(), tester(), tester()]
   await login(A.page, names[0]); await login(B.page, names[1]); await login(C.page, names[2])
 
-  await A.page.getByTestId('code-btn').click()
-  await A.page.getByTestId('pick-kniffel').click()
+  await A.page.getByTestId('saal-kniffel').click()
   await A.page.getByTestId('duelmode-duel').click()
   await A.page.getByTestId('players-4').click()
   await A.page.getByTestId('create-duel').click()
-  const code = (await A.page.getByTestId('game-code').textContent())!.trim()
+  const code = (await A.page.getByTestId('share-link').getAttribute('data-code'))!
   await expect(A.page.getByTestId('start-game')).toBeDisabled()
   for (const P of [B, C]) {
-    await P.page.getByTestId('code-input').fill(code)
-    await P.page.getByTestId('join-btn').click()
+    await P.page.goto(`/#/join/${code}`)
     await expect(P.page.getByTestId('lobby')).toBeVisible()
   }
   await expect(A.page.getByTestId('lobby')).toContainText(names[2])
@@ -73,7 +71,7 @@ test('Dreierrunde per Code: Warteraum, Start, reihum, Aufgeben', async ({ browse
   // C gibt auf → A und B spielen weiter; dann gibt B auf → A gewinnt
   await C.page.getByTestId('menu').click()
   await C.page.getByTestId('forfeit').click()
-  await expect(C.page.getByText('Mehr Modi')).toBeVisible()
+  await expect(C.page.getByTestId('friends-bar')).toBeVisible()
   await expect(A.page.getByTestId('result-title')).toBeHidden()
   await B.page.getByTestId('menu').click()
   await B.page.getByTestId('forfeit').click()
@@ -86,8 +84,7 @@ test('Chat: Nachricht ploppt beim anderen auf und verschwindet wieder', async ({
   const B = await phone(browser)
   const nameA = tester(); const nameB = tester()
   await login(A.page, nameA); await login(B.page, nameB)
-  await A.page.getByTestId('challenge-btn').click()
-  await A.page.getByTestId('pick-kniffel').click()
+  await A.page.getByTestId('saal-kniffel').click()
   await A.page.getByTestId('duelmode-duel').click()
   await A.page.getByTestId('search-user').fill(nameB.slice(0, 6))
   await A.page.getByTestId(`challenge-${nameB}`).click()

@@ -463,7 +463,7 @@ function WaitingRoom({ game, players, me, onCancel, onStart }: { game: Game; pla
   const toast = useToast()
   const url = `${location.origin}${location.pathname}#/join/${game.code}`
   const group = game.max_players > 2
-  const text = `🎲 ${game.rules.variant === 'six' ? '6er-' : ''}Kniffel-${group ? 'Runde' : 'Duell'}! Komm rein: ${url} (Code ${game.code})`
+  const text = `🎲 ${game.rules.variant === 'six' ? '6er-' : ''}Kniffel-${group ? 'Runde' : 'Duell'}! Komm rein: ${url}`
   const isHost = game.created_by === me
   const share = async () => {
     try {
@@ -476,10 +476,6 @@ function WaitingRoom({ game, players, me, onCancel, onStart }: { game: Game; pla
       <TopBar back="/" title={group ? `Warteraum · ${players.length}/${game.max_players}` : 'Warte auf deinen Kumpel'} />
       <div className="flex-1 flex flex-col items-center justify-center px-6 gap-5 text-center pb-safe">
         <Cup id={profile!.cup} size={group ? 80 : 110} shaking />
-        <div>
-          <div className="text-sm text-muted font-semibold">Spielcode</div>
-          <div className="font-mono font-black text-7xl tracking-[.15em] text-glow" data-testid="game-code">{game.code}</div>
-        </div>
         {group && (
           <div className="w-full glass rounded-2xl p-3 flex flex-col gap-1.5" data-testid="lobby">
             {Array.from({ length: game.max_players }, (_, i) => players[i]).map((p, i) => (
@@ -493,8 +489,8 @@ function WaitingRoom({ game, players, me, onCancel, onStart }: { game: Game; pla
           </div>
         )}
         <p className="text-muted text-sm">
-          {group ? (isHost ? 'Teil den Code. Du kannst starten, sobald mindestens einer drin ist – bei vollem Tisch geht’s automatisch los.' : 'Warte, bis der Gastgeber startet …')
-            : 'Dein Kumpel gibt den Code auf der Startseite ein – oder öffnet einfach den Link. Sobald er drin ist, geht’s los.'}
+          {group ? (isHost ? 'Schick den Link rum. Du kannst starten, sobald mindestens einer drin ist – bei vollem Tisch geht’s automatisch los.' : 'Warte, bis der Gastgeber startet …')
+            : 'Schick deinem Kumpel den Link. Sobald er drin ist, geht’s los.'}
         </p>
         <div className="w-full flex flex-col gap-2">
           {group && isHost && (
@@ -503,7 +499,7 @@ function WaitingRoom({ game, players, me, onCancel, onStart }: { game: Game; pla
               {players.length < 2 ? 'Warte auf Mitspieler …' : `Jetzt starten (${players.length} Spieler)`}
             </motion.button>
           )}
-          <motion.button whileTap={{ scale: 0.97 }} onClick={share} className="h-14 rounded-2xl btn-white font-black text-lg">Link teilen</motion.button>
+          <motion.button whileTap={{ scale: 0.97 }} onClick={share} data-testid="share-link" data-code={game.code} className="h-14 rounded-2xl btn-white font-black text-lg">Link teilen</motion.button>
           <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" className="h-14 rounded-2xl bg-[#25d366] text-[#053d1c] font-black text-lg grid place-items-center">
             Per WhatsApp schicken
           </a>
