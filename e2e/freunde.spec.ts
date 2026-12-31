@@ -35,7 +35,7 @@ test('Kumpels: anfragen, annehmen, online sehen, mit einem Tipp herausfordern', 
   await shot(B.page, 'start')
   // A legt das Handy weg → offline
   await A.page.close()
-  await expect(B.page.getByTestId(`friend-${nA}`)).toHaveAttribute('aria-label', /vor 1 Min/, { timeout: 30_000 })
+  await expect(B.page.getByTestId(`friend-${nA}`)).toHaveAttribute('aria-label', /vor 1 Min/, { timeout: 45_000 })
   // Entfernen
   await B.page.getByTestId('friends-open').click()
   await B.page.getByTestId(`more-${nA}`).click()

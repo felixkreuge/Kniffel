@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { onLive } from './live'
 import { supabase } from './supabase'
 
 export interface Friend { id: string; name: string; status: 'friend' | 'in' | 'out'; online: boolean; seen: string | null }
@@ -14,10 +15,10 @@ export function useFriends(me: string) {
   useEffect(() => {
     reload()
     const tick = () => { if (document.visibilityState === 'visible') reload() }
-    const t = setInterval(tick, 20_000)
+    const t = setInterval(tick, 30_000)
     document.addEventListener('visibilitychange', tick)
-    const ch = supabase.channel(`friends-${me}`).on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, () => reload()).subscribe()
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick); supabase.removeChannel(ch) }
+    const off = onLive((e) => { if (!e || e.table === 'friendships') reload() })
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick); off() }
   }, [me, reload])
   return { rows, reload }
 }

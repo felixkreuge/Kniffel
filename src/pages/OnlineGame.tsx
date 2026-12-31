@@ -1,3 +1,4 @@
+import { liveOk, onLive } from '../lib/live'
 import { useSecret } from '../lib/secret'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -115,19 +116,7 @@ export function OnlineGame() {
     })()
 
     const ch = supabase.channel(`game-${id}`, { config: { presence: { key: me }, broadcast: { self: false } } })
-    ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'games', filter: `id=eq.${id}` }, (p) => {
-      lastEvent.current = Date.now()
-      apply(p.new as Game, true)
-    })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'game_players', filter: `game_id=eq.${id}` }, (p) => {
-        lastEvent.current = Date.now()
-        const row = p.new as GamePlayer
-        if (row?.user_id && row.user_id !== me && gameRef.current?.mode === 'async' && Object.keys(row.scores ?? {}).length === kit(gameRef.current.rules).cats.length && gameRef.current.status === 'playing') {
-          toast('Dein Gegner ist fertig – jetzt du! ⏳', 'good')
-        }
-        loadPlayers()
-      })
-      .on('broadcast', { event: 'held' }, ({ payload }) => {
+    ch.on('broadcast', { event: 'held' }, ({ payload }) => {
         if (gameRef.current?.current_player !== me) setHeld(payload.held)
       })
       .on('broadcast', { event: 'emoji' }, ({ payload }) => flyEmoji(payload.e, false))
@@ -143,6 +132,20 @@ export function OnlineGame() {
           loadPlayers()
         }
       })
+    const off = onLive((e) => {
+      if (!e) return // Neu verbunden: der Spielkanal unten lädt selbst frisch
+      if (e.table === 'games' && e.row.id === id) { lastEvent.current = Date.now(); apply(e.row as unknown as Game, true) }
+      if (e.table !== 'game_players' || e.row.game_id !== id) return
+      lastEvent.current = Date.now()
+      const row = e.row as unknown as GamePlayer
+      const old = playersRef.current.find((p) => p.user_id === row.user_id)
+      if (e.op !== 'UPDATE' || !old) { loadPlayers(); return }
+      if (row.user_id !== me && gameRef.current?.mode === 'async' && gameRef.current.status === 'playing') {
+        const all = kit(gameRef.current.rules).cats.length
+        if (Object.keys(row.scores ?? {}).length === all && Object.keys(old.scores ?? {}).length < all) toast('Dein Gegner ist fertig – jetzt du! ⏳', 'good')
+      }
+      setPlayers((ps) => ps.map((p) => (p.user_id !== row.user_id ? p : { ...p, ...row, ...(p.user_id === me && busy.current ? { dice: p.dice, roll_no: p.roll_no, held: p.held } : {}) })))
+    })
     chRef.current = ch
     const onVis = () => { if (document.visibilityState === 'visible') { supabase.from('games').select('*').eq('id', id!).maybeSingle().then(({ data }) => data && apply(data as Game)); loadPlayers() } }
     document.addEventListener('visibilitychange', onVis)
@@ -151,7 +154,7 @@ export function OnlineGame() {
       const g = gameRef.current
       if (!g || document.visibilityState !== 'visible' || busy.current) return
       if (g.status === 'finished' || g.status === 'aborted') return
-      if (Date.now() - lastEvent.current < 4000) return
+      if (Date.now() - lastEvent.current < (liveOk() ? 15_000 : 3500)) return
       const { data, error } = await supabase.from('games').select('*').eq('id', id!).maybeSingle()
       if (!alive) return
       if (error) { setConn('bad'); return }
@@ -161,7 +164,7 @@ export function OnlineGame() {
     const onOff = () => setConn(navigator.onLine ? 'ok' : 'bad')
     window.addEventListener('online', onOff); window.addEventListener('offline', onOff)
     return () => {
-      alive = false; supabase.removeChannel(ch); clearInterval(poll)
+      alive = false; off(); supabase.removeChannel(ch); clearInterval(poll)
       document.removeEventListener('visibilitychange', onVis)
       window.removeEventListener('online', onOff); window.removeEventListener('offline', onOff)
     }
@@ -428,7 +431,7 @@ export function OnlineGame() {
 
       <AnimatePresence>
         {isAsync && game.status === 'playing' && myFilled === fields && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/85 backdrop-blur-md grid place-items-center px-6" data-testid="async-done">
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/92 grid place-items-center px-6" data-testid="async-done">
             <motion.div initial={{ scale: 0.85, y: 20 }} animate={{ scale: 1, y: 0 }} className="w-full max-w-sm glass rounded-[28px] p-6 text-center">
               <div className="text-5xl mb-2">⏳</div>
               <div className="text-3xl font-black italic">Fertig!</div>
@@ -520,7 +523,7 @@ function GameOver({ game, players, me, onRematch, onHome }: { game: Game; player
   const title = game.status === 'aborted' ? 'Abgebrochen' : game.mode === 'solo' ? 'Training vorbei' : draw ? 'Unentschieden!' : won ? 'SIEG! 🏆'
     : players.length > 2 && !mine?.forfeited ? `Platz ${rank} von ${players.length}` : 'Verloren 😤'
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/85 backdrop-blur-md grid place-items-center px-6">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/92 grid place-items-center px-6">
       <motion.div initial={{ scale: 0.8, y: 30 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', damping: 15 }} className="w-full max-w-sm glass rounded-[28px] p-6 text-center">
         <div className={`text-4xl font-black italic ${won ? 'text-gold' : ''}`} data-testid="result-title">{title}</div>
         {game.last_move?.type === 'forfeit' && <div className="text-sm text-muted mt-1">{game.last_move.by === me ? 'Du hast aufgegeben' : 'Gegner hat aufgegeben'}</div>}

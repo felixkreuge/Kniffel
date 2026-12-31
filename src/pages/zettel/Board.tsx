@@ -218,7 +218,7 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
         <FilterBar value={filter} onChange={setFilter} prefix="z" />
         {outdated(z) && (
           <button type="button" disabled={busy || !!flash} onClick={modernize} data-testid="z-upgrade" className="w-full min-h-14 mt-2 px-3 py-2 rounded-2xl btn-gold font-black leading-tight disabled:opacity-50">
-            Dieser Zettel hat noch die falschen Punkte. Jetzt umrechnen
+            Dieser Zettel hat noch {z.rules.v === 3 ? 'den alten Bonus (100 statt 45)' : 'die alten Punkte'}. Jetzt umrechnen
           </button>
         )}
       </div>
@@ -292,7 +292,7 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
 
       <AnimatePresence>
         {result && finished && !flash && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-night/90 backdrop-blur-md overflow-y-auto" data-testid="z-final">
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-night/90 overflow-y-auto" data-testid="z-final">
             <div className="min-h-full grid place-items-center px-6 py-8"><div className="w-full max-w-sm glass rounded-[28px] p-6 text-center">
               <div className="text-3xl font-black italic text-gold">
                 {sorted.length > 1 && sorted[0].total === sorted[1].total ? 'Unentschieden!' : sorted[0].id === me ? 'SIEG! 🏆' : `${sorted[0].name} gewinnt`}

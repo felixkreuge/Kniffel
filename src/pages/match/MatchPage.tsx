@@ -7,6 +7,7 @@ import { errText, supabase } from '../../lib/supabase'
 import { Sheet, Spinner, TopBar, useToast } from '../../components/ui'
 import { ChatPanel, useFlashChat } from '../../components/GameChat'
 import { CoinIcon } from '../../components/Coins'
+import { liveOk, onLive, soon } from '../../lib/live'
 import { fx } from '../../lib/fx'
 import { fmt } from '../../lib/levels'
 import { GAMES, GameProps, Match, MatchPlayer } from './types'
@@ -32,6 +33,7 @@ export function MatchPage() {
   const [ch, setCh] = useState<RealtimeChannel | null>(null)
   const [online, setOnline] = useState<Set<string>>(new Set())
   const lastSeen = useRef<string>('')
+  const deadline = useRef<string | null>(null)
   const loadNr = useRef(0)
   const shownNr = useRef(0)
   const chat = useFlashChat(ch, profile!.display_name)
@@ -48,6 +50,7 @@ export function MatchPage() {
     shownNr.current = nr
     const { match_players: ps, ...mm } = data as Match & { match_players: MatchPlayer[] }
     lastSeen.current = mm.updated_at
+    deadline.current = mm.status === 'playing' ? mm.deadline : null
     setM((old) => {
       const n: Match = mm
       if (old && old.turn !== n.turn && n.turn === me && n.status === 'playing') fx.turn()
@@ -63,20 +66,23 @@ export function MatchPage() {
     load()
     const c = supabase.channel(`match-${id}`, { config: { presence: { key: me }, broadcast: { self: false } } })
     chat.bind(c)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'matches', filter: `id=eq.${id}` }, () => load())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'match_players', filter: `match_id=eq.${id}` }, () => load())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'match_private', filter: `match_id=eq.${id}` }, () => load())
       .on('presence', { event: 'sync' }, () => setOnline(new Set(Object.keys(c.presenceState()))))
       .subscribe(async (s) => { if (s === 'SUBSCRIBED') { await c.track({ at: Date.now() }); load() } })
     setCh(c)
-    // Sicherheitsnetz + Zeitlimits durchsetzen
+    const again = soon(load)
+    const off = onLive((e) => { if (!e || (e.table === 'matches' && e.row.id === id)) { asked = Date.now(); again() } })
+    // Sicherheitsnetz + Zeitlimits: nur fragen, wenn eine Frist um ist, Live-Updates fehlen oder es lange still war
+    let asked = Date.now()
     const poll = setInterval(async () => {
       if (document.visibilityState !== 'visible') return
+      const due = deadline.current && Date.now() > new Date(deadline.current).getTime()
+      if (!due && Date.now() - asked < (liveOk() ? 15_000 : 3000)) return
+      asked = Date.now()
       await supabase.rpc('match_tick', { p_id: id })
       const { data } = await supabase.from('matches').select('updated_at').eq('id', id!).maybeSingle()
       if (data && (data as { updated_at: string }).updated_at !== lastSeen.current) load()
     }, 3000)
-    return () => { supabase.removeChannel(c); clearInterval(poll) }
+    return () => { off(); supabase.removeChannel(c); clearInterval(poll) }
   }, [id, me]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const act = useCallback(async <T,>(fn: string, args: Record<string, unknown>): Promise<T | null> => {
@@ -253,7 +259,7 @@ function Result({ m, players, me, onRematch, onHome }: { m: Match; players: Matc
   const mine = players.find((p) => p.user_id === me)
   const sorted = [...players].sort((a, b) => Number(!!m.winners?.includes(b.user_id)) - Number(!!m.winners?.includes(a.user_id)) || b.score - a.score)
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/85 backdrop-blur-md grid place-items-center px-6">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/92 grid place-items-center px-6">
       <motion.div initial={{ scale: 0.8, y: 30 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', damping: 15 }} className="w-full max-w-sm glass rounded-[28px] p-6 text-center">
         <div className={`text-4xl font-black italic ${won ? 'text-gold' : ''}`} data-testid="result-title">
           {m.status === 'aborted' ? 'Abgebrochen' : won ? 'SIEG! 🏆' : m.winners?.length ? 'Verloren 😤' : 'Unentschieden'}

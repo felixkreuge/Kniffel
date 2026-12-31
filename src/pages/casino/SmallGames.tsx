@@ -104,7 +104,7 @@ export function WheelGame() {
             {bonusOpen && (
               <motion.div initial={{ scale: 0.2, opacity: 0, rotate: -90 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} exit={{ scale: 0.2, opacity: 0 }}
                 transition={{ type: 'spring', stiffness: 160, damping: 14 }}
-                className="absolute inset-0 grid place-items-center bg-night/70 backdrop-blur-sm rounded-full" data-testid="bonus-wheel">
+                className="absolute inset-0 grid place-items-center bg-night/70 rounded-full" data-testid="bonus-wheel">
                 <Wheel segs={BSEGS} rotation={brot} spinning={bSpin} duration={3.6} size={240} center="⭐" />
               </motion.div>
             )}

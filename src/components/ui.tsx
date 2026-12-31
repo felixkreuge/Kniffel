@@ -73,7 +73,7 @@ export function Sheet({ open, onClose, children, title }: { open: boolean; onClo
     <AnimatePresence>
       {open && (
         <motion.div className="fixed inset-0 z-[55]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} data-testid="sheet-backdrop" />
+          <div className="absolute inset-0 bg-black/60" onClick={onClose} data-testid="sheet-backdrop" />
           <motion.div
             role="dialog"
             aria-modal="true"

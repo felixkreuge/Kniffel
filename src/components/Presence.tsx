@@ -25,7 +25,7 @@ export function Presence() {
     }
     const vis = () => (document.visibilityState === 'visible' ? on() : off())
     on()
-    const t = setInterval(on, 20_000)
+    const t = setInterval(on, 30_000)
     document.addEventListener('visibilitychange', vis)
     window.addEventListener('pagehide', off)
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', vis); window.removeEventListener('pagehide', off) }

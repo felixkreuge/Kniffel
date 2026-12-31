@@ -160,7 +160,7 @@ export function NewKniffelSheet({ kind, intent, friend, onClose }: { kind: Kniff
               <li>Kniffel (5 Gleiche) 50, 6er-Kniffel 75.</li>
               <li>„10 oder weniger“ und „33 oder mehr“: je 40.</li>
               <li>Pasch und Zwei Paare: alle Würfel zählen. Superchance: alle × 2.</li>
-              <li>Oben ab 73 Punkten: +100 Bonus.</li>
+              <li>Oben ab 73 Punkten: +45 Bonus.</li>
             </ul>
           </div>
         ) : (together || mode === 'solo') && (

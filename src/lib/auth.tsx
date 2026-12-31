@@ -2,6 +2,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, u
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import { USER_DOMAIN } from '../config'
+import { onLive, startLive } from './live'
 import { logoutPush } from './push'
 import type { Profile } from './types'
 
@@ -93,15 +94,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const uid = session?.user.id
   useEffect(() => {
     if (!uid) return
-    const ch = supabase
-      .channel(`me-${uid}`)
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${uid}` }, (p) => {
-        const n = p.new as Profile
-        setProfile((old) => (old ? { ...old, ...n, coins: coinHold.current ? old.coins : n.coins } : old))
-      })
-      .subscribe()
-    return () => { supabase.removeChannel(ch) }
-  }, [uid])
+    const stop = startLive(uid)
+    const off = onLive((e) => {
+      if (e && e.table !== 'profiles') return
+      if (!e) { if (!coinHold.current) loadProfile(uid); return }
+      const n = e.row as unknown as Profile
+      setProfile((old) => (old ? { ...old, ...n, coins: coinHold.current ? old.coins : n.coins } : old))
+    })
+    return () => { off(); stop() }
+  }, [uid, loadProfile])
 
   return (
     <Ctx.Provider value={{ session, profile, loading, signIn, signUp, signOut, updateProfile, patchLocal, refreshProfile, holdCoins }}>{children}</Ctx.Provider>

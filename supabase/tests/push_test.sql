@@ -46,7 +46,7 @@ select t_as(:A); select roll_dice((select v::uuid from t_ctx where k = 'g')); se
 select t_assert(t_q(:B) like '🎲 Du bist dran!%(wartet)', 'online: erstmal warten');
 reset role;
 select push_tick(); select t_assert(t_q(:B) like '%(wartet)', 'noch zu früh');
-update push_queue set created_at = now() - interval '50 seconds'; update user_seen set seen_at = now() - interval '45 seconds';
+update push_queue set created_at = now() - interval '50 seconds'; update user_seen set seen_at = now() - interval '65 seconds';
 select push_tick(); select t_assert(t_q(:B) = '🎲 Du bist dran! | Kniffel gegen Alice', 'nachgeschickt');
 update push_queue set sent_at = null; update user_seen set seen_at = now();
 select push_tick(); select t_assert(t_q(:B) is null, 'hat es in der App gesehen');

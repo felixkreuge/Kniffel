@@ -1,3 +1,4 @@
+import { onLive, soon } from '../lib/live'
 import { useSecret } from '../lib/secret'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -26,7 +27,7 @@ type MatchRow = Match & { match_players: { user_id: string; forfeited: boolean; 
 
 type GameRow = Game & { game_players: { user_id: string; total: number; scores: Record<string, number>; profiles: Pick<Profile, 'display_name'> }[] }
 
-const NEWS_KEY = 'news-saal8'
+const NEWS_KEY = 'news-saal9'
 export function Home() {
   const { profile } = useAuth()
   const nav = useNavigate()
@@ -58,16 +59,14 @@ export function Home() {
     else setNewGame({ kind, intent, friend })
   }
   const load = useCallback(async () => {
-    const { data } = await supabase
-      .from('games')
-      .select('*, game_players(user_id, total, scores, profiles(display_name))')
-      .in('status', ['waiting', 'playing'])
-      .order('updated_at', { ascending: false })
-      .limit(50)
-    setGames((data as GameRow[]) ?? [])
-    const { data: ms } = await supabase.from('matches').select('*, match_players(user_id, forfeited, profiles(display_name))')
-      .in('status', ['waiting', 'playing']).order('updated_at', { ascending: false }).limit(50)
-    setMatches((ms as MatchRow[]) ?? [])
+    const [{ data }, { data: ms }] = await Promise.all([
+      supabase.from('games').select('*, game_players(user_id, total, scores, profiles(display_name))')
+        .in('status', ['waiting', 'playing']).order('updated_at', { ascending: false }).limit(50),
+      supabase.from('matches').select('*, match_players(user_id, forfeited, profiles(display_name))')
+        .in('status', ['waiting', 'playing']).order('updated_at', { ascending: false }).limit(50),
+    ])
+    if (data) setGames(data as GameRow[])
+    if (ms) setMatches(ms as MatchRow[])
   }, [])
 
   useEffect(() => {
@@ -78,19 +77,15 @@ export function Home() {
 
   useEffect(() => {
     load()
-    const ch = supabase
-      .channel(`home-${me}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'games' }, () => load())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'matches' }, () => load())
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'game_players', filter: `user_id=eq.${me}` }, async (p) => {
-        const gid = (p.new as { game_id: string }).game_id
-        const { data } = await supabase.from('games').select('created_by, mode, profiles!games_created_by_fkey(display_name)').eq('id', gid).maybeSingle()
-        const d = data as { created_by: string; mode: string; profiles: { display_name: string } } | null
-        if (d && d.created_by !== me) { fx.turn(); toast(d.mode === 'paper' ? `📝 ${d.profiles.display_name} hat euren Zettel geschickt` : `⚔️ ${d.profiles.display_name} fordert dich heraus!`, 'good') }
-        load()
-      })
-      .subscribe()
-    return () => { supabase.removeChannel(ch) }
+    const again = soon(load)
+    return onLive(async (e) => {
+      if (e && !['games', 'matches', 'game_players'].includes(e.table)) return
+      again()
+      if (e?.table !== 'game_players' || e.op !== 'INSERT' || e.row.user_id !== me) return
+      const { data } = await supabase.from('games').select('created_by, mode, profiles!games_created_by_fkey(display_name)').eq('id', e.row.game_id as string).maybeSingle()
+      const d = data as { created_by: string; mode: string; profiles: { display_name: string } } | null
+      if (d && d.created_by !== me) { fx.turn(); toast(d.mode === 'paper' ? `📝 ${d.profiles.display_name} hat euren Zettel geschickt` : `⚔️ ${d.profiles.display_name} fordert dich heraus!`, 'good') }
+    })
   }, [me, load, toast])
 
   const run = async (fn: () => Promise<void>) => {
@@ -275,7 +270,7 @@ export function Home() {
               <span className="text-2xl">✨</span>
               <div className="flex-1 text-sm">
                 <div className="font-black">Was ist neu</div>
-                <div className="text-muted text-xs leading-snug">🤫 „Spannend bis zum Schluss“: Punktestand erst am Ende zeigen · 📝 Zettel: Eingabe oben und unten getrennt einstellbar. Beides im Profil</div>
+                <div className="text-muted text-xs leading-snug">🎲 6er-Kniffel: Bonus oben ist jetzt +45 (ab 73 Punkten) · ⚡ Die App läuft flüssiger und spart Daten</div>
               </div>
               <button onClick={closeNews} className="w-12 h-12 -m-2 grid place-items-center text-muted" data-testid="whats-new-close" aria-label="Schließen">✕</button>
             </div>

@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import { useToast } from '../../components/ui'
 import { CoinCount, CoinIcon } from '../../components/Coins'
+import { onLive } from '../../lib/live'
 import { fx } from '../../lib/fx'
 
 /** Live-Topf in der Casino-Lobby */
@@ -19,11 +20,8 @@ export function JackpotBar() {
       if (ww) setLast({ name: ww.profiles.display_name, amount: ww.amount })
     }
     load()
-    const ch = supabase.channel('jackpot-bar')
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'casino_jackpot' }, (p) => setPot((p.new as { pot: number }).pot))
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'jackpot_wins' }, () => load())
-      .subscribe()
-    return () => { supabase.removeChannel(ch) }
+    const t = setInterval(() => { if (document.visibilityState === 'visible') load() }, 15_000)
+    return () => clearInterval(t)
   }, [])
   return (
     <div className="relative overflow-hidden rounded-3xl p-4 bg-gradient-to-r from-[#3a2600] via-[#8a6200] to-[#3a2600] border-2 border-gold shadow-[0_0_40px_-10px_rgba(255,200,61,.8)]" data-testid="jackpot">
@@ -49,21 +47,17 @@ export function JackpotWatcher() {
   const uid = profile?.id
   useEffect(() => {
     if (!uid) return
-    const ch = supabase.channel('jackpot-watch')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'jackpot_wins' }, async (p) => {
-        const w = p.new as { user_id: string; amount: number }
-        if (w.user_id === uid) { setBig(w.amount); fx.win(); setTimeout(() => setBig(null), 4500) }
-        else {
-          const { data } = await supabase.from('profiles').select('display_name').eq('id', w.user_id).maybeSingle()
-          toast(`🏆 ${(data as { display_name: string } | null)?.display_name ?? 'Jemand'} hat den Jackpot geknackt: ${w.amount.toLocaleString('de-DE')} Coins!`, 'good')
-        }
-      }).subscribe()
-    return () => { supabase.removeChannel(ch) }
+    return onLive((e) => {
+      if (e?.table !== 'jackpot_wins') return
+      const w = e.row as { user_id: string; amount: number; name: string }
+      if (w.user_id === uid) { setBig(w.amount); fx.win(); setTimeout(() => setBig(null), 4500) }
+      else toast(`🏆 ${w.name ?? 'Jemand'} hat den Jackpot geknackt: ${w.amount.toLocaleString('de-DE')} Coins!`, 'good')
+    })
   }, [uid, toast])
   return (
     <AnimatePresence>
       {big !== null && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[70] grid place-items-center bg-night/80 backdrop-blur-md pointer-events-none">
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[70] grid place-items-center bg-night/80 pointer-events-none">
           <motion.div initial={{ scale: 0.2, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 150, damping: 10 }} className="text-center">
             <div className="text-8xl">🏆</div>
             <div className="text-5xl font-black italic text-gold text-glow">JACKPOT!</div>

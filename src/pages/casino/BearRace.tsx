@@ -47,10 +47,9 @@ export function BearRace() {
 
   useEffect(() => {
     load()
-    const ch = supabase.channel('bears')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bear_bets' }, () => load())
-      .subscribe()
-    return () => { supabase.removeChannel(ch) }
+    // Wetten der anderen: kurz nachfragen, nur solange die Seite offen ist
+    const t = setInterval(() => { if (document.visibilityState === 'visible') load() }, 5000)
+    return () => clearInterval(t)
   }, [load])
 
   useEffect(() => {

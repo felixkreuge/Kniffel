@@ -1,3 +1,4 @@
+import { onLive } from '../../lib/live'
 import { useCallback, useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { supabase } from '../../lib/supabase'
@@ -36,14 +37,13 @@ export function CoinDuel() {
 
   useEffect(() => {
     load()
-    const ch = supabase.channel(`duels-${me.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'coin_duels' }, (p) => {
-        const d = p.new as Duel
-        if (p.eventType === 'INSERT' && d.opponent === me.id) fx.turn()
-        if (p.eventType === 'UPDATE' && d.status === 'done' && d.challenger === me.id) setShow(d)
-        load()
-      }).subscribe()
-    return () => { supabase.removeChannel(ch) }
+    return onLive((e) => {
+      if (e && e.table !== 'coin_duels') return
+      const d = e?.row as unknown as Duel | undefined
+      if (e?.op === 'INSERT' && d!.opponent === me.id) fx.turn()
+      if (e?.op === 'UPDATE' && d!.status === 'done' && d!.challenger === me.id) setShow(d!)
+      load()
+    })
   }, [load, me.id])
 
   useEffect(() => {
@@ -169,7 +169,7 @@ function DuelShow({ d, name, me, onClose }: { d: Duel; name: (id: string) => str
   const sum = (a: number[]) => a.reduce((x, y) => x + y, 0)
   const finished = step >= rounds.length
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-night/90 backdrop-blur-md grid place-items-center px-6" onClick={finished ? onClose : undefined} data-testid="duel-show">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-night/90 grid place-items-center px-6" onClick={finished ? onClose : undefined} data-testid="duel-show">
       <div className="w-full max-w-sm glass rounded-[28px] p-5 text-center">
         <div className="font-black text-lg mb-3">⚔️ {d.amount.toLocaleString('de-DE')} Coins</div>
         {[{ id: d.challenger, dice: r?.c ?? [1, 1, 1], st: RED }, { id: d.opponent, dice: r?.o ?? [1, 1, 1], st: BLUE }].map((p) => (

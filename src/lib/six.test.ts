@@ -31,7 +31,8 @@ describe('6er-Kniffel', () => {
     expect([k.labels.fullStraight, k.labels.tower, k.labels.villa, k.labels.under10]).toEqual(['Autobahn', 'Großes Full House', 'Zwei Drillinge', '10 oder weniger'])
     for (const c of k.cats) { expect(k.labels[c]).toBeTruthy(); expect(k.hints[c]).toBeTruthy() }
     const s: Scores = { ones: 3, twos: 10, fives: 30, sixes: 30 }
-    expect(totals(s, 0, SIX_RULES).bonus).toBe(100)
+    expect(totals(s, 0, SIX_RULES).bonus).toBe(45)
+    expect(totals(s, 0, { ...SIX_RULES, v: 3 }).bonus).toBe(100) // gewertete Spiele bleiben
     expect(totals({ ...s, ones: 2 }, 0, SIX_RULES).bonus).toBe(0)
   })
   it('Bot spielt ein volles Spiel ordentlich', () => {
@@ -61,6 +62,7 @@ describe('Zettel', () => {
     expect(n.rules).toEqual(SIX_RULES)
     expect(n.players[0].scores).toEqual({ smallStraight: 30, largeStraight: 0, fullHouse: 25, kniffel: 75, threeKind: 17, villa: 45 })
     expect(upgrade(n)).toBe(n)
+    expect(upgrade({ ...n, rules: { ...SIX_RULES, v: 3 } })).toEqual({ ...n, undo: [] })
   })
   it('Gast umbenennen geht, Account nicht, Dran-Sein bleibt', () => {
     const z = { ...newZettel(false, false, [{ id: 'a', name: 'A', guest: false }, { id: 'g1', name: 'Gast 1', guest: true }]), shared: true, pending: [] }

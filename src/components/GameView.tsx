@@ -108,7 +108,7 @@ export function GameView(p: Props) {
   const k = kit(p.rules)
   const six = p.rules.variant === 'six'
   const v2 = six && !!p.rules.v
-  const ghost = six && p.rules.v === 3 ? GHOST_SIX3 : v2 ? GHOST_SIX2 : six ? GHOST_SIX : GHOST
+  const ghost = six && (p.rules.v ?? 0) >= 3 ? GHOST_SIX3 : v2 ? GHOST_SIX2 : six ? GHOST_SIX : GHOST
   const icons = v2 ? ICON_SIX2 : six ? ICON_SIX : undefined
   const current = p.players.find((x) => x.id === p.currentId) ?? p.players[0]
   const [viewId, setViewId] = useState<string | null>(null)
@@ -369,7 +369,7 @@ export function GameView(p: Props) {
       </div>
 
       {/* Spieler */}
-      <div className="px-3 pb-safe pt-2 flex items-center gap-2 border-t border-white/10 bg-night/40 backdrop-blur">
+      <div className="px-3 pb-safe pt-2 flex items-center gap-2 border-t border-white/10 bg-night/60">
         <div className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto no-scrollbar p-1.5 -m-1">
         {p.players.map((pl, i) => {
           const active = pl.id === p.currentId

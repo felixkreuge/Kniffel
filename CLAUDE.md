@@ -42,9 +42,9 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
 
 ## Wo was liegt
 - Kniffel: `src/pages/OnlineGame.tsx`, `LocalGame.tsx`, `components/GameView.tsx`, `lib/scoring.ts`, `lib/bot.ts`
-- 6er-Kniffel: `rules.variant = 'six'`, alle Unterschiede über `kit(rules)` in `lib/scoring.ts`. **Regel-Version** `rules.v`: `3` = aktuell (22 Felder, Bonus ab 73, Straßen 30/40/50,
-  Full House 25, 6er-Kniffel 75; SQL `kniffel6_score3`, Migration 0022, Vektoren `lib/vectors6v3.json`), `2` = nur 30./31.12.2026 (Straßen 15/20/21, 0020),
-  ohne `v` = noch älter (23 Felder, ab 84, `kniffel6_score`). Offene v2-Zettel: Knopf „umrechnen“ (`upgrade` / `zettel_upgrade`).
+- 6er-Kniffel: `rules.variant = 'six'`, alle Unterschiede über `kit(rules)` in `lib/scoring.ts`. **Regel-Version** `rules.v`: `4` = aktuell (22 Felder, Bonus **+45** ab 73, Straßen 30/40/50,
+  Full House 25, 6er-Kniffel 75; Migration 0024), `3` = nur 31.12.2026 (gleich, aber Bonus +100; Punkte SQL `kniffel6_score3`, 0022, Vektoren `lib/vectors6v3.json`, gelten auch für v4), `2` = nur 30./31.12.2026 (Straßen 15/20/21, 0020),
+  ohne `v` = noch älter (23 Felder, ab 84, `kniffel6_score`). Offene v2/v3-Zettel: Knopf „umrechnen“ (`upgrade` / `zettel_upgrade`).
   Alte Regeln nie ändern oder löschen, gespeicherte Spiele brauchen sie. Neue Regeländerung = neue Version.
 - Zettel (am Tisch würfeln, am Handy eintragen): `src/pages/zettel/` (`ZettelPage` Übersicht, `Setup`, `Board` Eintragen, `parts` Filter/Tastenfeld/Tabelle, in der Tabelle kann man direkt eintragen),
   Logik `lib/zettel.ts`, Speicher + Abgleich `lib/zettelStore.ts`. Mehrere gleichzeitig. Nur mit Gästen: bleibt auf dem Handy, Wertung per `paper_submit`.
@@ -57,12 +57,15 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
   Handy-Seite `src/lib/push.ts`, `components/PushSettings.tsx`, `public/sw.js`. Wer online ist (`seen_ping`), bekommt nichts; `push_tick` (pg_cron, jede Minute) holt nach.
   Die Edge Function wird **nicht** von GitHub Actions ausgerollt: `POST /v1/projects/{ref}/functions/deploy?slug=push` (Management-API, `verify_jwt: false`).
   Geheimes nur bei Supabase: Function-Secrets `PUSH_KEY`, `VAPID_PUBLIC`, `VAPID_PRIVATE`, Vault `push_key`, `push_url`
+- Live-Updates: **ein** privater Kanal pro Person (`src/lib/live.ts`, `onLive`), beschickt von Triggern (Migration 0025). Kein `postgres_changes` mehr verwenden:
+  das prüft jede Änderung für jedes offene Handy. Neue Tabelle live = Trigger mit `live_send`. Presence/Emojis/Chat laufen über den Spielkanal. Nachfragen per Timer nur als Sicherheitsnetz
+- Tempo auf dem Handy: kein `backdrop-filter`, keine Dauer-Animation im Hintergrund, nur `transform`/`opacity` animieren
 - Kumpels: `src/lib/friends.ts`, `components/Friends.tsx`, Tabelle `friendships` + `friend_add`/`friend_remove`/`friends_list`
 - Spiel starten: `src/pages/match/NewKniffel.tsx` (Kacheln, Spielauswahl, Kniffel-Fenster), `NewMatch.tsx` (Saal-Spiele)
 - Spielesaal: `src/pages/match/` (`types.ts` = Spiel-Registry `GAMES`, `NewMatch.tsx`, `MatchPage.tsx`, je Spiel eine Komponente),
   Fundament in `supabase/migrations/0011_matches_ships.sql`
 - Casino: `src/pages/casino/`, Shop: `src/pages/Shop.tsx` + Tabelle `shop_items`, Statistik: `src/pages/Stats.tsx`
-- Pläne: `PLAN.md`, `docs/PLAN-neue-spiele.md`, `docs/VORSCHLAG-turniermodus.md` (wartet auf Go), Steckbriefe neuer Spiele in `docs/spiele/`
+- Pläne: `PLAN.md`, `docs/PLAN-neue-spiele.md`, `docs/VORSCHLAG-turniermodus.md` (zurückgestellt, 31.12.2026), Steckbriefe neuer Spiele in `docs/spiele/`
 
 ## Neue Spiele
 Immer über den Skill **`/neues-spiel`** (`.claude/skills/neues-spiel/`).

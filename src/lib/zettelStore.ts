@@ -1,5 +1,6 @@
 // Alle offenen Zettel auf diesem Handy (auch ohne Netz) + Abgleich der geteilten mit dem Server.
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { liveOk, onLive } from './live'
 import { errText, rpcT, supabase } from './supabase'
 import { ZRow, Zettel, mergeRow, payload, upgrade } from './zettel'
 
@@ -109,13 +110,13 @@ export function useZettel(me: string, note?: Note) {
   useEffect(() => {
     sync()
     const tick = () => { if (document.visibilityState === 'visible') sync() }
-    const t = setInterval(tick, 20_000)
+    // Kommen Live-Updates an, reicht einmal pro Minute zur Sicherheit
+    let n = 0
+    const t = setInterval(() => { if (!liveOk() || ++n % 3 === 0) tick() }, 20_000)
     document.addEventListener('visibilitychange', tick)
     window.addEventListener('online', tick)
-    const ch = supabase.channel(`zettel-${me}-${Math.random().toString(36).slice(2)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'zettel' }, (p) => { if ((p.new as ZRow)?.id) take(p.new as ZRow) })
-      .subscribe((s) => { if (s === 'SUBSCRIBED') pull() })
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick); window.removeEventListener('online', tick); supabase.removeChannel(ch) }
+    const off = onLive((e) => { if (!e) sync(); else if (e.table === 'zettel') take(e.row as unknown as ZRow) })
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick); window.removeEventListener('online', tick); off() }
   }, [me, sync])
 
   const change = useCallback((id: string, f: (z: Zettel) => Zettel) => {

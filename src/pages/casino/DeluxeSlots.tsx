@@ -233,7 +233,7 @@ export function DeluxeSlots() {
             <AnimatePresence>
               {banner && (
                 <motion.div initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.3 }}
-                  className="absolute inset-0 z-20 grid place-items-center bg-[#0b0221]/85 backdrop-blur-sm text-center">
+                  className="absolute inset-0 z-20 grid place-items-center bg-[#0b0221]/85 text-center">
                   <div>
                     <motion.div animate={{ rotate: [-3, 3, -3] }} transition={{ repeat: Infinity, duration: 0.6 }} className="text-4xl font-black italic text-gold text-glow">{banner.text}</motion.div>
                     {banner.kind === 'intro' && banner.sub ? (

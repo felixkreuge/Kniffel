@@ -162,7 +162,7 @@ export function LocalGame() {
           <motion.button
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             onClick={() => setHandover(null)}
-            className="fixed inset-0 z-50 bg-night/90 backdrop-blur-md grid place-items-center text-center px-8"
+            className="fixed inset-0 z-50 bg-night/90 grid place-items-center text-center px-8"
           >
             <div>
               <div className="text-6xl mb-4">📱➡️</div>
@@ -173,7 +173,7 @@ export function LocalGame() {
           </motion.button>
         )}
         {done && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/85 backdrop-blur-md grid place-items-center px-6">
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/92 grid place-items-center px-6">
             <div className="w-full max-w-sm glass rounded-[28px] p-6 text-center">
               <div className="text-4xl font-black italic text-gold">{sorted[0].name === 'Du' ? 'SIEG! 🏆' : `${sorted[0].name} gewinnt`}</div>
               <div className="flex flex-col gap-2 mt-5">

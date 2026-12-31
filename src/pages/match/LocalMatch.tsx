@@ -116,7 +116,7 @@ export function LocalMatch() {
       </Sheet>
       <AnimatePresence>
         {finished && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/85 backdrop-blur-md grid place-items-center px-6">
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/92 grid place-items-center px-6">
             <motion.div initial={{ scale: 0.8, y: 30 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', damping: 15 }} className="w-full max-w-sm glass rounded-[28px] p-6 text-center">
               <div className="text-3xl font-black italic text-gold" data-testid="result-title">{winners.length === 1 ? `${nameOf(winners[0])} gewinnt! 🏆` : winners.length ? 'Sieger:innen 🏆' : 'Unentschieden'}</div>
               <div className="flex flex-col gap-2 mt-5">
