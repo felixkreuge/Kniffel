@@ -121,6 +121,8 @@ begin execute format('select %I($1)', p_game || '_bot_move') into r using p_id; 
 
 \set QUIET off
 select t_sim('ships', 40, 2, '{}') ships;
+select t_sim('ships', 25, 2, '{"specials":true}') ships_extras;
+select t_sim('ships', 10, 2, '{"specials":true,"salvo":true,"touch":true}') ships_salve;
 select t_sim('schocken', 25, 3, '{"halves":1}') schocken;
 select t_sim('maumau', 40, 3, '{"rounds":"single"}') maumau;
 select t_sim('maumau', 6, 2, '{}') maumau_bis_100;

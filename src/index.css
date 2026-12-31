@@ -136,3 +136,19 @@ input { user-select: text; -webkit-user-select: text; }
   75% { transform: translate(-3px, -2px); }
 }
 .screen-shake { animation: screen-shake .35s ease-in-out 2; }
+
+/* ⚓ Schiffe versenken: alles gerenderte Bilder, bewegt wird nur per transform/opacity */
+.sea-cell { width: 10%; height: 10%; }
+.sea { position: absolute; left: 0; top: 0; width: 200%; height: 200%; background-size: 50% 50%; }
+.sea-move { animation: sea 70s linear infinite; }
+@keyframes sea { to { transform: translate3d(-50%, -50%, 0); } }
+.sea-grid { background-image: linear-gradient(to right, rgba(200,235,255,.2) 1px, transparent 1px), linear-gradient(to bottom, rgba(200,235,255,.2) 1px, transparent 1px); background-size: 10% 10%; box-shadow: inset 0 0 40px rgba(0,10,30,.55); background-color: rgba(0,20,45,.12); }
+.sea-grid { background-size: calc(100% / 10) calc(100% / 10); }
+.ship-wreck { filter: brightness(.55) sepia(.6) saturate(.8); opacity: .92; transform: scale(.95) rotate(1.4deg); transition: filter 1.4s, opacity 1.4s, transform 1.6s; }
+.ship-no img { animation: shipno .35s; }
+@keyframes shipno { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.flame { transform-origin: 50% 85%; animation: flame .5s ease-in-out infinite alternate; }
+@keyframes flame { from { transform: scale(.92, .9) rotate(-3deg); } to { transform: scale(1.04, 1.12) rotate(3deg); } }
+.sonar-ping { position: absolute; left: 50%; top: 50%; width: 140%; aspect-ratio: 1; margin: -70% 0 0 -70%; border-radius: 50%; border: 3px solid var(--color-win); animation: ping 1.1s ease-out 2 both; }
+@keyframes ping { from { transform: scale(0); opacity: 1; } to { transform: scale(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sea-move, .flame, .sonar-ping { animation: none; } .sonar-ping { opacity: 0; } }

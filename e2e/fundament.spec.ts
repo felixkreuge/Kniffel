@@ -1,5 +1,5 @@
 import { Page, expect, test } from '@playwright/test'
-import { phone, login, tester } from './helpers'
+import { phone, login, tester, pickShot } from './helpers'
 
 const closeRules = async (p: Page) => {
   const sheet = p.getByTestId('rules-sheet')
@@ -24,11 +24,11 @@ test('Fundament: Schiffe gegen Bot → Statistik → Shop-Design', async ({ brow
   await A.page.getByTestId('ships-ready').click()
   await expect(A.page.getByTestId('ships-status')).toBeVisible({ timeout: 20_000 })
 
-  let c = 0
-  for (let i = 0; i < 2000 && c < 100; i++) {
+  test.setTimeout(600_000)
+  for (let i = 0; i < 3000; i++) {
     if (await A.page.getByTestId('result-title').isVisible()) break
     if ((await A.page.getByTestId('table').getAttribute('data-turn')) !== '1') { await A.page.waitForTimeout(200); continue }
-    const cell = A.page.getByTestId(`enemy-${c++}`)
+    const cell = A.page.getByTestId(`enemy-${await pickShot(A.page)}`)
     await cell.click()
     await expect(cell).toHaveAttribute('data-shot', /miss|hit|sunk/, { timeout: 10_000 })
   }

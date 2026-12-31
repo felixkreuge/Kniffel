@@ -36,11 +36,13 @@ export function LocalMatch() {
   }, [game])
   const [ctx, setCtx] = useState<Ctx | null>(() => (setup ? start(setup) : null))
   const [shown, setShown] = useState<string | null>(null) // wer das Handy gerade bestätigt hat
+  const [hold, setHold] = useState<string | null>(null) // Schiffe: Einschlag noch ansehen, bevor weitergegeben wird
   const [menu, setMenu] = useState(false)
   const [rules, setRules] = useState(false)
 
   const r = setup ? LOCAL_RULES[setup.game] : null
-  const actor = ctx && r ? r.actor(ctx) : null
+  const next = ctx && r ? r.actor(ctx) : null
+  const actor = hold ?? next
   const secret = !!(ctx && r?.secret(ctx))
   const nameOf = (u: string | null) => ctx?.players.find((p) => p.user_id === u)?.profiles?.display_name ?? '?'
 
@@ -48,7 +50,7 @@ export function LocalMatch() {
   useEffect(() => { if (actor && !secret) setShown(actor) }, [actor, secret])
 
   const run = useCallback(async <T,>(fn: string, args: Record<string, unknown>, loud: boolean): Promise<T | null> => {
-    if (!ctx || !r || !actor) return null
+    if (!ctx || !r || !actor || hold) return null
     const h = r.rpc[fn]
     if (!h) return null
     const next = clone(ctx)
@@ -56,13 +58,16 @@ export function LocalMatch() {
       const res = h(next, actor, args)
       next.m.updated_at = new Date().toISOString()
       setCtx(next)
+      if (setup?.game === 'ships' && ['ships_shoot', 'ships_special'].includes(fn) && r.actor(next) !== actor) {
+        setHold(actor); setTimeout(() => setHold(null), next.m.status === 'finished' ? 2800 : 2100)
+      }
       if (next.m.status === 'finished' && ctx.m.status !== 'finished') fx.win()
       return (res ?? null) as T
     } catch (e) {
       if (loud) toast(e instanceof GameError ? e.message : 'Ups, das ging schief', 'error')
       return null
     }
-  }, [ctx, r, actor, toast])
+  }, [ctx, r, actor, hold, setup, toast])
   const act = useCallback(<T,>(fn: string, args: Record<string, unknown>) => run<T>(fn, args, true), [run])
   const rpc = useCallback(<T,>(fn: string, args: Record<string, unknown>) => run<T>(fn, args, false), [run])
 
@@ -70,7 +75,7 @@ export function LocalMatch() {
 
   const info = GAMES[setup.game]
   const Game = COMPONENTS[setup.game]
-  const finished = ctx.m.status !== 'playing'
+  const finished = ctx.m.status !== 'playing' && !hold
   const handover = !finished && actor && secret && shown !== actor
   const top = (
     <TopBar back="/" title={<span className="text-base">{info.icon} {info.name} <span className="text-xs text-muted">· Pass & Play</span></span>}

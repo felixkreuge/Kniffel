@@ -39,6 +39,28 @@ function tone(t: number, freq: number, dur = 0.12, vol = 0.12, type: OscillatorT
   o.start(a.currentTime + t); o.stop(a.currentTime + t + dur + 0.02)
 }
 
+/** Rauschen mit wanderndem Tiefpass: Kanone, Explosion, Wasser */
+function noise(t: number, dur: number, from: number, to: number, vol: number, type: BiquadFilterType = 'lowpass') {
+  const a = ac(); if (!a) return
+  const len = Math.floor(a.sampleRate * dur)
+  const buf = a.createBuffer(1, len, a.sampleRate)
+  const d = buf.getChannelData(0)
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2)
+  const src = a.createBufferSource(); src.buffer = buf
+  const f = a.createBiquadFilter(); f.type = type
+  f.frequency.setValueAtTime(from, a.currentTime + t); f.frequency.exponentialRampToValueAtTime(to, a.currentTime + t + dur)
+  const g = a.createGain(); g.gain.value = vol
+  src.connect(f).connect(g).connect(a.destination)
+  src.start(a.currentTime + t)
+}
+function sweep(t: number, from: number, to: number, dur: number, vol: number, type: OscillatorType = 'sine') {
+  const a = ac(); if (!a) return
+  const o = a.createOscillator(); o.type = type
+  o.frequency.setValueAtTime(from, a.currentTime + t); o.frequency.exponentialRampToValueAtTime(to, a.currentTime + t + dur)
+  const g = a.createGain(); g.gain.setValueAtTime(vol, a.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + t + dur)
+  o.connect(g).connect(a.destination); o.start(a.currentTime + t); o.stop(a.currentTime + t + dur + 0.02)
+}
+
 export const vibrate = (p: number | number[]) => { try { navigator.vibrate?.(p) } catch { /* iOS kann's nicht */ } }
 
 export const fx = {
@@ -50,6 +72,13 @@ export const fx = {
   },
   hold() { vibrate(12); click(0, 2600, 0.18, 0.03) },
   score() { vibrate(20); tone(0, 660); tone(0.08, 990) },
+  // Schiffe versenken
+  cannon() { vibrate(25); noise(0, 0.35, 1400, 90, 0.5); sweep(0, 130, 40, 0.3, 0.35) },
+  splash() { vibrate(10); noise(0, 0.55, 700, 2600, 0.16, 'bandpass'); noise(0.12, 0.5, 2500, 500, 0.08, 'bandpass') },
+  boom() { vibrate([40, 30, 70]); noise(0, 0.8, 1800, 60, 0.7); sweep(0, 110, 28, 0.6, 0.5) },
+  sink() { vibrate([80, 40, 80, 40, 220]); noise(0, 1.3, 2200, 45, 0.85); sweep(0, 95, 22, 1.1, 0.55); noise(0.5, 1.4, 300, 900, 0.12, 'bandpass'); for (let i = 0; i < 6; i++) sweep(0.8 + i * 0.12, 180 + i * 40, 420 + i * 60, 0.09, 0.05) },
+  sonar() { vibrate(15); sweep(0, 1250, 1180, 0.9, 0.16); sweep(0.55, 1250, 1180, 0.8, 0.05) },
+  torpedo() { vibrate([15, 40, 15]); noise(0, 1, 300, 900, 0.14, 'bandpass'); sweep(0, 90, 190, 0.9, 0.08, 'sawtooth') },
   zero() { vibrate([30, 40, 30]); tone(0, 220, 0.2, 0.1, 'sawtooth') },
   turn() { vibrate([10, 60, 10]); tone(0, 880, 0.08); tone(0.1, 1320, 0.1) },
   kniffel() {

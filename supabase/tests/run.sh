@@ -76,6 +76,8 @@ $P -f supabase/tests/live_test.sql >/dev/null
 echo "✓ Live-Kanal bestanden"
 $P -f supabase/tests/match_test.sql >/dev/null
 echo "✓ Spielesaal-Tests bestanden"
+$P -f supabase/tests/ships_test.sql >/dev/null
+echo "✓ Schiffe-Extras bestanden"
 $P -t -A -f supabase/tests/fundament_test.sql | sed -n '/^{/p' | sed 's/^/  Balancing: /'
 echo "✓ Fundament-Tests bestanden (Registry, Not-Aus, Bots, Protokoll, Statistik)"
 if [ -n "${EXTRA_SQL:-}" ]; then $P -f "$EXTRA_SQL"; fi

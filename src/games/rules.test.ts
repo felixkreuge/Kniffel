@@ -44,7 +44,7 @@ function autoMove(c: Ctx, game: GameKind) {
 
 describe('Pass & Play: komplette Partien', () => {
   const cases: [GameKind, string[], Record<string, unknown>][] = [
-    ['ships', ['A', 'B'], {}], ['ships', ['A', 'B'], { salvo: true, touch: true }],
+    ['ships', ['A', 'B'], {}], ['ships', ['A', 'B'], { salvo: true, touch: true }], ['ships', ['A', 'B'], { specials: true }],
     ['schocken', ['A', 'B', 'C'], {}], ['schocken', ['A', 'B'], { halves: 1 }],
     ['maumau', ['A', 'B', 'C'], {}], ['maumau', ['A', 'B'], { rounds: 'single' }],
     ['slf', ['A', 'B', 'C'], { rounds: 3 }],
@@ -116,4 +116,27 @@ describe('Saal-Vektoren (identisch zu SQL, geprüft in run.sh)', () => {
   it('Mau-Mau-Punkte', () => { for (const v of vectors.mmPoints) expect(mmPoints(v.c)).toBe(v.p) })
   it('SLF Normalisierung', () => { for (const v of vectors.slfNorm) { expect(slfNorm(v.t)).toBe(v.norm); expect(slfFirst(v.t)).toBe(v.first) } })
   it('SLF Punkte', () => { for (const v of vectors.slfScore) expect(slfScore(v.cats, v.letter, v.reveal as Record<string, Record<string, string>>, v.votes as Record<string, Record<string, string[]>>, v.n)).toEqual(v.points) })
+})
+
+describe('Schiffe versenken: Extras (gleicher Ablauf wie supabase/tests/ships_test.sql)', () => {
+  const f = [{ len: 5, x: 4, y: 0 }, { len: 4, x: 0, y: 2 }, { len: 3, x: 0, y: 4 }, { len: 3, x: 0, y: 6 }, { len: 2, x: 0, y: 8 }].map((s) => ({ ...s, dir: 'h' }))
+  const setup = (specials: boolean) => {
+    const c = newCtx('ships', ['A', 'B'], { specials }, seeded(5)); const R = LOCAL_RULES.ships
+    R.init(c); R.rpc.ships_place(c, 'p0', { p_ships: f }); R.rpc.ships_place(c, 'p1', { p_ships: f }); c.m.turn = 'p0'
+    return { c, sp: (u: string, p_kind: string, p_cell: number) => R.rpc.ships_special(c, u, { p_kind, p_cell }), shoot: (u: string, p_cell: number) => R.rpc.ships_shoot(c, u, { p_cell }) }
+  }
+  it('Aufklärer, Torpedo, Bombe', () => {
+    const { c, sp, shoot } = setup(true)
+    expect(() => sp('p1', 'bomb', 0)).toThrow('nicht dran')
+    expect(sp('p0', 'radar', 11)).toEqual({ found: 3 })
+    expect(c.m.turn).toBe('p0'); expect(c.m.state.scans.p0).toEqual([[11, 3]])
+    expect(() => sp('p0', 'radar', 0)).toThrow('schon benutzt')
+    expect(sp('p0', 'torpedo', 7)).toMatchObject({ cells: [0, 1, 2, 3, 4], result: 'hit' })
+    expect(sp('p0', 'bomb', 91)).toMatchObject({ cells: [81, 90, 91, 92], hits: 1 })
+    expect(shoot('p0', 80)).toMatchObject({ result: 'sunk', sunk: '2:0:8:h' })
+    expect(shoot('p0', 99)).toMatchObject({ result: 'miss' })
+    expect(c.m.turn).toBe('p1'); expect(c.m.state.last.n).toBe(5)
+    expect(sp('p1', 'torpedo', 15).cells).toHaveLength(10); expect(c.m.turn).toBe('p0')
+  })
+  it('nur wenn eingeschaltet', () => { expect(() => setup(false).sp('p0', 'bomb', 0)).toThrow('Extras sind') })
 })

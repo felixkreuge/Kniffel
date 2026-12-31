@@ -1,5 +1,5 @@
 import { Page, expect, test } from '@playwright/test'
-import { phone, login, tester } from './helpers'
+import { phone, login, tester, pickShot } from './helpers'
 
 const coins = async (p: Page) => Number((await p.getByTestId('coins').first().textContent())!.replace(/\./g, ''))
 
@@ -32,14 +32,30 @@ test('Schiffe versenken: komplettes Live-Spiel mit Einsatz', async ({ browser })
   await expect(A.page.getByTestId('ships-status')).toBeVisible({ timeout: 15_000 })
   await expect(B.page.getByTestId('ships-status')).toBeVisible({ timeout: 15_000 })
 
-  // Systematisch schießen, bis einer gewinnt
-  const next = { A: 0, B: 0 }
+  // Extras: je einmal, Aufklärer beendet den Zug nicht. Danach schießen, bis einer gewinnt
+  test.setTimeout(600_000)
+  const turn = async () => { for (;;) { for (const P of [A, B]) if ((await P.page.getByTestId('table').getAttribute('data-turn')) === '1') return P; await A.page.waitForTimeout(100) } }
+  const first = await turn()
+  await first.page.getByTestId('extra-radar').click()
+  await first.page.getByTestId('enemy-44').click()
+  await expect(first.page.getByTestId('enemy-scan')).toHaveAttribute('data-found', /\d/)
+  await expect(first.page.getByTestId('extra-radar')).toHaveAttribute('data-used', '1')
+  await expect(first.page.getByTestId('table')).toHaveAttribute('data-turn', '1')
+  await first.page.getByTestId('extra-torpedo').click()
+  await first.page.getByTestId('enemy-55').click()
+  await expect(first.page.getByTestId('enemy-50')).toHaveAttribute('data-shot', /miss|hit|sunk/)
+  const second = await turn()
+  if (second !== first) {
+    await second.page.getByTestId('extra-bomb').click()
+    await second.page.getByTestId('enemy-44').click()
+    for (const c of [34, 43, 44, 45, 54]) await expect(second.page.getByTestId(`enemy-${c}`)).toHaveAttribute('data-shot', /miss|hit|sunk/)
+  }
   for (let i = 0; i < 1500; i++) {
     if (await A.page.getByTestId('result-title').isVisible() || await B.page.getByTestId('result-title').isVisible()) break
     let moved = false
-    for (const [key, P] of [['A', A], ['B', B]] as const) {
+    for (const P of [A, B]) {
       if ((await P.page.getByTestId('table').getAttribute('data-turn')) !== '1') continue
-      const c = next[key]++
+      const c = await pickShot(P.page)
       await P.page.getByTestId(`enemy-${c}`).click()
       await expect(P.page.getByTestId(`enemy-${c}`)).toHaveAttribute('data-shot', /miss|hit|sunk/, { timeout: 10_000 })
       moved = true

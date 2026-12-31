@@ -1,3 +1,4 @@
+import { KLASSEN, SEA, art } from './match/ships/art'
 import { ReactNode, useCallback, useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { useAuth } from '../lib/auth'
@@ -5,7 +6,7 @@ import { Page, Sheet, TopBar, useToast } from '../components/ui'
 import { Cup } from '../components/Cup'
 import { Die } from '../components/Die'
 import { CoinIcon, CoinPill } from '../components/Coins'
-import { CARD_BACKS, DECKEL, DICE_PRESETS, DiceFinish, DiceStyle, FLEETS, GEAR_SLOTS, PipStyle, TILES, gearOf, resolveDice, type GearSlot } from '../lib/cosmetics'
+import { CARD_BACKS, DECKEL, DICE_PRESETS, DiceFinish, DiceStyle, GEAR_SLOTS, PipStyle, TILES, gearOf, resolveDice, type GearSlot } from '../lib/cosmetics'
 import { errText, supabase } from '../lib/supabase'
 import { fx } from '../lib/fx'
 import { fmt, levelFor } from '../lib/levels'
@@ -41,8 +42,8 @@ export function Preview({ item, big }: { item: ShopItem; big?: boolean }) {
     return <div className="flex">{[0, 1, 2].slice(0, big ? 3 : 2).map((i) => <div key={i} className="rounded-lg border-2 border-white/80 shadow-lg" style={{ width: w, height: w * 1.45, marginLeft: i ? -w * 0.45 : 0, transform: `rotate(${(i - 1) * 8}deg)`, background: CARD_BACKS[id] }} />)}</div>
   }
   if (kind === 'fleet') {
-    const c = big ? 22 : 13
-    return <div className="flex flex-col gap-1">{[5, 3, 2].map((n) => <div key={n} className="flex gap-0.5">{Array.from({ length: n }, (_, i) => <span key={i} className="rounded-[3px]" style={{ width: c, height: c, background: FLEETS[id]?.hull }} />)}</div>)}</div>
+    const c = big ? 34 : 17
+    return <div className="flex flex-col rounded-xl overflow-hidden p-1" style={{ background: `url(${SEA}) center/220px` }}>{KLASSEN.filter((_, i) => i !== 3 && i !== 1).map(({ k, len }) => <img key={k} src={art(id, k, 'h')} alt="" style={{ width: len * c, height: c }} />)}</div>
   }
   if (kind === 'deckel') {
     const d = DECKEL[id]; const w = big ? 90 : 52

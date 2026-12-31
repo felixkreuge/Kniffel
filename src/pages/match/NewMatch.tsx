@@ -13,7 +13,7 @@ import { GAMES, GameKind, PlayMode } from './types'
 
 type Settings = Record<string, unknown>
 const DEFAULTS: Record<GameKind, Settings> = {
-  ships: { touch: false, again: true, salvo: false },
+  ships: { touch: false, again: true, salvo: false, specials: true },
   schocken: { halves: 2, flip6: true },
   maumau: { seven: true, stack7: true, eight: true, jack: true, ace: false, rounds: 'multi' },
   slf: { rounds: 5, time: 90, cats: ['Stadt', 'Land', 'Fluss', 'Name', 'Tier', 'Beruf'] },
@@ -107,6 +107,7 @@ export function NewMatchSheet({ game, intent, friend, onClose }: { game: GameKin
             <Toggle on={!settings.touch} onChange={(v) => set('touch', !v)} label="Schiffe dürfen sich nicht berühren" />
             <Toggle on={!!settings.again} onChange={(v) => set('again', v)} label="Treffer = nochmal schießen" />
             <Toggle on={!!settings.salvo} onChange={(v) => set('salvo', v)} label="Salve" hint="So viele Schüsse wie eigene Schiffe schwimmen" />
+            <Toggle on={!!settings.specials} onChange={(v) => set('specials', v)} label="Extras" hint="Jeder hat je einmal Aufklärer, Bombe und Torpedo" />
           </>}
           {game === 'schocken' && <>
             <Toggle on={settings.halves === 2} onChange={(v) => set('halves', v ? 2 : 1)} label="Zwei Halbzeiten + Finale" hint="Aus = Kurzvariante mit einer Halbzeit" />

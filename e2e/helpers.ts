@@ -65,3 +65,17 @@ export async function playTurn(page: Page, rolls: number) {
   await expect(table).toHaveAttribute('data-rollno', '0', { timeout: 15_000 })
   await expect(table).toHaveAttribute('data-busy', '0', { timeout: 15_000 })
 }
+
+/** Schiffe versenken: nächstes sinnvolles Feld (Treffer verfolgen, sonst Schachbrett), damit Partien kurz bleiben */
+export const pickShot = (p: Page) => p.evaluate(() => {
+  const g = (c: number) => document.querySelector<HTMLElement>(`[data-testid=enemy-${c}]`)!
+  const free: number[] = [], hot: number[] = []
+  for (let c = 0; c < 100; c++) {
+    if (g(c).dataset.shot || g(c).dataset.safe) continue
+    const near = [c - 10, c + 10, c % 10 ? c - 1 : -1, c % 10 < 9 ? c + 1 : -1].some((z) => z >= 0 && z < 100 && g(z).dataset.shot === 'hit')
+    ;(near ? hot : free).push(c)
+  }
+  const grid = free.filter((c) => (Math.floor(c / 10) + c) % 2)
+  const from = hot.length ? hot : grid.length ? grid : free
+  return from[Math.floor(Math.random() * from.length)]
+})

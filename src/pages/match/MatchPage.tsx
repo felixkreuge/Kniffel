@@ -111,6 +111,16 @@ export function MatchPage() {
     return () => { stop = true; clearTimeout(botTimer.current) }
   }, [m?.vs_bot, m?.status, m?.updated_at, id, load])
 
+  // Ergebnis: Schiffe versenken zeigt erst noch den letzten Einschlag
+  const [over, setOver] = useState(false)
+  const wasOn = useRef(false)
+  useEffect(() => {
+    if (m?.status === 'playing') wasOn.current = true
+    if (m?.status !== 'finished' && m?.status !== 'aborted') { setOver(false); return }
+    const t = setTimeout(() => setOver(true), wasOn.current && m.game === 'ships' && m.state.phase === 'over' ? 2600 : 0)
+    return () => clearTimeout(t)
+  }, [m?.id, m?.status]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Regeln: beim ersten Spiel automatisch zeigen
   const [rulesOpen, setRulesOpen] = useState(false)
   useEffect(() => {
@@ -161,7 +171,7 @@ export function MatchPage() {
       </Sheet>
       <RulesSheet open={rulesOpen} onClose={() => setRulesOpen(false)} m={m} />
       <AnimatePresence>
-        {(m.status === 'finished' || m.status === 'aborted') && <Result m={m} players={players} me={me} onRematch={rematch} onHome={() => nav('/')} />}
+        {over && <Result m={m} players={players} me={me} onRematch={rematch} onHome={() => nav('/')} />}
       </AnimatePresence>
     </>
   )
@@ -170,6 +180,7 @@ export function MatchPage() {
 const SETTING_LABELS: Record<string, (v: unknown) => string | null> = {
   touch: (v) => (v ? 'Schiffe dürfen sich berühren' : 'Schiffe berühren sich nicht'),
   again: (v) => (v ? 'Treffer = nochmal schießen' : null),
+  specials: (v) => (v ? 'Extras: Aufklärer, Bombe, Torpedo' : null),
   salvo: (v) => (v ? 'Salve: ein Schuss pro schwimmendem Schiff' : null),
   halves: (v) => (v === 1 ? 'Kurzvariante: eine Halbzeit' : 'Zwei Halbzeiten + Finale'),
   flip6: (v) => (v ? 'Sechsen drehen erlaubt' : null),
