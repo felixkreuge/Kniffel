@@ -149,6 +149,7 @@ export function LocalGame() {
         rolling={rolling}
         busy={rolling}
         rules={rules}
+        over={done}
         round={Math.min(...players.map((p) => Object.keys(p.scores).length)) + 1}
         onToggleHold={(i) => { fx.hold(); setHeld(held.map((x, j) => (j === i ? !x : x))) }}
         onRoll={() => doRoll(held)}

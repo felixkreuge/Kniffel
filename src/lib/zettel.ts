@@ -137,11 +137,12 @@ export function mergeRow(z: Zettel | undefined, r: ZRow): Zettel {
   return pending.reduce(applyOp, base)
 }
 
-// ── Einstellung im Profil: Knöpfe oder Tastenfeld ──
+// ── Einstellung: Knöpfe oder Tastenfeld, oben und unten getrennt ──
 export type InputMode = 'buttons' | 'keypad'
-const INPUT_KEY = 'kniffel-zettel-eingabe'
-export const loadInput = (): InputMode => { try { return localStorage.getItem(INPUT_KEY) === 'keypad' ? 'keypad' : 'buttons' } catch { return 'buttons' } }
-export const saveInput = (m: InputMode) => { try { localStorage.setItem(INPUT_KEY, m) } catch { /* egal */ } }
+export type InputPart = 'upper' | 'lower'
+const INPUT_KEY = 'kniffel-zettel-eingabe' // bis 31.12.2026 eine Einstellung für alles, gilt weiter, solange nichts Neues gewählt ist
+export const loadInput = (part: InputPart): InputMode => { try { return (localStorage.getItem(`${INPUT_KEY}-${part}`) ?? localStorage.getItem(INPUT_KEY)) === 'keypad' ? 'keypad' : 'buttons' } catch { return 'buttons' } }
+export const saveInput = (part: InputPart, m: InputMode) => { try { localStorage.setItem(`${INPUT_KEY}-${part}`, m) } catch { /* egal */ } }
 
 // ── Filter für Zettel und Tabelle ──
 export type Filter = 'all' | 'open' | 'done'

@@ -5,7 +5,7 @@ import { setSoundOn, soundOn, fx } from '../lib/fx'
 import { disableShake, enableShake, shakeEnabled } from '../lib/useShake'
 import { Cup } from '../components/Cup'
 import { PushSettings } from '../components/PushSettings'
-import { InputMode, loadInput, saveInput } from '../lib/zettel'
+import { InputSettings, SecretToggle } from '../components/ZettelSettings'
 import { AdminPanel, AdminSaal } from '../components/AdminPanel'
 
 export function ProfilePage() {
@@ -13,7 +13,6 @@ export function ProfilePage() {
   const toast = useToast()
   const [sound, setSound] = useState(soundOn())
   const [shake, setShake] = useState(shakeEnabled())
-  const [input, setInput] = useState<InputMode>(loadInput)
   return (
     <Page>
       <TopBar title="Profil" />
@@ -40,17 +39,9 @@ export function ProfilePage() {
             label="Schütteln zum Würfeln"
             hint="Handy schütteln statt Button drücken"
           />
+          <SecretToggle />
         </div>
-        <div className="glass rounded-2xl p-4" data-testid="zettel-input">
-          <div className="font-semibold">📝 Eingabe auf dem Zettel</div>
-          <div className="text-xs text-muted mb-3">Punkte aus Knöpfen wählen oder selbst eintippen</div>
-          <div className="grid grid-cols-2 gap-2">
-            {([['buttons', 'Knöpfe'], ['keypad', 'Tastenfeld']] as const).map(([m, t]) => (
-              <button key={m} type="button" aria-pressed={input === m} onClick={() => { saveInput(m); setInput(m); fx.hold() }} data-testid={`zettel-input-${m}`}
-                className={`h-12 rounded-xl font-black border-2 ${input === m ? 'border-cyan bg-cyan/10' : 'border-white/10 bg-white/5'}`}>{t}</button>
-            ))}
-          </div>
-        </div>
+        <div className="glass rounded-2xl p-4"><InputSettings /></div>
         <div className="glass rounded-2xl p-4 text-sm text-muted">
           <div className="font-bold text-ink mb-1">📲 Als App installieren</div>
           iPhone: Teilen-Symbol → „Zum Home-Bildschirm“. Android: Menü ⋮ → „App installieren“. Dann läuft Kniffel im Vollbild.

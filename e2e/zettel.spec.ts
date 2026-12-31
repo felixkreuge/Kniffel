@@ -124,10 +124,11 @@ test('6er-Zettel: neue Felder, Tastenfeld, Filter, Tabelle, mehrere Zettel', asy
   const p = A.page
   await register(p, uniq('e2eT'))
   await p.getByTestId('nav-Profil').click()
-  await expect(p.getByTestId('zettel-input-buttons')).toHaveAttribute('aria-pressed', 'true')
-  await p.getByTestId('zettel-input-keypad').click()
+  for (const q of ['upper', 'lower']) await expect(p.getByTestId(`zettel-input-${q}-buttons`)).toHaveAttribute('aria-pressed', 'true')
+  await p.getByTestId('zettel-input-lower-keypad').click()
   await p.reload()
-  await expect(p.getByTestId('zettel-input-keypad')).toHaveAttribute('aria-pressed', 'true')
+  await expect(p.getByTestId('zettel-input-lower-keypad')).toHaveAttribute('aria-pressed', 'true')
+  await expect(p.getByTestId('zettel-input-upper-buttons')).toHaveAttribute('aria-pressed', 'true')
   await p.getByTestId('nav-Spielen').click()
   await p.getByTestId('mode-zettel').click()
   await p.getByTestId('zettel-six').click()
@@ -329,4 +330,46 @@ test('Alter 6er-Zettel: umrechnen auf die neuen Punkte, auch geteilt', async ({ 
     await expect(P.page.getByTestId('z-upgrade')).toHaveCount(0)
   }
   expect([...A.errors, ...B.errors]).toEqual([])
+})
+
+test('Eingabe oben/unten getrennt, Punktestand geheim bis zum Schluss', async ({ browser }) => {
+  const { page: p, errors } = await phone(browser)
+  await register(p, uniq('e2eL'))
+  await p.evaluate(() => { const id = JSON.parse(localStorage.getItem('kniffel-auth')!).user.id
+    const low = { threeKind: 17, fourKind: 0, fullHouse: 25, smallStraight: 30, largeStraight: 40, kniffel: 0 }
+    const pl = (pid: string, name: string, x: object) => ({ id: pid, name, guest: pid !== id, bonus: 0, scores: { twos: 6, threes: 9, fours: 12, fives: 15, sixes: 18, ...low, ...x } })
+    localStorage.setItem('kniffel-zettel-liste', JSON.stringify([{ id: crypto.randomUUID(), startedAt: '', undo: [], cur: 0, rules: { extraBonus: true, joker: true }, players: [pl(id, 'Ich', {}), pl('g1', 'Oma', { ones: 3, chance: 20 })] }])) })
+  await p.reload()
+  await expect(p.getByTestId('zettel-card')).toContainText('Oma 230')
+  await p.getByTestId('zettel-card').click()
+  // Mitten auf dem Zettel umstellen
+  await p.getByTestId('z-menu').click()
+  await p.getByTestId('zettel-input-lower-keypad').click()
+  await p.getByTestId('secret-toggle').getByRole('button').click()
+  await p.getByTestId('sheet-close').click()
+  for (const i of [0, 1]) await expect(p.getByTestId(`z-player-${i}`)).toContainText('?')
+  await expect(p.getByTestId('z-player-1')).not.toContainText('230')
+  await p.getByTestId('z-table').click()
+  await expect(p.getByTestId('t-player-1')).toContainText('?')
+  await expect(p.getByTestId('z-table-view')).not.toContainText('👑')
+  await p.getByTestId('z-table').click()
+  // Oben Auswahl, unten Ziffern
+  await p.getByTestId('z-ones').click()
+  await expect(p.getByTestId('z-values')).toBeVisible()
+  await expect(p.getByTestId('z-keypad')).toHaveCount(0)
+  await p.getByTestId('z-val-2').click(); await ready(p)
+  await p.reload()
+  await expect(p.getByTestId('z-player-0')).toContainText('?') // bleibt gespeichert
+  await p.getByTestId('z-chance').click()
+  await expect(p.getByTestId('z-keypad')).toBeVisible()
+  for (const d of '21') await p.getByTestId(`z-key-${d}`).click()
+  await p.getByTestId('z-key-ok').click()
+  // Alle fertig: jetzt wird aufgelöst
+  await expect(p.getByTestId('z-final')).toContainText('Oma gewinnt')
+  await expect(p.getByTestId('z-final')).toContainText('230')
+  // Normales Spiel: ebenfalls geheim, solo nicht
+  await p.goto('/#/local/bot')
+  await expect(p.getByTestId('game-total')).toHaveText('?')
+  await expect(p.getByTestId('total-p1').or(p.locator('[data-testid^="total-"]').last())).toHaveText('?')
+  expect(errors).toEqual([])
 })

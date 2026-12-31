@@ -8,6 +8,8 @@ import { Filter, Zettel, allDone, canExtra, enter, extra, inFilter, loadInput, n
 import type { ZettelStore } from '../../lib/zettelStore'
 import { Mate, loadMates } from '../../lib/friends'
 import { OnlineDot } from '../../components/Friends'
+import { InputSettings, SecretToggle } from '../../components/ZettelSettings'
+import { useSecret } from '../../lib/secret'
 import { fx } from '../../lib/fx'
 import { Group, groupsOf } from './groups'
 import { FilterBar, Keypad, ZettelTable } from './parts'
@@ -26,7 +28,6 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
   const toast = useToast()
   const k = kit(z.rules)
   const six = z.rules.variant === 'six'
-  const [input] = useState(loadInput)
   /** Angetippter Spieler, sonst wer dran ist */
   const [look, setLook] = useState<string | null>(null)
   /** Gerade eingetragen: Feld leuchtet, solange keine weitere Eingabe */
@@ -50,6 +51,8 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
   const [busy, setBusy] = useState(false)
   const finished = allDone(z)
   const [result, setResult] = useState(finished)
+  /** Punktestand bleibt geheim, bis alle fertig sind */
+  const secret = useSecret() && (!finished || !!flash) && z.players.length > 1
   const t = totals(p.scores, p.bonus, z.rules)
   const accounts = z.players.filter((x) => !x.guest).length
 
@@ -205,7 +208,7 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
           <button key={x.id} type="button" onClick={() => pick(x.id)} data-testid={`z-player-${i}`} aria-pressed={i === cur}
             className={`flex-1 min-w-[84px] h-14 rounded-2xl px-2 text-center ${i === cur ? 'bg-white text-navy' : 'glass'}`}>
             <span className={`block text-sm font-bold truncate ${i === cur ? '' : 'text-muted'}`}>{x.name}</span>
-            <span className="block font-mono font-black text-xl leading-none">{totals(x.scores, x.bonus, z.rules).total}</span>
+            <span className="block font-mono font-black text-xl leading-none">{secret ? '?' : totals(x.scores, x.bonus, z.rules).total}</span>
           </button>
         ))}
       </div>}
@@ -220,7 +223,7 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
         )}
       </div>
 
-      {table ? <ZettelTable z={z} turn={cur} me={me} filter={filter} flash={flash} onTap={tap} onPick={pick} /> : <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3 pt-0.5 flex flex-col gap-3">
+      {table ? <ZettelTable z={z} turn={cur} me={me} filter={filter} secret={secret} flash={flash} onTap={tap} onPick={pick} /> : <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-3 pt-0.5 flex flex-col gap-3">
         {block(upper)}
         {/* Trennt oben und unten; bleibt beim Scrollen und bei jedem Filter sichtbar */}
         <div className="sticky top-0 z-10 shrink-0 h-11 rounded-xl bg-night border border-white/15 flex items-center gap-2 px-3 text-[15px] font-bold text-muted" data-testid="z-bonus">
@@ -245,7 +248,7 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
       <Sheet open={!!open} onClose={() => setOpen(null)} title={oc && op ? `${op.name} · ${k.labels[oc]}` : ''}>
         {oc && open && op && <>
           <p className="text-base text-muted mb-2">{k.hints[oc]}{oc === 'superChance' && ' · schon verdoppelt eintragen'}{op.scores[oc] !== undefined && ` · bisher ${op.scores[oc] === 0 ? 'gestrichen' : op.scores[oc]}`}</p>
-          {input === 'keypad' && values.length > 1 ? <Keypad key={oc} values={values} onOk={(v) => put(oc, v, open.p)} /> : (
+          {values.length > 1 && loadInput(upNo ? 'upper' : 'lower') === 'keypad' ? <Keypad key={oc} values={values} onOk={(v) => put(oc, v, open.p)} /> : (
             <div className={`grid gap-2 ${many ? 'grid-cols-6' : 'grid-cols-3'}`} data-testid="z-values">
               {values.map((v) => (
                 <button key={v} type="button" onClick={() => put(oc, v, open.p)} data-testid={`z-val-${v}`}
@@ -276,6 +279,8 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
       </Sheet>
 
       <Sheet open={menu} onClose={() => setMenu(false)} title="Zettel">
+        <div className="glass rounded-2xl px-3 mb-3"><SecretToggle /></div>
+        <div className="glass rounded-2xl p-3 mb-3"><InputSettings /></div>
         <Guests z={z} store={store} />
         <Invite z={z} store={store} />
         <p className="text-sm text-muted my-3">Feld antippen = eintragen, doppelt antippen = streichen.</p>

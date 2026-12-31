@@ -5,6 +5,7 @@ import { useAuth } from '../../lib/auth'
 import { BottomNav, Page, Spinner, TopBar, useToast } from '../../components/ui'
 import { kit, totals } from '../../lib/scoring'
 import { Zettel, allDone, zettelTitle } from '../../lib/zettel'
+import { useSecret } from '../../lib/secret'
 import { useZettel } from '../../lib/zettelStore'
 import { Setup } from './Setup'
 import { Board } from './Board'
@@ -49,6 +50,7 @@ export function ZettelList({ list, me, current, onPick, onNew }: { list: Zettel[
 
 export function ZettelCard({ z, me, on, onClick }: { z: Zettel; me: string; on?: boolean; onClick: () => void }) {
   const cats = kit(z.rules).cats.length
+  const secret = useSecret() && !allDone(z) && z.players.length > 1
   const filled = z.players.reduce((n, p) => n + Object.keys(p.scores).length, 0)
   const pct = Math.round((filled / (cats * z.players.length)) * 100)
   return (
@@ -58,7 +60,7 @@ export function ZettelCard({ z, me, on, onClick }: { z: Zettel; me: string; on?:
         <span className="w-11 h-11 shrink-0 rounded-xl bg-hertha/40 grid place-items-center text-xl">📝</span>
         <span className="flex-1 min-w-0">
           <span className="block font-bold truncate">{z.rules.variant === 'six' && <span className="text-gold">6er · </span>}{zettelTitle(z, me)}</span>
-          <span className="block text-xs text-muted truncate">{z.players.map((p) => `${p.id === me ? 'Du' : p.name} ${totals(p.scores, p.bonus, z.rules).total}`).join(' · ')}</span>
+          <span className="block text-xs text-muted truncate">{z.players.map((p) => `${p.id === me ? 'Du' : p.name}${secret ? '' : ` ${totals(p.scores, p.bonus, z.rules).total}`}`).join(' · ')}</span>
         </span>
         <span className="text-right text-[11px] font-bold text-muted shrink-0">
           <span className="block">{allDone(z) ? 'fertig 🏆' : `${pct} %`}</span>

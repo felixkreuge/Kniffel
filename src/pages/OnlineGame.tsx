@@ -1,3 +1,4 @@
+import { useSecret } from '../lib/secret'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -18,6 +19,7 @@ const PHRASES = ['Na warte! 😤', 'Glück gehabt 🍀', 'Ha Ho He! 💙', 'GG �
 const ROLL_MS = 900
 
 export function OnlineGame() {
+  const secret = useSecret()
   const { id } = useParams<{ id: string }>()
   const { profile } = useAuth()
   const me = profile!.id
@@ -352,6 +354,7 @@ export function OnlineGame() {
         rollKey={rollKey}
         rolling={rolling}
         rules={{ ...DEFAULT_RULES, ...game.rules }}
+        over={game.status !== 'playing'}
         round={isAsync ? myFilled + 1 : game.round}
         onToggleHold={toggle}
         onRoll={roll}
@@ -429,9 +432,11 @@ export function OnlineGame() {
             <motion.div initial={{ scale: 0.85, y: 20 }} animate={{ scale: 1, y: 0 }} className="w-full max-w-sm glass rounded-[28px] p-6 text-center">
               <div className="text-5xl mb-2">⏳</div>
               <div className="text-3xl font-black italic">Fertig!</div>
-              <div className="mt-2 text-muted">Du hast</div>
-              <div className="font-mono font-black text-5xl text-gold">{mine?.total ?? 0}</div>
-              <div className="text-muted">Punkte</div>
+              {secret ? <div className="mt-2 text-muted">Dein Ergebnis bleibt geheim, bis alle fertig sind 🤫</div> : <>
+                <div className="mt-2 text-muted">Du hast</div>
+                <div className="font-mono font-black text-5xl text-gold">{mine?.total ?? 0}</div>
+                <div className="text-muted">Punkte</div>
+              </>}
               <div className="mt-4 rounded-2xl bg-white/5 p-3 text-sm">
                 {players.filter((p) => p.user_id !== me).map((p) => (
                   <div key={p.user_id}><b>{p.profiles?.display_name}</b>: {p.forfeited ? 'aufgegeben 🏳️' : `${Object.keys(p.scores ?? {}).length}/${fields} Felder`}</div>

@@ -1,3 +1,4 @@
+import { useSecret } from '../lib/secret'
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -25,13 +26,14 @@ type MatchRow = Match & { match_players: { user_id: string; forfeited: boolean; 
 
 type GameRow = Game & { game_players: { user_id: string; total: number; scores: Record<string, number>; profiles: Pick<Profile, 'display_name'> }[] }
 
-const NEWS_KEY = 'news-saal7'
+const NEWS_KEY = 'news-saal8'
 export function Home() {
   const { profile } = useAuth()
   const nav = useNavigate()
   const [news, setNews] = useState(() => { try { return !localStorage.getItem(NEWS_KEY) } catch { return false } })
   const closeNews = () => { setNews(false); try { localStorage.setItem(NEWS_KEY, '1') } catch { /* egal */ } }
   const toast = useToast()
+  const secret = useSecret()
   const closeNew = useCallback(() => setNewGame(null), [])
   const [games, setGames] = useState<GameRow[]>([])
   const [matches, setMatches] = useState<MatchRow[]>([])
@@ -143,7 +145,7 @@ export function Home() {
             {g.mode === 'async' && opp
               ? (n > 2 ? `Du ${filled(g, me)}/${fields(g)} · ${g.game_players.filter((p) => p.user_id !== me && filled(g, p.user_id) === fields(g)).length}/${n - 1} Gegner fertig` : `Du ${filled(g, me)}/${fields(g)} · ${opp.profiles.display_name} ${filled(g, opp.user_id)}/${fields(g)} · Punkte verdeckt`)
               : n > 2 ? `Runde ${Math.min(g.round, fields(g))}/${fields(g)} · ${g.game_players.map((p) => p.profiles.display_name).join(', ')}`
-              : `Runde ${Math.min(g.round, fields(g))}/${fields(g)} · ${mine?.total ?? 0}${opp ? ` : ${opp.total}` : ''} Punkte`}
+              : `Runde ${Math.min(g.round, fields(g))}/${fields(g)}${secret && opp ? ' · Punkte geheim' : ` · ${mine?.total ?? 0}${opp ? ` : ${opp.total}` : ''} Punkte`}`}
           </div>
         </div>
         <div className={`text-xs font-black ${turn ? 'text-cyan' : 'text-muted'}`}>{turn ? 'DU BIST DRAN' : g.status === 'waiting' ? '' : 'wartet'}</div>
@@ -273,7 +275,7 @@ export function Home() {
               <span className="text-2xl">✨</span>
               <div className="flex-1 text-sm">
                 <div className="font-black">Was ist neu</div>
-                <div className="text-muted text-xs leading-snug">🎲 6er-Kniffel: Kleine Straße 30, Große 40, Autobahn 50, Full House 25, 6er-Kniffel 75 · 📝 Zettel: direkt in der Tabelle eintragen, Gäste umbenennen, größere Schrift</div>
+                <div className="text-muted text-xs leading-snug">🤫 „Spannend bis zum Schluss“: Punktestand erst am Ende zeigen · 📝 Zettel: Eingabe oben und unten getrennt einstellbar. Beides im Profil</div>
               </div>
               <button onClick={closeNews} className="w-12 h-12 -m-2 grid place-items-center text-muted" data-testid="whats-new-close" aria-label="Schließen">✕</button>
             </div>

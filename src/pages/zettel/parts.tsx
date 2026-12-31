@@ -41,8 +41,10 @@ export function Keypad({ values, onOk }: { values: number[]; onOk: (v: number) =
 const TOP = ['bg-hertha-light', 'bg-loss', 'bg-gold', 'bg-win', 'bg-cyan', 'bg-[#b07cff]', 'bg-white', 'bg-[#ff8a00]']
 
 /** Alle Spieler nebeneinander, jedes Feld lässt sich antippen. Namen, Bonus und Gesamt bleiben beim Scrollen stehen. */
-export function ZettelTable({ z, turn, me, filter, flash, onTap, onPick, pots }: {
+export function ZettelTable({ z, turn, me, filter, flash, onTap, onPick, pots, secret }: {
   z: { rules: Rules; players: Pick<ZPlayer, 'id' | 'name' | 'scores' | 'bonus'>[] }; turn: number; me?: string; filter: Filter; flash: { p: string; c: Category } | null; onTap: (c: Category, player: string) => void; onPick: (player: string) => void
+  /** Punktestand noch nicht verraten */
+  secret?: boolean
   /** Beim Würfeln am Handy: was der Wurf je Spieler bringen würde */
   pots?: Record<string, Partial<Record<Category, number>>>
 }) {
@@ -94,8 +96,8 @@ export function ZettelTable({ z, turn, me, filter, flash, onTap, onPick, pots }:
             {z.players.map((p, i) => (
               <th key={p.id} scope="col" className={`sticky top-0 z-20 ${bg} px-0.5 py-1`}>
                 <button type="button" onClick={() => onPick(p.id)} aria-pressed={i === turn} data-testid={`t-player-${i}`} className={`w-full flex flex-col justify-center h-14 rounded-xl px-1 ${i === turn ? 'bg-white text-navy' : 'bg-white/10'}`}>
-                  <span className="block text-sm font-black truncate">{sums[i].total === best && best > 0 && '👑'}{p.id === me ? 'Du' : p.name}</span>
-                  <span className="block font-mono text-xl font-black leading-none">{sums[i].total}</span>
+                  <span className="block text-sm font-black truncate">{!secret && sums[i].total === best && best > 0 && '👑'}{p.id === me ? 'Du' : p.name}</span>
+                  <span className="block font-mono text-xl font-black leading-none">{secret ? '?' : sums[i].total}</span>
                 </button>
               </th>
             ))}

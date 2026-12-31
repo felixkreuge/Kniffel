@@ -8,6 +8,7 @@ import {
   Category, Rules, Scores, UPPER,
   extraBonusFor, isKniffel, kit, potentials, totals,
 } from '../lib/scoring'
+import { useSecret } from '../lib/secret'
 import { fx } from '../lib/fx'
 import { Group, groupsOf } from '../pages/zettel/groups'
 import { ZettelTable } from '../pages/zettel/parts'
@@ -41,6 +42,8 @@ interface Props {
   busy?: boolean
   rules: Rules
   round: number
+  /** Partie vorbei: Punktestand darf auf jeden Fall gezeigt werden */
+  over?: boolean
   onToggleHold: (i: number) => void
   onRoll: () => void
   onScore: (c: Category) => void
@@ -195,6 +198,8 @@ export function GameView(p: Props) {
     )
   }
 
+  /** Punktestand bleibt geheim, bis alle fertig sind */
+  const secret = useSecret() && !p.over && p.players.length > 1
   const t = totals(viewed.scores, viewed.bonus, p.rules)
   const compact = p.players.length > 2
   const showDice = p.rollNo > 0
@@ -315,7 +320,7 @@ export function GameView(p: Props) {
           <div className="flex-1 min-w-0 flex flex-col justify-between gap-1.5">
             <div className="flex items-baseline gap-2 pl-1">
               <span className="text-base text-muted font-bold">Gesamt</span>
-              <motion.span key={t.total} initial={{ scale: 1.25 }} animate={{ scale: 1 }} className="font-mono text-3xl leading-none font-black origin-left">{t.total}</motion.span>
+              <motion.span key={secret ? '?' : t.total} initial={{ scale: 1.25 }} animate={{ scale: 1 }} className="font-mono text-3xl leading-none font-black origin-left" data-testid="game-total">{secret ? '?' : t.total}</motion.span>
             </div>
             {shown.length > 1 && <button type="button" onClick={() => setTable(true)} data-testid="game-table" className="h-12 rounded-2xl glass font-black text-base">Tabelle</button>}
           </div>
@@ -389,7 +394,7 @@ export function GameView(p: Props) {
               <span className={`min-w-0 ${compact ? 'text-center' : 'text-left'}`}>
                 <span className={`block text-muted font-semibold truncate ${compact ? 'max-w-[60px] text-xs leading-tight' : 'max-w-[90px] text-sm'}`}>{pl.name}</span>
                 <span className={`block font-mono font-black leading-none ${compact ? "text-sm" : "text-lg"}`} data-testid={`total-${pl.id}`}>
-                  {pl.hidden ? <span className="text-sm">🔒 {Object.keys(pl.scores).length}/{k.cats.length}</span> : totals(pl.scores, pl.bonus, p.rules).total}
+                  {pl.hidden ? <span className="text-sm">🔒 {Object.keys(pl.scores).length}/{k.cats.length}</span> : secret ? '?' : totals(pl.scores, pl.bonus, p.rules).total}
                 </span>
               </span>
             </button>
@@ -405,7 +410,7 @@ export function GameView(p: Props) {
       {/* Alle nebeneinander; das eigene Feld lässt sich hier auch auswählen */}
       <Sheet open={table} onClose={() => setTable(false)} title="Tabelle">
         <div className="h-[72dvh] -mx-2 flex flex-col">
-          <ZettelTable z={{ rules: p.rules, players: shown }} turn={shown.findIndex((x) => x.id === current.id)} filter="all" flash={null} pots={{ [current.id]: pots }}
+          <ZettelTable z={{ rules: p.rules, players: shown }} turn={shown.findIndex((x) => x.id === current.id)} filter="all" secret={secret} flash={null} pots={{ [current.id]: pots }}
             onPick={(id) => { setViewId(id); setTable(false) }}
             onTap={(c, id) => { if (id !== current.id || !canScore || current.scores[c] !== undefined) return; setViewId(null); setSel(c); fx.hold(); setTable(false) }} />
         </div>
