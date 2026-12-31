@@ -61,7 +61,7 @@ function Harbor({ fleet, setFleet, skin, touch }: { fleet: Ship[]; setFleet: (f:
     if (drag.moved) n = ok ? snap : nearest(snap, others(i), touch, 2.3)
     else {
       const dir = s.dir === 'h' ? 'v' as const : 'h' as const, m = Math.floor((s.len - 1) / 2)
-      n = nearest({ ...s, dir, x: s.x + (s.dir === 'h' ? m : -m), y: s.y + (s.dir === 'h' ? -m : m) }, others(i), touch, 4)
+      n = nearest({ ...s, dir, x: s.x + (s.dir === 'h' ? m : -m), y: s.y + (s.dir === 'h' ? -m : m) }, others(i), touch, 14)
     }
     if (!n) { shake(i); return }
     fx.score(); setFleet(fleet.map((o, k) => (k === i ? n! : o)))
