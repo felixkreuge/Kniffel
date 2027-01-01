@@ -15,6 +15,9 @@ function ac() {
   } catch { return null }
 }
 
+/** Gemeinsamer Tonausgang (null, wenn stumm) */
+export const audio = () => ac()
+
 function click(t: number, freq: number, vol = 0.25, dur = 0.05) {
   const a = ac(); if (!a) return
   const len = Math.floor(a.sampleRate * dur)

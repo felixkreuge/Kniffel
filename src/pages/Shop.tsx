@@ -2,6 +2,8 @@ import { useLocation } from 'react-router-dom'
 import { KLASSEN, SEA, art } from './match/ships/art'
 import { ReactNode, useCallback, useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
+import { BallPic, JerseyPic } from './casino/elfmeter/pics'
+import { JUBEL } from './casino/elfmeter/looks'
 import { PCard } from './poker/parts'
 import { useAuth } from '../lib/auth'
 import { Page, Sheet, TopBar, useToast } from '../components/ui'
@@ -15,7 +17,7 @@ import { fx } from '../lib/fx'
 import { fmt, levelFor } from '../lib/levels'
 import type { ShopItem } from '../lib/types'
 
-const WHAT: Record<string, string> = { cup: 'Becher', dice: 'Würfel', bg: 'App-Hintergrund', felt: 'Kniffel-Tisch', cards: 'Kartenrücken', ptable: 'Pokertisch', deck: 'Kartenblatt', fleet: 'Schiffe versenken', deckel: 'Schocken', tiles: 'Stadt-Land-Fluss' }
+const WHAT: Record<string, string> = { cup: 'Becher', dice: 'Würfel', bg: 'App-Hintergrund', felt: 'Kniffel-Tisch', cards: 'Kartenrücken', ptable: 'Pokertisch', deck: 'Kartenblatt', trikot: 'Trikot', ball: 'Fußball', jubel: 'Torjubel', fleet: 'Schiffe versenken', deckel: 'Schocken', tiles: 'Stadt-Land-Fluss' }
 const SWATCHES = ['#005ca9', '#0a6fd1', '#ffffff', '#0b1a2e', '#e0234e', '#ffc83d', '#39ff88', '#3fd0ff', '#5b2bd6', '#ff7a00', '#ff4fa3', '#2a2f38']
 const FINISHES: { k: DiceFinish; l: string }[] = [{ k: 'gloss', l: 'Glanz' }, { k: 'matte', l: 'Matt' }, { k: 'metal', l: 'Metall' }, { k: 'glass', l: 'Glas' }]
 const PIPSTYLES: { k: PipStyle; l: string }[] = [{ k: 'pips', l: 'Punkte' }, { k: 'numbers', l: 'Zahlen' }, { k: 'stars', l: 'Sterne' }, { k: 'peaks', l: 'Berge' }, { k: 'skulls', l: 'Pirat' }]
@@ -64,6 +66,9 @@ export function Preview({ item, big }: { item: ShopItem; big?: boolean }) {
     const c = big ? 34 : 17
     return <div className="flex flex-col rounded-xl overflow-hidden p-1" style={{ background: `url(${SEA}) center/220px` }}>{KLASSEN.filter((_, i) => i !== 3 && i !== 1).map(({ k, len }) => <img key={k} src={art(id, k, 'h')} alt="" loading="lazy" style={{ width: len * c, height: c }} />)}</div>
   }
+  if (kind === 'trikot') return <JerseyPic id={id} size={big ? 190 : 104} />
+  if (kind === 'ball') return <BallPic id={id} size={big ? 150 : 76} />
+  if (kind === 'jubel') return <span className={big ? 'text-8xl' : 'text-5xl'}>{JUBEL[id]?.icon}</span>
   if (kind === 'deckel') {
     const d = DECKEL[id]; const w = big ? 90 : 52
     return <div className="relative" style={{ width: w, height: w * 0.55 + 5 * 4 }}>{Array.from({ length: 5 }, (_, i) => <span key={i} className="absolute left-0 rounded-full border-2" style={{ width: w, height: w * 0.55, bottom: i * 4, background: d?.bg, borderColor: d?.rim }} />)}</div>

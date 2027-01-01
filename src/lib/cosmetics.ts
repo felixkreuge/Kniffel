@@ -1,3 +1,4 @@
+import { BALLS, JERSEYS, JUBEL } from '../pages/casino/elfmeter/looks'
 import bergeTag from '../assets/shop/berge-tag.svg?url'
 
 export type DiceFinish = 'matte' | 'gloss' | 'metal' | 'glass'
@@ -65,8 +66,11 @@ const HELL = ['soelden', 'himmel', 'schnee', 'karibik', 'mandarine', 'minze', 'z
 export const isBright = (bg?: string) => HELL.includes(bg ?? '')
 
 // ───────────── Spielesaal-Designs (Shop-Kategorie „saal“, Profil-Spalte gear) ─────────────
-export type GearSlot = 'felt' | 'cards' | 'fleet' | 'deckel' | 'tiles' | 'ptable' | 'deck'
+export type GearSlot = 'felt' | 'cards' | 'fleet' | 'deckel' | 'tiles' | 'ptable' | 'deck' | 'trikot' | 'ball' | 'jubel'
 export const GEAR_SLOTS: { slot: GearSlot; label: string; icon: string }[] = [
+  { slot: 'trikot', label: 'Elfmeter · Trikot', icon: '👕' },
+  { slot: 'ball', label: 'Elfmeter · Ball', icon: '⚽' },
+  { slot: 'jubel', label: 'Elfmeter · Torjubel', icon: '🎉' },
   { slot: 'felt', label: 'Kniffel · Würfeltisch', icon: '🎲' },
   { slot: 'ptable', label: 'Poker · Tisch', icon: '♠\uFE0E' },
   { slot: 'deck', label: 'Poker · Kartenblatt', icon: '🃏' },
@@ -168,9 +172,9 @@ export const TILES: Record<string, string> = {
   karibik: 'bg-gradient-to-br from-[#2fe0d0] to-[#0a7f9e] text-[#fff3c4]',
   lava: 'bg-gradient-to-br from-[#120302] to-[#5a1206] text-[#ff8a2a] ring-2 ring-[#ff5a1a]',
 }
-export const GEAR_DEFAULT: Record<GearSlot, string> = { ptable: 'classic', deck: 'classic', felt: 'classic', cards: 'classic', fleet: 'grau', deckel: 'classic', tiles: 'classic' }
+export const GEAR_DEFAULT: Record<GearSlot, string> = { trikot: 'heim', ball: 'flutlicht', jubel: 'arme', ptable: 'classic', deck: 'classic', felt: 'classic', cards: 'classic', fleet: 'grau', deckel: 'classic', tiles: 'classic' }
 export function gearOf(raw: unknown, slot: GearSlot): string {
   const v = ((raw ?? {}) as Record<string, string>)[slot]
-  const tbl: Record<GearSlot, string[]> = { ptable: Object.keys(PTABLES), deck: Object.keys(DECKS), felt: Object.keys(FELTS), cards: Object.keys(CARD_BACKS), fleet: FLEETS, deckel: Object.keys(DECKEL), tiles: Object.keys(TILES) }
+  const tbl: Record<GearSlot, string[]> = { trikot: Object.keys(JERSEYS), ball: Object.keys(BALLS), jubel: Object.keys(JUBEL), ptable: Object.keys(PTABLES), deck: Object.keys(DECKS), felt: Object.keys(FELTS), cards: Object.keys(CARD_BACKS), fleet: FLEETS, deckel: Object.keys(DECKEL), tiles: Object.keys(TILES) }
   return v && tbl[slot].includes(v) ? v : GEAR_DEFAULT[slot]
 }

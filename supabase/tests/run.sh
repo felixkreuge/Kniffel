@@ -85,6 +85,10 @@ $P -f supabase/tests/coins_test.sql >/dev/null
 node -e 'console.log("do $t$ begin if coin_rules() <> $q$" + JSON.stringify(require("./src/lib/rewards.json")) + "$q$::jsonb then raise exception $e$rewards.json passt nicht zu coin_rules()$e$; end if; end $t$;")' > "$WORK/rewards.sql"
 $P -f "$WORK/rewards.sql"
 echo "✓ Jackpot und Coins bestanden"
+$P -f supabase/tests/elfmeter_test.sql >/dev/null
+node -e 'console.log("do $t$ begin if penalty_rules() <> $q$" + JSON.stringify(require("./src/pages/casino/elfmeter/rules.json")) + "$q$::jsonb then raise exception $e$rules.json passt nicht zu penalty_rules()$e$; end if; end $t$;")' > "$WORK/penalty.sql"
+$P -f "$WORK/penalty.sql"
+echo "✓ Elfmeterschießen bestanden"
 $P -f supabase/tests/live_test.sql >/dev/null
 echo "✓ Live-Kanal bestanden"
 $P -f supabase/tests/match_test.sql >/dev/null

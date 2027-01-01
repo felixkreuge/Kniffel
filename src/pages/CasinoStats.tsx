@@ -26,7 +26,7 @@ const GAME: Record<string, { name: string; icon: string }> = {
   deluxe: { name: 'Goldener Bär Deluxe', icon: '🏆' }, slots: { name: 'Einarmiger Bandit', icon: '🎰' },
   roulette: { name: 'Roulette', icon: '🎡' }, wheel: { name: 'Glücksrad', icon: '🎯' },
   overunder: { name: 'Über/Unter 7', icon: '🎲' }, coinflip: { name: 'Münzwurf', icon: '🪙' },
-  crash: { name: 'Rakete', icon: '🚀' }, mines: { name: 'Minenfeld', icon: '💣' }, plinko: { name: 'Plinko', icon: '🔺' },
+  penalty: { name: 'Elfmeterschießen', icon: '⚽' }, crash: { name: 'Rakete', icon: '🚀' }, mines: { name: 'Minenfeld', icon: '💣' }, plinko: { name: 'Plinko', icon: '🔺' },
   hilo: { name: 'Höher/Tiefer', icon: '⬆️' }, blackjack: { name: 'Blackjack', icon: '🃏' }, dicepoker: { name: 'Würfelpoker', icon: '🎲' },
   scratch: { name: 'Rubbellose', icon: '🎟️' }, duel: { name: 'Coin-Duell', icon: '⚔️' }, bears: { name: 'Bärenrennen', icon: '🐻' },
 }

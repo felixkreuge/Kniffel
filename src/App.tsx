@@ -1,4 +1,4 @@
-import { ReactNode, useEffect } from 'react'
+import { ReactNode, Suspense, lazy, useEffect } from 'react'
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/auth'
 import { isBright } from './lib/cosmetics'
@@ -31,6 +31,8 @@ import { MatchPage } from './pages/match/MatchPage'
 import { LocalMatch } from './pages/match/LocalMatch'
 import { Roulette } from './pages/casino/Roulette'
 import { CoinFlip, OverUnder, WheelGame } from './pages/casino/SmallGames'
+// 3D erst laden, wenn jemand Elfmeter spielt
+const Elfmeter = lazy(() => import('./pages/casino/Elfmeter'))
 
 function Guard({ children, nav }: { children: ReactNode; nav?: boolean }) {
   const { session, profile, loading } = useAuth()
@@ -69,6 +71,7 @@ export function App() {
             <Route path="/casino/mines" element={<Guard><Mines /></Guard>} />
             <Route path="/casino/plinko" element={<Guard><Plinko /></Guard>} />
             <Route path="/casino/hilo" element={<Guard><HiLo /></Guard>} />
+            <Route path="/casino/penalty" element={<Guard><Suspense fallback={<div className="fixed inset-0 bg-night" />}><Elfmeter /></Suspense></Guard>} />
             <Route path="/casino/blackjack" element={<Guard><Blackjack /></Guard>} />
             <Route path="/casino/dicepoker" element={<Guard><DicePoker /></Guard>} />
             <Route path="/casino/scratch" element={<Guard><Scratch /></Guard>} />

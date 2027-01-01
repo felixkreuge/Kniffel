@@ -8,6 +8,7 @@ import { DailyWheelCard } from './DailyWheel'
 import { JackpotBar } from './Jackpot'
 import { PTABLES } from '../../lib/cosmetics'
 import { PCard } from '../poker/parts'
+import penaltyPic from '../../assets/elfmeter/kachel.webp'
 import { Wheel } from '../../components/Wheel'
 
 const MINI_ROULETTE = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26]
@@ -59,6 +60,12 @@ export function Casino() {
           <div className="absolute right-4 top-5 flex">{[0, 12].map((c, i) => <div key={c} className={i ? '-ml-7 rotate-12 translate-y-1' : '-rotate-6'}><PCard c={c} w={66} deck="classic" /></div>)}</div>
           <div className="absolute bottom-3 left-4 right-4"><div className="text-3xl font-black italic leading-none">Poker</div>
             <div className="text-sm font-semibold text-white/85 mt-1">Texas Hold’em mit Kumpels oder Bots</div></div>
+        </motion.button>
+        <motion.button whileTap={{ scale: 0.97 }} onClick={() => nav('/casino/penalty')} data-testid="casino-penalty" className="relative overflow-hidden rounded-3xl h-44 p-4 text-left shadow-xl bg-navy">
+          <img src={penaltyPic} alt="" className="absolute inset-0 w-full h-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-t from-night/90 via-night/20 to-transparent" />
+          <div className="absolute bottom-3 left-4 right-4"><div className="text-3xl font-black italic leading-none">Elfmeterschießen</div>
+            <div className="text-sm font-semibold text-white/85 mt-1">Serie hinlegen und rechtzeitig einsacken</div></div>
         </motion.button>
         {SECTIONS.map((sec) => (
           <section key={sec.title}>
