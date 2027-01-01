@@ -28,12 +28,9 @@ const soloBot = (m: MatchRow) => !!m.vs_bot && m.match_players.filter((p) => !p.
 
 type GameRow = Game & { game_players: { user_id: string; total: number; forfeited: boolean; scores: Record<string, number>; profiles: Pick<Profile, 'display_name'> }[] }
 
-const NEWS_KEY = 'news-saal16'
 export function Home() {
   const { profile } = useAuth()
   const nav = useNavigate()
-  const [news, setNews] = useState(() => { try { return !localStorage.getItem(NEWS_KEY) } catch { return false } })
-  const closeNews = () => { setNews(false); try { localStorage.setItem(NEWS_KEY, '1') } catch { /* egal */ } }
   const toast = useToast()
   const secret = useSecret()
   const closeNew = useCallback(() => setNewGame(null), [])
@@ -209,16 +206,6 @@ export function Home() {
         {/* Spielesaal */}
         <div>
           <div className="font-black text-lg px-1 mb-2">🎮 Spielesaal</div>
-          {news && (
-            <div className="glass rounded-2xl p-3 mb-2 flex gap-3 items-start bg-gold/10" data-testid="whats-new">
-              <span className="text-2xl">✨</span>
-              <div className="flex-1 text-sm">
-                <div className="font-black">Was ist neu</div>
-                <div className="text-muted text-xs leading-snug">♠️ Poker im Casino: Texas Hold’em bis 6 Leute, auch gegen Bots · 🎡 Glücksräder und Roulette: jetzt mit dem Finger drehen · ✏️ Neuer Name? Kannst du jetzt im Profil ändern · ✕ Partien abbrechen: direkt in der Liste oder im Spiel, auch Poker · 🧹 Offene Spiele, die eine Woche liegen, werden gelöscht</div>
-              </div>
-              <button onClick={closeNews} className="w-12 h-12 -m-2 grid place-items-center text-muted" data-testid="whats-new-close" aria-label="Schließen">✕</button>
-            </div>
-          )}
           <GameTiles disabled={disabled} onPick={(kind) => choose(kind)} prefix="saal" />
         </div>
         <GamePicker friend={pick} disabled={disabled} onClose={() => setPick(null)} onPick={(kind) => { choose(kind, pick ?? undefined); setPick(null) }} />

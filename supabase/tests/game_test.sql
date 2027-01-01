@@ -127,7 +127,7 @@ select t_assert((player_stats()->>'losses')::int >= 1, 'Aufgabe zählt als Niede
 -- ── Direkte Herausforderung + Joker/Extra-Kniffel ──
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000c', false);
 select t_expect_error($$select create_game('duel', null, '00000000-0000-0000-0000-00000000000c')$$, 'selbst');
-insert into t_ctx values ('s', create_game('solo', '{"joker":true,"extraBonus":true}'));
+insert into t_ctx values ('s', create_game('solo', '{"joker":true,"extraBonus":true,"xb":50}'));
 select roll_dice((select v::uuid from t_ctx where k = 's'));
 reset role;
 update games set dice = '{4,4,4,4,4}' where id = (select v::uuid from t_ctx where k = 's');
@@ -141,8 +141,8 @@ set role authenticated;
 select t_expect_error($$select score_category((select v::uuid from t_ctx where k = 's'), 'kniffel')$$, 'schon belegt');
 select score_category((select v::uuid from t_ctx where k = 's'), 'largeStraight');
 select t_assert((select scores->>'largeStraight' from game_players where game_id = (select v::uuid from t_ctx where k = 's')) = '40', 'Joker: große Straße 40');
-select t_assert((select kniffel_bonus from game_players where game_id = (select v::uuid from t_ctx where k = 's')) = 100, 'Extra-Kniffel +100');
-select t_assert((select total from game_players where game_id = (select v::uuid from t_ctx where k = 's')) = 190, 'Summe 190');
+select t_assert((select kniffel_bonus from game_players where game_id = (select v::uuid from t_ctx where k = 's')) = 50, 'Weiterer Kniffel +50');
+select t_assert((select total from game_players where game_id = (select v::uuid from t_ctx where k = 's')) = 140, 'Summe 140');
 select t_assert((select current_player from games where id = (select v::uuid from t_ctx where k = 's')) = auth.uid(), 'Solo: wieder dran');
 insert into t_ctx values ('ch', create_game('duel', null, '00000000-0000-0000-0000-00000000000a'));
 select t_assert((select status from games where id = (select v::uuid from t_ctx where k = 'ch')) = 'playing', 'Herausforderung startet direkt');

@@ -84,7 +84,7 @@ Prüfen, ob vorhanden; sonst als Schritt 0 bauen und separat committen:
 
 | Modul | Pflicht |
 |---|---|
-| Startseite / Spielesaal | Kachel (Icon, Verlauf, Untertitel), „Du bist dran“-Logik, „Laufende Spiele“, „NEU“-Badge 2 Wochen |
+| Startseite / Spielesaal | Kachel (Icon, Verlauf, Untertitel), „Du bist dran“-Logik, „Laufende Spiele“ |
 | Einladen / Lobby | min/max, Regel-Toggles + Defaults; Code/WhatsApp/Revanche laufen über das Fundament |
 | Modi | Live · Nebenbei · Bot · Pass & Play · Einsatz – je ✅/⚠️/❌ mit Begründung |
 | Coins & XP | Standard `match_finish` (Sieg 40 + 15 je weiterem Spieler / 120 XP, sonst 10 / 40). Coins pro Minute ≈ Kniffel |
@@ -152,7 +152,6 @@ SQL: simulierte Partie → erwartete Zahlen (inkl. Bot, Aufgabe). E2E: neue Part
 - [ ] Balancing-Simulation (Bot vs. Bot) mit Zahlen im Bericht
 - [ ] Coins/XP pro Minute verglichen
 - [ ] 2–3 Sounds
-- [ ] „NEU“-Badge + „Was ist neu“-Hinweis
 - [ ] Startseite bleibt übersichtlich (ab vielen Spielen Raster prüfen)
 - [ ] Migration live **vor** dem Push, danach `get_advisors`
 

@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useAuth } from '../../lib/auth'
 import { Sheet, TopBar, useToast } from '../../components/ui'
 import { Category, UPPER, kit, totals } from '../../lib/scoring'
+import { extraPts } from '../../lib/scoring'
 import { Filter, Zettel, allDone, canExtra, enter, extra, inFilter, loadInput, newZettel, outdated, possible, rename, undo, zettelTitle } from '../../lib/zettel'
 import type { ZettelStore } from '../../lib/zettelStore'
 import { Mate, loadMates } from '../../lib/friends'
@@ -245,7 +246,7 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
 
       {/* Daumenzone */}
       {canExtra(z, cur) && <div className="shrink-0 px-3 pt-2"><button type="button" onClick={() => { if (!lock.current) { store.change(z.id, (x) => extra(x, cur)); fx.kniffel() } }} data-testid="z-extra" className="w-full h-12 rounded-xl border-2 border-gold/60 text-gold font-black">
-            {p.name}: noch ein Kniffel +100{p.bonus ? ` (schon +${p.bonus})` : ''}
+            {p.name}: noch ein {k.labels.kniffel} +{extraPts(z.rules)}{p.bonus ? ` (schon +${p.bonus})` : ''}
           </button></div>}
       <div className="shrink-0 px-3 pt-2 pb-safe flex gap-2">
         <button type="button" disabled={!z.undo.length || !!flash} onClick={() => { if (tapped.current) return; store.change(z.id, undo); setLook(null); fx.hold() }} data-testid="z-undo" className="flex-1 h-14 rounded-2xl glass font-black disabled:opacity-30">↩ Zurück</button>

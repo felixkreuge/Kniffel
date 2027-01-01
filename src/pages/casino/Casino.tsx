@@ -17,14 +17,14 @@ const Mini = ({ segs }: { segs: { label: string; color: string }[] }) => (
   <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 18, ease: 'linear' }}><Wheel segs={segs} rotation={0} size={70} /></motion.div>
 )
 
-interface G { id: string; name: string; sub: string; icon: ReactNode; grad: string; badge?: string; wide?: boolean }
+interface G { id: string; name: string; sub: string; icon: ReactNode; grad: string; wide?: boolean }
 const SECTIONS: { title: string; games: G[] }[] = [
   { title: '🔥 Schnell & nervenaufreibend', games: [
-    { id: 'crash', name: 'Rakete', sub: 'Aussteigen, bevor sie explodiert', icon: '🚀', grad: 'from-[#ff4d6d] via-[#7b2ff7] to-[#140845]', badge: 'NEU', wide: true },
-    { id: 'mines', name: 'Minenfeld', sub: 'Felder aufdecken, Minen meiden', icon: '💣', grad: 'from-[#2a2f38] to-[#0e1116]', badge: 'NEU' },
-    { id: 'plinko', name: 'Plinko', sub: 'Bis 170×', icon: '🔺', grad: 'from-[#ff8a00] to-[#7a3a00]', badge: 'NEU' },
-    { id: 'hilo', name: 'Höher/Tiefer', sub: 'Karte für Karte', icon: '⬆️', grad: 'from-[#0a8f45] to-[#063d1e]', badge: 'NEU' },
-    { id: 'scratch', name: 'Rubbellose', sub: 'Freirubbeln · bis 100×', icon: '🎟️', grad: 'from-hertha-light to-navy', badge: 'NEU' },
+    { id: 'crash', name: 'Rakete', sub: 'Aussteigen, bevor sie explodiert', icon: '🚀', grad: 'from-[#ff4d6d] via-[#7b2ff7] to-[#140845]', wide: true },
+    { id: 'mines', name: 'Minenfeld', sub: 'Felder aufdecken, Minen meiden', icon: '💣', grad: 'from-[#2a2f38] to-[#0e1116]' },
+    { id: 'plinko', name: 'Plinko', sub: 'Bis 170×', icon: '🔺', grad: 'from-[#ff8a00] to-[#7a3a00]' },
+    { id: 'hilo', name: 'Höher/Tiefer', sub: 'Karte für Karte', icon: '⬆️', grad: 'from-[#0a8f45] to-[#063d1e]' },
+    { id: 'scratch', name: 'Rubbellose', sub: 'Freirubbeln · bis 100×', icon: '🎟️', grad: 'from-hertha-light to-navy' },
   ] },
   { title: '🎰 Automaten', games: [
     { id: 'deluxe', name: 'Goldener Bär Deluxe', sub: '4×3 · 10 Linien · Freispiele', icon: '🏆', grad: 'from-[#7b2ff7] via-[#3b0a7a] to-[#b8860b]', wide: true },
@@ -32,15 +32,15 @@ const SECTIONS: { title: string; games: G[] }[] = [
     { id: 'wheel', name: 'Glücksrad', sub: 'Bonusrad bis 10×', icon: <Mini segs={MINI_WHEEL} />, grad: 'from-hertha-light to-navy' },
   ] },
   { title: '🃏 Tisch & Karten', games: [
-    { id: 'blackjack', name: 'Blackjack', sub: '3:2 · Teilen & Verdoppeln', icon: '🃏', grad: 'from-[#0a8f45] to-[#063d1e]', badge: 'NEU' },
-    { id: 'dicepoker', name: 'Würfelpoker', sub: 'Gegen die Bank · 2×', icon: '🎲', grad: 'from-[#5b2bd6] to-[#1a0b4e]', badge: 'NEU' },
+    { id: 'blackjack', name: 'Blackjack', sub: '3:2 · Teilen & Verdoppeln', icon: '🃏', grad: 'from-[#0a8f45] to-[#063d1e]' },
+    { id: 'dicepoker', name: 'Würfelpoker', sub: 'Gegen die Bank · 2×', icon: '🎲', grad: 'from-[#5b2bd6] to-[#1a0b4e]' },
     { id: 'roulette', name: 'Roulette', sub: 'Europäisch · 0–36', icon: <Mini segs={MINI_ROULETTE} />, grad: 'from-[#0a8f45] to-[#063d1e]' },
     { id: 'overunder', name: 'Über/Unter 7', sub: 'Zwei Würfel', icon: '🎲', grad: 'from-[#5b2bd6] to-[#1a0b4e]' },
     { id: 'coinflip', name: 'Münzwurf', sub: 'Kopf oder Zahl · 1,95×', icon: '🪙', grad: 'from-[#ffc83d] to-[#8a6200]', wide: true },
   ] },
   { title: '👥 Gegeneinander', games: [
-    { id: 'duel', name: 'Coin-Duell', sub: 'Du gegen Kumpel · Pott gewinnt', icon: '⚔️', grad: 'from-[#ff4d6d] to-[#005ca9]', badge: 'NEU' },
-    { id: 'bears', name: 'Bärenrennen', sub: 'Alle wetten auf dasselbe Rennen', icon: '🐻', grad: 'from-[#1f6b2c] to-[#0f3d18]', badge: 'NEU' },
+    { id: 'duel', name: 'Coin-Duell', sub: 'Du gegen Kumpel · Pott gewinnt', icon: '⚔️', grad: 'from-[#ff4d6d] to-[#005ca9]' },
+    { id: 'bears', name: 'Bärenrennen', sub: 'Alle wetten auf dasselbe Rennen', icon: '🐻', grad: 'from-[#1f6b2c] to-[#0f3d18]' },
   ] },
 ]
 
@@ -57,7 +57,6 @@ export function Casino() {
         <motion.button whileTap={{ scale: 0.97 }} onClick={() => nav('/casino/poker')} data-testid="casino-poker"
           className="relative overflow-hidden rounded-3xl h-40 p-4 text-left shadow-xl border-[6px] border-[#4a2912]" style={{ background: PTABLES.classic.felt }}>
           <div className="absolute right-4 top-5 flex">{[0, 12].map((c, i) => <div key={c} className={i ? '-ml-7 rotate-12 translate-y-1' : '-rotate-6'}><PCard c={c} w={66} deck="classic" /></div>)}</div>
-          <span className="absolute left-3 top-3 text-[10px] font-black bg-gold text-night rounded-full px-2 py-0.5">NEU</span>
           <div className="absolute bottom-3 left-4 right-4"><div className="text-3xl font-black italic leading-none">Poker</div>
             <div className="text-sm font-semibold text-white/85 mt-1">Texas Hold’em mit Kumpels oder Bots</div></div>
         </motion.button>
@@ -78,7 +77,6 @@ export function Casino() {
                 >
                   <div className="absolute inset-0 opacity-10" style={{ background: 'repeating-linear-gradient(115deg,#fff 0 14px,transparent 14px 36px)' }} />
                   <div className={`absolute ${g.wide ? 'right-4 top-3 text-6xl' : 'right-2 top-2 text-4xl'} drop-shadow-lg`}>{g.icon}</div>
-                  {g.badge && <span className="absolute left-3 top-3 text-[10px] font-black bg-gold text-night rounded-full px-2 py-0.5">{g.badge}</span>}
                   <div className="absolute bottom-3 left-4 right-3">
                     <div className="font-black text-lg leading-tight">{g.name}</div>
                     <div className="text-[11px] text-white/75 font-semibold leading-tight">{g.sub}</div>

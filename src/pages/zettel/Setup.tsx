@@ -3,21 +3,23 @@ import { useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { useAuth } from '../../lib/auth'
 import { supabase } from '../../lib/supabase'
-import { Page, Toggle, TopBar } from '../../components/ui'
+import { Page, TopBar } from '../../components/ui'
 import { ZPlayer, Zettel, newZettel } from '../../lib/zettel'
+import { ExtraToggle, loadRules, loadSixExtra } from '../match/rulesStore'
 import { findPlayers, loadMates } from '../../lib/friends'
 
 type Seat = Pick<ZPlayer, 'id' | 'name' | 'guest'>
 
 /** Kommt man vom Herausfordern oder aus dem Saal, sind Spiel und Kumpel schon gewählt */
-export interface ZettelStart { six?: boolean; extraBonus?: boolean; seats?: { id: string; name: string }[] }
+export interface ZettelStart { six?: boolean; seats?: { id: string; name: string }[] }
 
 export function Setup({ onStart }: { onStart: (z: Zettel) => void }) {
   const start = (useLocation().state ?? {}) as ZettelStart
   const { profile } = useAuth()
   const me = profile!.id
   const [six, setSix] = useState(!!start.six)
-  const [extraBonus, setExtraBonus] = useState(start.extraBonus ?? true)
+  const [extra, setExtra] = useState({ classic: loadRules().extraBonus, six: loadSixExtra() })
+  const extraBonus = six ? extra.six : extra.classic
   const [seats, setSeats] = useState<Seat[]>([{ id: me, name: profile!.display_name, guest: false }, ...(start.seats ?? []).map(({ id, name }) => ({ id, name, guest: false }))])
   const [name, setName] = useState('')
   const [guest, setGuest] = useState('')
@@ -62,7 +64,7 @@ export function Setup({ onStart }: { onStart: (z: Zettel) => void }) {
             </button>
           ))}
         </div>
-        {!six && <div className="glass rounded-2xl px-4"><Toggle on={extraBonus} onChange={setExtraBonus} label="Extra-Kniffel-Bonus" hint="Jeder weitere Kniffel +100" /></div>}
+        <div className="glass rounded-2xl px-4"><ExtraToggle six={six} on={extraBonus} onChange={(v) => setExtra(six ? { ...extra, six: v } : { ...extra, classic: v })} /></div>
 
         <div className="glass rounded-2xl p-3 flex flex-col gap-2">
           <div className="text-base font-bold">Wer spielt mit?</div>

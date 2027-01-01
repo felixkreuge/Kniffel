@@ -1,5 +1,5 @@
 // Zettel: am Tisch würfeln, am Handy eintragen. Reine Logik – Speichern und Teilen macht zettelStore.ts.
-import { CATEGORIES, Category, DEFAULT_RULES, FIXED3, Rules, Scores, SIX_RULES, isComplete, kit, pointsFor } from './scoring'
+import { Category, FIXED3, Rules, Scores, SIX_RULES, extraBase, extraPts, isComplete, kit, newRules, pointsFor } from './scoring'
 
 export interface ZPlayer { id: string; name: string; guest: boolean; scores: Scores; bonus: number }
 /** Eine Änderung. Immer mit fertigen Werten, damit doppeltes Anwenden nichts kaputt macht (Server: zettel_ops) */
@@ -14,7 +14,7 @@ export interface Zettel {
 }
 
 export const newZettel = (six: boolean, extraBonus: boolean, players: Pick<ZPlayer, 'id' | 'name' | 'guest'>[], name = ''): Zettel => ({
-  id: crypto.randomUUID(), rules: six ? SIX_RULES : { ...DEFAULT_RULES, extraBonus }, startedAt: new Date().toISOString(),
+  id: crypto.randomUUID(), rules: newRules(six, extraBonus), startedAt: new Date().toISOString(),
   players: players.map(({ id, name, guest }) => ({ id, name, guest, scores: {}, bonus: 0 })), cur: 0, undo: [], name: name.trim() || undefined,
   ...(players.filter((p) => !p.guest).length > 1 ? { shared: true, fresh: true, pending: [] } : {}),
 })
@@ -73,7 +73,7 @@ export function applyOp(z: Zettel, op: Op): Zettel {
     else { isNew = scores[op.c] === undefined; scores[op.c] = op.v }
   }
   // Extra-Kniffel gibt es nur mit gültigem Kniffel
-  const bonus = z.rules.extraBonus && scores.kniffel === 50 ? op.b ?? p.bonus : 0
+  const bonus = z.rules.extraBonus && scores.kniffel === extraBase(z.rules) ? op.b ?? p.bonus : 0
   const n = { ...z, players: z.players.map((x, j) => (j === i ? { ...x, scores, bonus, ...(op.n?.trim() && x.guest ? { name: op.n.trim().slice(0, 14) } : {}) } : x)) }
   return { ...n, cur: op.cur ?? (isNew ? nextOpen(n, i) : z.cur) }
 }
@@ -97,9 +97,9 @@ export const upgrade = (z: Zettel): Zettel => (!outdated(z) ? z : {
 })
 export const canExtra = (z: Zettel, at = z.cur) => {
   const p = z.players[at]
-  return z.rules.extraBonus && p.scores.kniffel === 50 && p.bonus < 100 * (CATEGORIES.length - 1)
+  return z.rules.extraBonus && p.scores.kniffel === extraBase(z.rules) && p.bonus < extraPts(z.rules) * (kit(z.rules).cats.length - 1)
 }
-export const extra = (z: Zettel, at = z.cur): Zettel => act(z, { p: z.players[at].id, b: z.players[at].bonus + 100 })
+export const extra = (z: Zettel, at = z.cur): Zettel => act(z, { p: z.players[at].id, b: z.players[at].bonus + extraPts(z.rules) })
 
 export function undo(z: Zettel): Zettel {
   const stack = [...z.undo]

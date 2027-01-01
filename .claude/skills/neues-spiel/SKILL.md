@@ -57,7 +57,7 @@ Lege dir eine Aufgabenliste an und arbeite sie ab.
    `DEFAULTS` + Regel-Toggles (`NewMatch.tsx`), „Du bist dran“-Regel für die Startseite, Regeltext fürs „?“-Sheet,
    Pass-&-Play-Ansicht mit Übergabe-Bildschirm, falls das Spiel Geheimes hat.
 4. **Statistik**: Kennzahlen aus dem Steckbrief im Spielesaal-Tab von `Stats.tsx`, Rangliste pro Spiel.
-5. **Extras laut Steckbrief**: Shop-Items, Sounds in `fx`, „NEU“-Badge, „Was ist neu“-Hinweis.
+5. **Extras laut Steckbrief**: Shop-Items, Sounds in `fx`. Keine „NEU“-Schilder und kein „Was ist neu“-Text (Wunsch vom 01.01.2027).
 
 ## Phase D – Prüfen (alles muss grün sein)
 1. `npm test` · `npm run test:sql` (neue `supabase/tests/<id>_test.sql` in `run.sh` eintragen) · `npm run build`

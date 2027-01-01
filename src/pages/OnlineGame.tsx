@@ -11,7 +11,7 @@ import type { Game, GamePlayer, Profile } from '../lib/types'
 import { GameView, PlayerView } from '../components/GameView'
 import { Sheet, Spinner, TopBar, useToast } from '../components/ui'
 import { resolveDice } from '../lib/cosmetics'
-import { Category, DEFAULT_RULES, kit, noDice, noHold, totals } from '../lib/scoring'
+import { Category, kit, noDice, noHold, totals } from '../lib/scoring'
 import { fx } from '../lib/fx'
 import { fmt, levelFor } from '../lib/levels'
 import { Cup } from '../components/Cup'
@@ -364,7 +364,7 @@ export function OnlineGame() {
         rollNo={isAsync ? mine?.roll_no ?? 0 : game.roll_no}
         rollKey={rollKey}
         rolling={rolling}
-        rules={{ ...DEFAULT_RULES, ...game.rules }}
+        rules={game.rules}
         over={game.status !== 'playing'}
         round={isAsync ? myFilled + 1 : game.round}
         onToggleHold={toggle}

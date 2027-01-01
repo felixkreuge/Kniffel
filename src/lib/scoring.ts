@@ -25,8 +25,10 @@ const HINTS: Partial<Record<Category, string>> = {
 }
 
 export interface Rules {
-  /** Jeder weitere Kniffel bringt +100, wenn das Kniffel-Feld mit 50 belegt ist */
+  /** Jeder weitere Kniffel bringt Punkte extra (xb), wenn das Kniffel-Feld voll gewertet ist. Beim 6er zählen nur 6 Gleiche */
   extraBonus: boolean
+  /** Punkte pro weiterem Kniffel: klassisch 50, 6er 75. Fehlt es, ist die Partie von vor dem 01.01.2027: dort +100 */
+  xb?: 50 | 75
   /** Weiterer Kniffel zählt als Joker für Full House / Straßen (volle Punkte) */
   joker: boolean
   /** 'six' = 6er-Kniffel mit 6 Würfeln, sonst klassisch */
@@ -37,14 +39,20 @@ export interface Rules {
   v?: 2 | 3 | 4
 }
 export type RuleKind = Pick<Rules, 'variant' | 'v'>
-export const DEFAULT_RULES: Rules = { extraBonus: true, joker: true }
+export const DEFAULT_RULES: Rules = { extraBonus: true, joker: true, xb: 50 }
 export const SIX_RULES: Rules = { extraBonus: false, joker: false, variant: 'six', v: 4 }
+/** Regeln für eine neue Partie */
+export const newRules = (six: boolean, extraBonus: boolean, joker = true): Rules =>
+  six ? (extraBonus ? { ...SIX_RULES, extraBonus, xb: 75 } : SIX_RULES) : { ...DEFAULT_RULES, extraBonus, joker }
+/** Punkte pro weiterem Kniffel, 0 = aus (SQL: kniffel_xpts) */
+export const extraPts = (r: Rules) => (r.extraBonus ? r.xb ?? 100 : 0)
+/** So viel muss im Kniffel-Feld stehen, damit weitere zählen (SQL: kniffel_xbase) */
+export const extraBase = (r: RuleKind) => (r.variant === 'six' ? 75 : 50)
 
 export type Scores = Partial<Record<Category, number>>
 
 export const UPPER_BONUS_THRESHOLD = 63
 export const UPPER_BONUS = 35
-export const EXTRA_KNIFFEL_BONUS = 100
 
 const sum = (d: number[]) => d.reduce((a, b) => a + b, 0)
 const counts = (d: number[]) => {
@@ -195,7 +203,7 @@ export function scoreFor(dice: number[], cat: Category, joker = false): number {
 
 /** Bonus, den ein Eintrag zusätzlich auslöst (Extra-Kniffel). */
 export function extraBonusFor(dice: number[], scores: Scores, rules: Rules) {
-  return rules.extraBonus && isKniffel(dice) && scores.kniffel === 50 ? EXTRA_KNIFFEL_BONUS : 0
+  return isKniffel(dice) && scores.kniffel === extraBase(rules) ? extraPts(rules) : 0
 }
 
 /** Punkte nach den Regeln der Partie (klassisch oder 6er) */

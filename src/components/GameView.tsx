@@ -7,7 +7,7 @@ import { DiceStyle, FELTS } from '../lib/cosmetics'
 import { useGear } from '../lib/gear'
 import {
   Category, Rules, Scores, UPPER,
-  extraBonusFor, isKniffel, kit, potentials, totals,
+  extraBonusFor, extraPts, isKniffel, kit, potentials, totals,
 } from '../lib/scoring'
 import { useSecret } from '../lib/secret'
 import { fx } from '../lib/fx'
@@ -422,7 +422,7 @@ export function GameView(p: Props) {
       <Sheet open={help} onClose={() => setHelp(false)} title="So geht’s">
         <div className="text-base text-muted mb-3">
           Bis zu 3× würfeln. Würfel antippen = halten. Feld antippen = auswählen, nochmal tippen oder gelben Button = eintragen.
-          Oben ab {k.threshold} Punkten gibt’s +{k.bonus} Bonus.{p.rules.extraBonus && ' Jeder weitere Kniffel: +100.'}{p.rules.joker && ' Joker: weiterer Kniffel zählt als Full House/Straße.'}
+          Oben ab {k.threshold} Punkten gibt’s +{k.bonus} Bonus.{p.rules.extraBonus && ` Jeder weitere ${k.labels.kniffel}: +${extraPts(p.rules)}.`}{p.rules.joker && ' Joker: weiterer Kniffel zählt als Full House/Straße.'}
         </div>
         <div className="grid grid-cols-1 gap-1.5">
           {k.cats.map((c) => (

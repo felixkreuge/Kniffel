@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import vectors from './vectors.json'
 import {
-  Category, CATEGORIES, DEFAULT_RULES, bestCategory, extraBonusFor, isComplete, jokerActive, potentials, scoreFor, totals,
+  Category, CATEGORIES, DEFAULT_RULES, bestCategory, extraBonusFor, newRules, isComplete, jokerActive, potentials, scoreFor, totals,
 } from './scoring'
 
 describe('scoreFor', () => {
@@ -40,7 +40,13 @@ describe('Extra-Kniffel & Joker', () => {
     expect(jokerActive([4, 4, 4, 4, 4], { kniffel: 50 }, { extraBonus: true, joker: false })).toBe(false)
   })
   it('+100 nur wenn Kniffel mit 50 belegt', () => {
-    expect(extraBonusFor([2, 2, 2, 2, 2], { kniffel: 50 }, DEFAULT_RULES)).toBe(100)
+    expect(extraBonusFor([2, 2, 2, 2, 2], { kniffel: 50 }, DEFAULT_RULES)).toBe(50)
+    expect(extraBonusFor([2, 2, 2, 2, 2], { kniffel: 50 }, { extraBonus: true, joker: true })).toBe(100) // Partie von vor 2027
+    const [on, off] = [newRules(true, true), newRules(true, false)]
+    expect(extraBonusFor([3, 3, 3, 3, 3, 3], { kniffel: 75, kniffel5: 50 }, on)).toBe(75)
+    expect(extraBonusFor([3, 3, 3, 3, 3, 3], { kniffel: 75 }, off)).toBe(0)
+    expect(extraBonusFor([3, 3, 3, 3, 3, 3], { kniffel: 0, kniffel5: 50 }, on)).toBe(0)
+    expect(extraBonusFor([3, 3, 3, 3, 3, 1], { kniffel: 75, kniffel5: 50 }, on)).toBe(0) // 5 Gleiche nie
     expect(extraBonusFor([2, 2, 2, 2, 2], { kniffel: 0 }, DEFAULT_RULES)).toBe(0)
     expect(extraBonusFor([2, 2, 2, 2, 2], { kniffel: 50 }, { extraBonus: false, joker: true })).toBe(0)
   })

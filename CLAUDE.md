@@ -46,6 +46,7 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
   Full House 25, 6er-Kniffel 75; Migration 0024), `3` = nur 31.12.2026 (gleich, aber Bonus +100; Punkte SQL `kniffel6_score3`, 0022, Vektoren `lib/vectors6v3.json`, gelten auch für v4), `2` = nur 30./31.12.2026 (Straßen 15/20/21, 0020),
   ohne `v` = noch älter (23 Felder, ab 84, `kniffel6_score`). Offene v2/v3-Zettel: Knopf „umrechnen“ (`upgrade` / `zettel_upgrade`).
   Alte Regeln nie ändern oder löschen, gespeicherte Spiele brauchen sie. Neue Regeländerung = neue Version.
+- Weiterer Kniffel: `rules.xb` Punkte extra (klassisch 50, 6er auf Wunsch 75 und nur für 6 Gleiche, Standard aus; Migration 0032). Ohne `xb` = Partie von vor dem 01.01.2027: +100. Schalter in `match/rulesStore.tsx`
 - Zettel (am Tisch würfeln, am Handy eintragen; nur als Auswahl im Kniffel- und 6er-Fenster, kein eigener Menüpunkt, offene stehen auf der Startseite): `src/pages/zettel/` (`ZettelPage` Übersicht, `Setup`, `Board` Eintragen, `parts` Filter/Tastenfeld/Tabelle, in der Tabelle kann man direkt eintragen),
   Logik `lib/zettel.ts`, Speicher + Abgleich `lib/zettelStore.ts`. Mehrere gleichzeitig. Nur mit Gästen: bleibt auf dem Handy, Wertung per `paper_submit`.
   Mit Accounts: geteilt über Tabelle `zettel` (Migration 0021), Änderungen feldweise per `zettel_ops` (`applyOp` = Spiegel in TS), offline gesammelt in `pending`,

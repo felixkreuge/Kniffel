@@ -9,6 +9,31 @@ grant execute on function public.t_z(text) to authenticated;
 create or replace function public.t_vals(p_var text, p_cat text) returns int[] language sql as $$ select array_agg(pts order by pts) from kniffel_values where variant = p_var and cat = p_cat and pts > 0 $$;
 
 -- ── Regeln ──
+-- Weiterer Kniffel (0032)
+reset role;
+select t_assert(kniffel_rules(null) = '{"extraBonus":true,"joker":true,"xb":50}' and kniffel_rules('{"xb":999}')->>'xb' = '50', 'klassisch höchstens +50');
+select t_assert(kniffel_rules('{"variant":"six","v":4}') = '{"variant":"six","extraBonus":false,"joker":false,"v":4}', '6er: aus');
+select t_assert(kniffel_rules('{"variant":"six","v":4,"extraBonus":true,"xb":500}') = '{"variant":"six","extraBonus":true,"joker":false,"v":4,"xb":75}', '6er: auf Wunsch +75');
+select t_assert(kniffel_xpts('{"extraBonus":true}') = 100 and kniffel_xpts('{}') = 100 and kniffel_xpts('{"extraBonus":false,"xb":50}') = 0 and kniffel_xpts('{"variant":"six"}') = 0, 'alte Partien behalten +100');
+select t_assert(zettel_bonus_ok(r, '{"kniffel":75}', 150) and not zettel_bonus_ok(r, '{"kniffel":75}', 100) and not zettel_bonus_ok(r, '{"kniffel":0,"kniffel5":50}', 75)
+  and not zettel_bonus_ok(r || '{"extraBonus":false}', '{"kniffel":75}', 75), 'Zettel 6er') from (select kniffel_rules('{"variant":"six","v":4,"extraBonus":true}') r) q;
+select t_assert(zettel_bonus_ok('{"extraBonus":true,"xb":50}', '{"kniffel":50}', 150) and not zettel_bonus_ok('{"extraBonus":true}', '{"kniffel":50}', 50) and not zettel_bonus_ok('{"extraBonus":true,"xb":50}', '{"kniffel":50}', 650), 'Zettel klassisch');
+-- 6er online: zweiter 6er-Kniffel zählt, 5 Gleiche nicht; gilt live und unabhängig
+do $$
+declare g uuid; md text; x int; d record;
+begin
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000a', true);
+  foreach md in array array['solo', 'async'] loop
+    g := create_game(md, '{"variant":"six","v":4,"extraBonus":true}', case when md = 'async' then '00000000-0000-0000-0000-00000000000b'::uuid end);
+    for d in select * from (values (1, '{5,5,5,5,5,5}'::int[], 'kniffel', 0), (2, '{5,5,5,5,5,1}', 'kniffel5', 0), (3, '{2,2,2,2,2,1}', 'chance', 0), (4, '{2,2,2,2,2,2}', 'fourKind', 75)) v(n, w, c, b) order by n loop
+      if md = 'solo' then perform roll_dice(g); update games set dice = d.w where id = g; perform score_category(g, d.c);
+      else perform async_roll(g); update game_players set dice = d.w where game_id = g and user_id = auth.uid(); perform async_score(g, d.c); end if;
+      select kniffel_bonus into x from game_players where game_id = g and user_id = auth.uid();
+      perform t_assert(x = d.b, md || ' ' || d.c || ' Extra ' || x);
+    end loop;
+    delete from games where id = g;
+  end loop;
+end $$;
 select t_assert(kniffel_rules('{"variant":"six"}') = '{"variant":"six","extraBonus":false,"joker":false}', 'ohne v: alte Regeln');
 select t_assert(kniffel_rules('{"variant":"six","v":2}')->>'v' = '2', 'v2 bleibt');
 select t_assert(cardinality(kniffel_cats('{"variant":"six","v":2}')) = 22 and cardinality(kniffel_cats('{"variant":"six"}')) = 23, '22 neue, 23 alte Felder');

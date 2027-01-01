@@ -4,7 +4,6 @@ import vectors2 from './vectors6v2.json'
 import vectors3 from './vectors6v3.json'
 import { botHold, botPick, botShouldStop } from './bot'
 import { Category, Scores, SIX_RULES, DEFAULT_RULES, isComplete, kit, potentials, scoreForSix, scoreForSix2, scoreForSix3, totals, Rules } from './scoring'
-import { isNewGame } from '../pages/match/types'
 import { ZRow, Zettel, allDone, applyOp, canExtra, enter, extra, inFilter, mergeRow, newZettel, possible, rangeText, undo, rename, upgrade } from './zettel'
 import { groupsOf } from '../pages/zettel/groups'
 import { readStore } from './zettelStore'
@@ -155,20 +154,15 @@ describe('Zettel', () => {
     expect(canExtra(z)).toBe(false)
     z = { ...enter(z, 'kniffel', 50), cur: 0 }
     z = extra(z)
-    expect(z.players[0].bonus).toBe(100)
+    expect(z.players[0].bonus).toBe(50)
     expect(enter(z, 'kniffel', 0).players[0].bonus).toBe(0)
+    const six = (on: boolean) => ({ ...enter(newZettel(true, on, [{ id: 'a', name: 'A', guest: false }]), 'kniffel', 75), cur: 0 })
+    expect(canExtra(six(false))).toBe(false)
+    expect(extra(extra(six(true))).players[0].bonus).toBe(150)
   })
   it('fertig, wenn alle Felder voll sind', () => {
     let z = start()
     while (!allDone(z)) z = enter(z, kit(z.rules).cats.find((c) => z.players[z.cur].scores[c] === undefined)!, 0)
     expect(z.players.every((p) => isComplete(p.scores))).toBe(true)
-  })
-})
-
-describe('NEU-Schild', () => {
-  const ago = (d: number) => ({ added: new Date(Date.now() - d * 86_400_000).toISOString() })
-  it('verschwindet nach 14 Tagen', () => {
-    expect(isNewGame(ago(13))).toBe(true)
-    expect(isNewGame(ago(15))).toBe(false)
   })
 })

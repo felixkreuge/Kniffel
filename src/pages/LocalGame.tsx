@@ -5,7 +5,8 @@ import { useAuth } from '../lib/auth'
 import { GameView, PlayerView } from '../components/GameView'
 import { TopBar } from '../components/ui'
 import { DICE_PRESETS, resolveDice } from '../lib/cosmetics'
-import { Category, DEFAULT_RULES, Rules, SIX_RULES, Scores, extraBonusFor, isComplete, jokerActive, noDice, noHold, pointsFor, totals } from '../lib/scoring'
+import { loadRules, loadSixExtra } from './match/rulesStore'
+import { Category, Rules, Scores, extraBonusFor, isComplete, jokerActive, newRules, noDice, noHold, pointsFor, totals } from '../lib/scoring'
 import { fx } from '../lib/fx'
 import { botHold, botPick, botShouldStop } from '../lib/bot'
 
@@ -18,7 +19,7 @@ const LOCAL_CUPS = ['hertha', 'leder', 'gold', 'neon']
 export function LocalGame() {
   const { mode } = useParams<{ mode: 'bot' | 'pass' }>()
   const [params] = useSearchParams()
-  const rules: Rules = params.get('v') === 'six' ? SIX_RULES : DEFAULT_RULES
+  const [rules] = useState<Rules>(() => (params.get('v') === 'six' ? newRules(true, loadSixExtra()) : loadRules()))
   const six = rules.variant === 'six'
   const { profile } = useAuth()
   const nav = useNavigate()
