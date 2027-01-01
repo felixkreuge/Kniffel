@@ -1,3 +1,4 @@
+import { QuitButton, QuitInfo, QuitSheet, quitGame } from '../components/Quit'
 import { liveOk, onLive } from '../lib/live'
 import { useSecret } from '../lib/secret'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -36,6 +37,7 @@ export function OnlineGame() {
   const [held, setHeld] = useState<boolean[]>(noHold())
   const [banner, setBanner] = useState<string | null>(null)
   const [menu, setMenu] = useState(false)
+  const [quit, setQuit] = useState<QuitInfo | null>(null)
   const [online, setOnline] = useState<Set<string>>(new Set())
   const [flying, setFlying] = useState<{ id: number; e: string; mine: boolean }[]>([])
   const [chats, setChats] = useState<{ id: number; name: string; text: string; mine: boolean }[]>([])
@@ -282,6 +284,9 @@ export function OnlineGame() {
     else if (game!.status === 'waiting' || game!.mode === 'solo') nav('/')
     else if (players.filter((p) => !p.forfeited).length > 2) { toast('Du hast aufgegeben – die anderen spielen weiter 🏳️'); nav('/') }
   }
+  const quitDone = () => {
+    if (game!.mode === 'solo' || players.filter((p) => !p.forfeited).length > 2) { toast('Partie abgebrochen'); nav('/') } else resync()
+  }
   const startGame = async () => {
     const { error } = await supabase.rpc('start_game', { p_game: game!.id })
     if (error) toast(errText(error), 'error')
@@ -323,9 +328,12 @@ export function OnlineGame() {
       back="/"
       title={<span className="text-base">{game.mode === 'solo' ? `Solo${game.rules.variant === 'six' ? ' · 6er-Kniffel' : '-Training'}` : `${game.rules.variant === 'six' ? '6er · ' : ''}${isAsync ? '⏳' : '🔴'} ${group ? `${players.length}er-Runde` : `vs ${opp?.profiles?.display_name ?? '…'}`}`}</span>}
       right={
-        <button type="button" aria-label="Menü" data-testid="menu" onClick={() => setMenu(true)} className="h-10 px-3 rounded-full glass font-black">
-          {game.mode === 'duel' ? '😎' : '⋯'}
-        </button>
+        <div className="flex gap-1.5">
+          {game.status === 'playing' && !mine?.forfeited && <QuitButton onClick={() => setQuit(quitGame(game, players, me))} />}
+          <button type="button" aria-label="Menü" data-testid="menu" onClick={() => setMenu(true)} className="h-10 px-3 rounded-full glass font-black">
+            {game.mode === 'duel' ? '😎' : '⋯'}
+          </button>
+        </div>
       }
     />
   )
@@ -398,6 +406,7 @@ export function OnlineGame() {
         </AnimatePresence>
       </div>
 
+      <QuitSheet info={quit} onClose={() => setQuit(null)} onDone={quitDone} />
       <Sheet open={menu} onClose={() => setMenu(false)} title={game.mode !== 'solo' ? 'Nachricht & Reaktion' : 'Menü'}>
         {game.mode !== 'solo' && (
           <form onSubmit={(e) => { e.preventDefault(); sendChat(msg) }} className="mb-3">

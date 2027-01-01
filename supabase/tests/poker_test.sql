@@ -340,5 +340,48 @@ end $$;
 do $$ declare t0 timestamptz := clock_timestamp();
 begin perform poker_equity(t_k('Ah Kd'), '{}', 5, 200); raise notice 'x'; perform set_config('t.ms', round(extract(milliseconds from clock_timestamp() - t0))::text, false); end $$;
 select 'Poker Bot-Rechenzeit (5 Gegner, 200 Runden): ' || current_setting('t.ms') || ' ms';
+-- ───────────── Partie abbrechen (0030) und Aufräumen nach einer Woche (0029), alle Saal-Spiele ─────────────
+do $$
+declare g uuid; x text; c bigint; n int;
+begin
+  perform set_config('role', 'postgres', true);
+  delete from matches where created_by in (select id from profiles where username like 'poker_f%');
+  update profiles set coins = 10000 where username like 'poker_f%';
+  perform t_me(t_u(1));
+  -- gegen Bots ohne Einsatz: spurlos weg
+  g := match_create('poker', 'bot', '{}', null, 3, 0);
+  perform t_me(t_u(2)); begin perform match_cancel(g); raise exception 'x'; exception when others then perform t_assert(sqlerrm = 'Spiel nicht gefunden', sqlerrm); end;
+  perform t_me(t_u(1)); perform t_assert(match_cancel(g), 'gelöscht gemeldet'); perform t_assert(not exists (select 1 from matches where id = g), 'Bot-Partie gelöscht');
+  -- gegen Bots mit Einsatz: Cash Game zahlt die Chips aus, Turnier-Einsatz ist weg
+  g := match_create('poker', 'bot', '{"format":"cash","levels":[10]}', null, 3, 1000);
+  perform t_assert(not match_cancel(g), 'nicht gelöscht'); perform t_assert((select status = 'finished' from matches where id = g), 'Cash Game beendet');
+  perform t_assert((select coins between 9900 and 10100 from profiles where id = t_u(1)), 'Chips zurück');
+  update profiles set coins = 10000 where id = t_u(1);
+  g := match_create('poker', 'bot', '{"format":"tour"}', null, 3, 500);
+  perform match_cancel(g); perform t_assert((select coins = 9500 from profiles where id = t_u(1)), 'Turnier: Einsatz weg');
+  -- mit Kumpels im Warteraum: Einsätze zurück
+  update profiles set coins = 10000 where username like 'poker_f%';
+  g := match_create('poker', 'live', '{}', array[t_u(2)], null, 300);
+  if (select status from matches where id = g) = 'waiting' then
+    perform match_cancel(g);
+    perform t_assert((select status = 'aborted' from matches where id = g) and (select sum(coins) = 40000 from profiles where username like 'poker_f%'), 'Warteraum: alles zurück');
+  else delete from matches where id = g; end if;
+  -- eine Woche nichts passiert: jedes Spiel fliegt raus, Einsätze zurück
+  delete from matches where created_by = t_u(1); update profiles set coins = 10000 where username like 'poker_f%';
+  n := 0;
+  for x in select id from match_games where enabled loop
+    perform t_me(t_u(1)); g := match_create(x, 'live', '{}', array[t_u(2)], 2, 100);
+    if (select status from matches where id = g) = 'waiting' then perform match_start(g); end if;
+    n := n + 1;
+  end loop;
+  perform t_assert((select count(*) from matches where created_by = t_u(1) and status = 'playing') = n and n >= 5, 'alle Spiele laufen');
+  perform t_assert((select sum(coins) from profiles where username like 'poker_f%') = 40000 - 200 * n, 'Einsätze bezahlt');
+  update matches set updated_at = now() - interval '8 days' where created_by = t_u(1);
+  perform cleanup_stale();
+  perform t_assert(not exists (select 1 from matches where created_by = t_u(1)), 'alle gelöscht');
+  perform t_assert((select bool_and(coins = 10000) from profiles where username like 'poker_f%'), 'alle Einsätze zurück');
+  raise notice 'Abbrechen ok, % Spiele', n;
+end $$;
+
 -- aufräumen, damit die folgenden Tests nur ihre eigenen Partien sehen
 delete from matches where game = 'poker'; drop table t_sim, t_p; delete from auth.users where email like 'pokertest%';

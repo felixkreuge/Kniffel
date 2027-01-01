@@ -1,3 +1,4 @@
+import { GameRowCard, QuitInfo, QuitSheet, quitMatch } from '../../components/Quit'
 // Poker im Casino: laufende Tische, neuer Tisch, mit Code dazu, Rangfolge der Blätter
 import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -28,6 +29,7 @@ export function PokerLobby() {
   const [rows, setRows] = useState<Row[]>([])
   const [stat, setStat] = useState<Stat | null>(null)
   const [code, setCode] = useState('')
+  const [quit, setQuit] = useState<QuitInfo | null>(null)
   const [ranks, setRanks] = useState(false)
   const [rules, setRules] = useState(false)
   const t = PTABLES[useGear('ptable')]
@@ -64,11 +66,11 @@ export function PokerLobby() {
               {rows.map((r) => {
                 const st = r.state as unknown as PState, turn = r.status === 'playing' && GAMES.poker.homeTurn(r, me)
                 return (
-                  <button key={r.id} type="button" onClick={() => nav(`/match/${r.id}`)} className={`glass rounded-2xl p-3 flex items-center gap-3 text-left ${turn ? 'ring-2 ring-cyan' : ''}`}>
+                  <GameRowCard key={r.id} id={r.id} turn={turn} onOpen={() => nav(`/match/${r.id}`)} onQuit={() => setQuit(quitMatch(r, r.match_players, me))}>
                     <span className="flex-1 min-w-0"><span className="block font-bold truncate">{r.match_players.filter((p) => p.user_id !== me).map((p) => p.profiles.display_name).join(', ') || 'Noch keiner da'}</span>
                       <span className="block text-xs text-muted">{r.status === 'waiting' ? `Wartet · Code ${r.code}` : `Hand ${st.hand} · Blinds ${fmt(st.sb)}/${fmt(st.bb)} · ${fmt(st.p?.[me]?.stack ?? 0)} Chips`}</span></span>
-                    <span className={`text-xs font-black ${turn ? 'text-cyan' : 'text-muted'}`}>{turn ? 'DU BIST DRAN' : '›'}</span>
-                  </button>
+                    <span className={`shrink-0 max-w-14 text-center leading-tight text-xs font-black ${turn ? 'text-cyan' : 'text-muted'}`}>{turn ? 'DU BIST DRAN' : ''}</span>
+                  </GameRowCard>
                 )
               })}
             </div>
@@ -102,6 +104,7 @@ export function PokerLobby() {
         <p className="text-xs text-muted text-center px-6">Nur Spielgeld. Gemischt und gegeben wird auf dem Server, keiner sieht fremde Karten.</p>
       </div>
       <PokerSetup who={who} friend={from?.friend} onClose={() => setWho(null)} />
+      <QuitSheet info={quit} onClose={() => setQuit(null)} onDone={() => { toast('Partie abgebrochen'); load() }} />
       <RankingSheet open={ranks} onClose={() => setRanks(false)} />
       <Sheet open={rules} onClose={() => setRules(false)} title="📖 So geht Poker">
         <ol className="flex flex-col gap-2 pb-3">{GAMES.poker.rules.map((r, i) => <li key={i} className="flex gap-3 text-sm leading-snug"><span className="w-6 h-6 shrink-0 rounded-full bg-hertha grid place-items-center text-xs font-black">{i + 1}</span><span>{r}</span></li>)}</ol>

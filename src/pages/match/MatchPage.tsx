@@ -1,3 +1,4 @@
+import { QuitButton, QuitInfo, QuitSheet, quitMatch } from '../../components/Quit'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -35,6 +36,7 @@ export function MatchPage() {
   const [err, setErr] = useState('')
   const [menu, setMenu] = useState(false)
   const [sure, setSure] = useState(false)
+  const [quit, setQuit] = useState<QuitInfo | null>(null)
   useEffect(() => { if (!menu) setSure(false) }, [menu])
   const [ch, setCh] = useState<RealtimeChannel | null>(null)
   const [online, setOnline] = useState<Set<string>>(new Set())
@@ -144,6 +146,11 @@ export function MatchPage() {
     else if (m?.game === 'poker') { if (m.state.p?.[me]?.out) nav('/casino/poker') } // sonst zeigt der Tisch den Rückblick
     else if (players.filter((p) => !p.forfeited).length > 2) { toast('Du hast aufgegeben – die anderen spielen weiter 🏳️'); nav('/') }
   }
+  /** Nach dem ✕: gelöscht → raus, sonst weiter wie beim Aufgeben (Ergebnis bzw. Poker-Rückblick) */
+  const quitDone = (gone: boolean) => {
+    const home = m?.game === 'poker' ? '/casino/poker' : '/'
+    if (gone || m?.status === 'waiting' || (m?.game === 'poker' ? m.state.p?.[me]?.out : players.filter((p) => !p.forfeited).length > 2)) { toast('Partie abgebrochen'); nav(home) } else load()
+  }
   const rematch = async () => {
     const r = await act<string>('match_rematch', { p_id: id })
     if (r) nav(`/match/${r}`)
@@ -154,9 +161,11 @@ export function MatchPage() {
 
   const info = GAMES[m.game]
   const Game = COMPONENTS[m.game]
+  const canQuit = m.status === 'playing' && !players.find((p) => p.user_id === me)?.forfeited && !(m.game === 'poker' && m.state.p?.[me]?.left)
   const top = (
     <TopBar back={m.game === 'poker' ? '/casino/poker' : '/'} title={<span className="text-base">{info.icon} {info.name}{m.pot > 0 && m.game !== 'poker' ? <span className="ml-2 text-xs text-gold">· Pott {fmt(m.pot)}</span> : m.pot > 0 && m.settings.format === 'tour' ? <span className="ml-2 text-xs text-gold">· Preisgeld {fmt(m.pot)}</span> : null}</span>}
       right={<div className="flex gap-1.5">
+        {canQuit && <QuitButton onClick={() => setQuit(quitMatch(m, players, me))} />}
         <button type="button" aria-label="Regeln" data-testid="rules" onClick={() => setRulesOpen(true)} className="w-10 h-10 rounded-full glass font-black">?</button>
         <button type="button" aria-label="Menü" data-testid="menu" onClick={() => setMenu(true)} className="w-10 h-10 rounded-full glass font-black">💬</button>
       </div>} />
@@ -179,6 +188,7 @@ export function MatchPage() {
             {m.game !== 'poker' ? 'Aufgeben 🏳️' : sure ? (m.settings.format === 'cash' ? 'Ja, aufstehen. Was schon im Pott liegt, bleibt drin' : 'Ja, wirklich aufgeben') : m.settings.format === 'cash' ? 'Aufstehen und Chips mitnehmen 👋' : m.state.p?.[me]?.out ? 'Tisch verlassen' : 'Turnier aufgeben 🏳️'}</button>
         )}
       </Sheet>
+      <QuitSheet info={quit} onClose={() => setQuit(null)} onDone={quitDone} />
       <RulesSheet open={rulesOpen} onClose={() => setRulesOpen(false)} m={m} />
       <AnimatePresence>
         {over && m.game === 'poker' && m.status === 'finished' ? <PokerResult m={m} players={players} me={me} onRematch={rematch} onHome={() => nav('/casino/poker')} />

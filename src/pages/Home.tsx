@@ -21,14 +21,15 @@ import { useZettel } from '../lib/zettelStore'
 import { ZettelCard } from './zettel/ZettelPage'
 import type { ZettelStart } from './zettel/Setup'
 import { PushCard } from '../components/PushSettings'
+import { GameRowCard, QuitInfo, QuitSheet, quitGame, quitMatch } from '../components/Quit'
 
 type MatchRow = Match & { match_players: { user_id: string; forfeited: boolean; is_bot: boolean; profiles: { display_name: string } }[] }
 /** Allein gegen Bots: da wartet niemand auf mich */
 const soloBot = (m: MatchRow) => !!m.vs_bot && m.match_players.filter((p) => !p.is_bot).length < 2
 
-type GameRow = Game & { game_players: { user_id: string; total: number; scores: Record<string, number>; profiles: Pick<Profile, 'display_name'> }[] }
+type GameRow = Game & { game_players: { user_id: string; total: number; forfeited: boolean; scores: Record<string, number>; profiles: Pick<Profile, 'display_name'> }[] }
 
-const NEWS_KEY = 'news-saal15'
+const NEWS_KEY = 'news-saal16'
 export function Home() {
   const { profile } = useAuth()
   const nav = useNavigate()
@@ -43,6 +44,7 @@ export function Home() {
   const [disabled, setDisabled] = useState<Set<string>>(new Set())
   const [pick, setPick] = useState<Mate | null>(null)
   const [all, setAll] = useState(false)
+  const [quit, setQuit] = useState<QuitInfo | null>(null)
   const [busy, setBusy] = useState(false)
   const me = profile!.id
   const friends = useFriends(me)
@@ -61,7 +63,7 @@ export function Home() {
   }
   const load = useCallback(async () => {
     const [{ data }, { data: ms }] = await Promise.all([
-      supabase.from('games').select('*, game_players(user_id, total, scores, profiles(display_name))')
+      supabase.from('games').select('*, game_players(user_id, total, forfeited, scores, profiles(display_name))')
         .in('status', ['waiting', 'playing']).order('updated_at', { ascending: false }).limit(50),
       supabase.from('matches').select('*, match_players(user_id, forfeited, is_bot, profiles(display_name))')
         .in('status', ['waiting', 'playing']).order('updated_at', { ascending: false }).limit(50),
@@ -102,7 +104,7 @@ export function Home() {
     load()
   })
   const papers = games.filter((g) => g.mode === 'paper')
-  const running = games.filter((g) => g.mode !== 'paper')
+  const running = games.filter((g) => g.mode !== 'paper' && !g.game_players.some((p) => p.user_id === me && p.forfeited)) // aufgegeben = weg aus der Liste
   const fields = (g: GameRow) => kit(g.rules).cats.length
   const isMyTurn = (g: GameRow) => g.status === 'playing' && (g.mode === 'async' ? filled(g, me) < fields(g) : g.current_player === me)
 
@@ -112,12 +114,7 @@ export function Home() {
     const mine = g.game_players.find((p) => p.user_id === me)
     const turn = isMyTurn(g)
     return (
-      <motion.button
-        key={g.id}
-        whileTap={{ scale: 0.98 }}
-        onClick={() => nav(`/game/${g.id}`)}
-        className={`glass rounded-2xl p-3 flex items-center gap-3 text-left ${turn ? 'ring-2 ring-cyan' : ''}`}
-      >
+      <GameRowCard key={g.id} id={g.id} turn={turn} onOpen={() => nav(`/game/${g.id}`)} onQuit={() => setQuit(quitGame(g, g.game_players, me))}>
         <div className="w-11 h-11 rounded-xl bg-hertha/40 grid place-items-center text-xl">
           {g.mode === 'solo' ? '🎯' : g.status === 'waiting' ? '⏳' : g.mode === 'async' ? '🕐' : '⚔️'}
         </div>
@@ -133,29 +130,28 @@ export function Home() {
               : `Runde ${Math.min(g.round, fields(g))}/${fields(g)}${secret && opp ? ' · Punkte geheim' : ` · ${mine?.total ?? 0}${opp ? ` : ${opp.total}` : ''} Punkte`}`}
           </div>
         </div>
-        <div className={`text-xs font-black ${turn ? 'text-cyan' : 'text-muted'}`}>{turn ? 'DU BIST DRAN' : g.status === 'waiting' ? '' : 'wartet'}</div>
-      </motion.button>
+        <div className={`shrink-0 max-w-14 text-center leading-tight text-xs font-black ${turn ? 'text-cyan' : 'text-muted'}`}>{turn ? 'DU BIST DRAN' : g.status === 'waiting' ? '' : 'wartet'}</div>
+      </GameRowCard>
     )
   }
   const matchCard = (mt: MatchRow) => {
     const turn = GAMES[mt.game].homeTurn(mt, me)
     const others = mt.match_players.filter((p) => p.user_id !== me).map((p) => p.profiles.display_name)
     return (
-      <motion.button key={mt.id} whileTap={{ scale: 0.98 }} onClick={() => nav(`/match/${mt.id}`)}
-        className={`glass rounded-2xl p-3 flex items-center gap-3 text-left ${turn ? 'ring-2 ring-cyan' : ''}`}>
+      <GameRowCard key={mt.id} id={mt.id} turn={turn} onOpen={() => nav(`/match/${mt.id}`)} onQuit={() => setQuit(quitMatch(mt, mt.match_players, me))}>
         <div className={`w-11 h-11 rounded-xl grid place-items-center text-xl bg-gradient-to-br ${GAMES[mt.game].grad}`}>{GAMES[mt.game].icon}</div>
         <div className="flex-1 min-w-0">
           <div className="font-bold truncate">{GAMES[mt.game].name}{others.length ? ` vs ${others.join(', ')}` : ''}</div>
           <div className="text-xs text-muted">{mt.status === 'waiting' ? 'Warteraum' : soloBot(mt) ? 'Gegen Bot 🤖' : mt.mode === 'async' ? 'Nebenbei' : 'Live'}{mt.pot ? ` · Pott ${mt.pot}` : ''}</div>
         </div>
-        <div className={`text-xs font-black ${turn ? 'text-cyan' : 'text-muted'}`}>{turn ? 'DU BIST DRAN' : ''}</div>
-      </motion.button>
+        <div className={`shrink-0 max-w-14 text-center leading-tight text-xs font-black ${turn ? 'text-cyan' : 'text-muted'}`}>{turn ? 'DU BIST DRAN' : ''}</div>
+      </GameRowCard>
     )
   }
   // Alles Laufende in einer Liste: erst wo ein Kumpel auf mich wartet, dann Solo/Bot, dann der Rest
   const list = [
     ...running.map((g) => ({ at: g.updated_at, rank: !isMyTurn(g) ? 2 : g.mode === 'solo' ? 1 : 0, id: g.id, card: () => gameCard(g) })),
-    ...matches.filter((mt) => GAMES[mt.game] && !(mt.game === 'poker' && (mt.state.p?.[me]?.left || mt.state.p?.[me]?.out))).map((mt) => ({ at: mt.updated_at, rank: !GAMES[mt.game].homeTurn(mt, me) ? 2 : soloBot(mt) ? 1 : 0, id: mt.id, card: () => matchCard(mt) })),
+    ...matches.filter((mt) => GAMES[mt.game] && !mt.match_players.some((p) => p.user_id === me && p.forfeited) && !(mt.game === 'poker' && (mt.state.p?.[me]?.left || mt.state.p?.[me]?.out))).map((mt) => ({ at: mt.updated_at, rank: !GAMES[mt.game].homeTurn(mt, me) ? 2 : soloBot(mt) ? 1 : 0, id: mt.id, card: () => matchCard(mt) })),
   ].sort((x, y) => x.rank - y.rank || (x.at < y.at ? 1 : -1))
   const myTurn = list.filter((x) => x.rank === 0).length
   const shown = all ? list : list.slice(0, Math.max(3, myTurn))
@@ -209,6 +205,7 @@ export function Home() {
             </div>
           </div>
         )}
+        <QuitSheet info={quit} onClose={() => setQuit(null)} onDone={() => { toast('Partie abgebrochen'); load() }} />
         <PushCard />
 
         {/* Spielesaal */}
@@ -219,7 +216,7 @@ export function Home() {
               <span className="text-2xl">✨</span>
               <div className="flex-1 text-sm">
                 <div className="font-black">Was ist neu</div>
-                <div className="text-muted text-xs leading-snug">♠️ Poker im Casino: Texas Hold’em bis 6 Leute, auch gegen Bots · 🎡 Glücksräder und Roulette: jetzt mit dem Finger drehen · ✏️ Neuer Name? Kannst du jetzt im Profil ändern · 🧹 Offene Spiele, die eine Woche liegen, werden gelöscht</div>
+                <div className="text-muted text-xs leading-snug">♠️ Poker im Casino: Texas Hold’em bis 6 Leute, auch gegen Bots · 🎡 Glücksräder und Roulette: jetzt mit dem Finger drehen · ✏️ Neuer Name? Kannst du jetzt im Profil ändern · ✕ Partien abbrechen: direkt in der Liste oder im Spiel, auch Poker · 🧹 Offene Spiele, die eine Woche liegen, werden gelöscht</div>
               </div>
               <button onClick={closeNews} className="w-12 h-12 -m-2 grid place-items-center text-muted" data-testid="whats-new-close" aria-label="Schließen">✕</button>
             </div>

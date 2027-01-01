@@ -60,6 +60,8 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
 - Live-Updates: **ein** privater Kanal pro Person (`src/lib/live.ts`, `onLive`), beschickt von Triggern (Migration 0025). Kein `postgres_changes` mehr verwenden:
   das prüft jede Änderung für jedes offene Handy. Neue Tabelle live = Trigger mit `live_send`. Presence/Emojis/Chat laufen über den Spielkanal. Nachfragen per Timer nur als Sicherheitsnetz
 - Tempo auf dem Handy: kein `backdrop-filter`, keine Dauer-Animation im App-Hintergrund (Ausnahme: das Meer bei Schiffe versenken, ein Bild per `transform`), nur `transform`/`opacity` animieren
+- Partie abbrechen: `components/Quit.tsx` (✕ in Listen und im Spiel, immer mit Rückfrage), Server `forfeit_game` bzw. `match_cancel` (Migration 0030): allein gegen Bots ohne Einsatz = gelöscht, sonst Aufgeben.
+  Eine Woche unberührt = `cleanup_stale` (0029) löscht stündlich alle offenen Partien samt Zetteln, Einsätze zurück
 - Kumpels: `src/lib/friends.ts`, `components/Friends.tsx`, Tabelle `friendships` + `friend_add`/`friend_remove`/`friends_list`
 - Spiel starten: `src/pages/match/NewKniffel.tsx` (Kacheln, Spielauswahl, Kniffel-Fenster), `NewMatch.tsx` (Saal-Spiele)
 - Spielesaal: `src/pages/match/` (`types.ts` = Spiel-Registry `GAMES`, `NewMatch.tsx`, `MatchPage.tsx`, je Spiel eine Komponente),
