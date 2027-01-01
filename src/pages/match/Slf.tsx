@@ -3,9 +3,9 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { fx } from '../../lib/fx'
 import type { GameProps } from './types'
 import { useGear } from '../../lib/gear'
+import { Legend, Row, SlfRounds, preview, sumOf, why } from './SlfPoints'
 import { TILES } from '../../lib/cosmetics'
 
-const norm = (t: string) => t.trim().toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '')
 const first = (t: string) => t.trim().charAt(0).toLowerCase().replace('ä', 'a').replace('ö', 'o').replace('ü', 'u')
 
 export function Slf({ m, players, me, priv, act, rpc, top }: GameProps) {
@@ -89,20 +89,24 @@ export function Slf({ m, players, me, priv, act, rpc, top }: GameProps) {
   const totals = (st.totals ?? {}) as Record<string, number>
   const reveal = (st.reveal ?? {}) as Record<string, Record<string, string>>
   const votes = (st.votes ?? {}) as Record<string, Record<string, string[]>>
+  const live = phase === 'review' ? preview(cats, letter, reveal, votes, active.length) : {}
+  const [table, setTable] = useState(false)
   const pct = phase === 'answer' ? left / Number(m.settings.time) : left / 60
 
   return (
     <div className="min-h-dvh max-w-md mx-auto flex flex-col">
       {top}
       <div className="px-3 flex flex-col gap-3 pb-safe" data-testid="slf" data-phase={phase} data-round={st.round}>
-        {/* Punktestand */}
-        <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-          {active.sort((a, b) => (totals[b.user_id] ?? 0) - (totals[a.user_id] ?? 0)).map((p) => (
+        {/* Punktestand, antippen = alle Runden */}
+        <button type="button" onClick={() => { fx.tick(); setTable(true) }} aria-label="Punkte ansehen" data-testid="slf-points" className="min-h-11 flex items-center gap-1.5 overflow-x-auto no-scrollbar text-left">
+          <span className="shrink-0 text-xl">📊</span>
+          {[...active].sort((a, b) => (totals[b.user_id] ?? 0) - (totals[a.user_id] ?? 0)).map((p) => (
             <div key={p.user_id} className={`shrink-0 rounded-xl px-2.5 py-1 text-xs font-bold ${p.user_id === me ? 'bg-hertha' : 'bg-white/10'}`}>
-              {nameOf(p.user_id)} <span className="font-mono">{totals[p.user_id] ?? 0}</span>{phase === 'answer' && st.done?.[p.user_id] ? ' ✓' : ''}{phase === 'review' && st.ready?.[p.user_id] ? ' ✓' : ''}
+              {nameOf(p.user_id)} <span className="font-mono">{totals[p.user_id] ?? 0}</span>{phase === 'answer' && st.done?.[p.user_id] ? ' ✓' : ''}{phase === 'review' ? <span className="text-gold font-mono"> +{sumOf(live[p.user_id])}</span> : ''}{phase === 'review' && st.ready?.[p.user_id] ? ' ✓' : ''}
             </div>
           ))}
-        </div>
+        </button>
+        <SlfRounds open={table} onClose={() => setTable(false)} m={m} players={players} me={me} />
 
         {/* Buchstabe + Uhr */}
         <div className="glass rounded-3xl p-4 flex items-center gap-4">
@@ -120,9 +124,9 @@ export function Slf({ m, players, me, priv, act, rpc, top }: GameProps) {
 
         <AnimatePresence>
           {summary && (
-            <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="rounded-2xl bg-gold/15 border border-gold/40 p-3 text-center font-bold" data-testid="slf-summary">
-              Runde {summary.round} ({summary.letter}): du holst <span className="text-gold">+{summary.mine}</span> Punkte
-            </motion.div>
+            <motion.button type="button" onClick={() => setTable(true)} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="rounded-2xl bg-gold/15 border border-gold/40 p-3 text-center font-bold" data-testid="slf-summary">
+              Runde {summary.round} ({summary.letter}): du holst <span className="text-gold">+{summary.mine}</span> Punkte <span className="text-sm underline">ansehen</span>
+            </motion.button>
           )}
         </AnimatePresence>
 
@@ -161,29 +165,21 @@ export function Slf({ m, players, me, priv, act, rpc, top }: GameProps) {
 
         {phase === 'review' && (
           <>
+            <Legend n={active.length} />
             <div className="flex flex-col gap-2" data-testid="slf-review">
               {cats.map((c) => {
-                const entries = Object.entries(reveal).map(([u, a]) => [u, (a?.[c] ?? '').trim()] as const)
-                const counts = new Map<string, number>()
-                entries.forEach(([, a]) => { if (a) counts.set(norm(a), (counts.get(norm(a)) ?? 0) + 1) })
                 return (
                   <div key={c} className="glass rounded-2xl p-3">
-                    <div className="text-xs font-black text-muted mb-1.5 break-words">{c}</div>
-                    {entries.map(([u, a]) => {
-                      const v = votes[u]?.[c] ?? []
-                      const mine = v.includes(me)
-                      const wrong = !a || first(a) !== letter.toLowerCase()
-                      const dup = a && (counts.get(norm(a)) ?? 0) > 1
+                    <div className="text-xs font-black text-muted mb-1 break-words">{c}</div>
+                    {Object.keys(reveal).map((u) => {
+                      const a = (reveal[u]?.[c] ?? '').trim(), v = votes[u]?.[c] ?? [], mine = v.includes(me), p = live[u]?.[c] ?? 0
                       return (
-                        <div key={u} className="flex items-center gap-2 py-0.5">
-                          <span className="w-16 text-xs text-muted truncate">{nameOf(u)}</span>
-                          <span className={`flex-1 font-bold truncate ${wrong ? 'text-loss line-through' : v.length ? 'text-loss/80' : ''}`}>{a || '—'}{dup ? <span className="text-[10px] text-gold ml-1">doppelt</span> : null}</span>
-                          {u !== me && a && !wrong && (
-                            <button type="button" onClick={() => vote(u, c, !mine)} data-testid={`slf-vote-${c}-${u}`}
-                              className={`h-8 px-2 rounded-lg text-sm font-black ${mine ? 'bg-loss text-white' : 'bg-white/10'}`}>👎{v.length ? ` ${v.length}` : ''}</button>
+                        <Row key={u} who={nameOf(u)} a={a} p={p} text={why(a, letter, v.length, p, active.length)}>
+                          {u !== me && a && first(a) === letter.toLowerCase() && (
+                            <button type="button" onClick={() => vote(u, c, !mine)} data-testid={`slf-vote-${c}-${u}`} aria-pressed={mine} aria-label={`${a} anzweifeln`}
+                              className={`h-11 min-w-11 px-2 rounded-xl text-base font-black ${mine ? 'bg-loss text-white' : 'bg-white/10'}`}>👎</button>
                           )}
-                          {u === me && v.length > 0 && <span className="text-xs text-loss font-bold">👎 {v.length}</span>}
-                        </div>
+                        </Row>
                       )
                     })}
                   </div>

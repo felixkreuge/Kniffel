@@ -4,7 +4,7 @@ import { LOCAL_RULES } from '.'
 import { randomFleet, validate } from './ships/rules'
 import { schockenHand } from './schocken/rules'
 import { mmPoints, playable } from './maumau/rules'
-import { cleanCats, slfFirst, slfNorm, slfScore } from './slf/rules'
+import { cleanCats, slfVotesNeeded, slfFirst, slfNorm, slfScore } from './slf/rules'
 import type { SaalGame } from '../pages/match/types'
 import vectors from './vectors-saal.json'
 
@@ -153,6 +153,8 @@ describe('Schocken: nachgelegt ist besser (wie supabase/tests/schocken_test.sql)
   it.each([['nachgelegt gewinnt', [S, S, Z], [2, 2, 2], '12'], ['weniger Würfe schlägt nachgelegt', [S, S, Z], [1, 2, 2], '02'], ['alle gleich', [S, S, S], [2, 2, 2], '20'],
     ['gleich schlecht: Vorleger verliert', [Z, S, Z], [2, 2, 2], '10'], ['gleich schlecht: mehr Würfe verliert', [Z, S, Z], [1, 2, 2], '12']] as [string, number[][], number[], string][])('%s', (_, d, r, want) => expect(round(d, r)).toBe(want))
 })
+
+it('SLF: wie viele 👎 lehnen ab', () => expect([2, 3, 4, 5, 6].map(slfVotesNeeded)).toEqual([1, 2, 2, 3, 3]))
 
 describe('Stadt, Land, Fluss: eigene Kategorien (wie supabase/tests/match_test.sql)', () => {
   it('räumt auf: Leerzeichen, leere, doppelte, zu lange, höchstens 8', () => {

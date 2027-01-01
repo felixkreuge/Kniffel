@@ -21,6 +21,9 @@ export const slfNorm = (t: string | null | undefined) =>
 export const slfFirst = (t: string | null | undefined) =>
   (t ?? '').trim().slice(0, 1).replace(/[Ää]/, 'a').replace(/[Öö]/, 'o').replace(/[Üü]/, 'u').toLowerCase()
 
+/** Ab so vielen 👎 ist eine Antwort abgelehnt: mehr als die Hälfte der anderen (n = alle Mitspieler) */
+export const slfVotesNeeded = (n: number) => Math.max(1, Math.floor((n - 1) / 2) + 1)
+
 /** Punkte einer Runde: reveal[user][cat] = Antwort, votes[user][cat] = Liste der Zweifler */
 export function slfScore(cats: string[], letter: string, reveal: Record<string, Record<string, string>>, votes: Record<string, Record<string, string[]>>, n: number) {
   const pts: Record<string, Record<string, number>> = Object.fromEntries(Object.keys(reveal).map((u) => [u, {}]))
@@ -30,7 +33,7 @@ export function slfScore(cats: string[], letter: string, reveal: Record<string, 
     for (const [u, a] of Object.entries(reveal)) {
       const v = votes[u]?.[cat]?.length ?? 0
       const ans = a?.[cat] ?? ''
-      if (slfNorm(ans) !== '' && slfFirst(ans) === l && v * 2 <= n - 1 && !(n === 2 && v === 1)) valid[u] = slfNorm(ans)
+      if (slfNorm(ans) !== '' && slfFirst(ans) === l && v < slfVotesNeeded(n)) valid[u] = slfNorm(ans)
     }
     const cnt = Object.keys(valid).length
     for (const u of Object.keys(reveal)) {

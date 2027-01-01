@@ -110,7 +110,7 @@ export const GAMES: Record<GameKind, GameInfo> = {
     name: 'Stadt-Land-Fluss', icon: '✍️', min: 2, max: 6, grad: 'from-[#39b26b] to-[#0a4d2a]', sub: 'Ein Buchstabe, alle gegen die Uhr',
     modes: { live: true, async: true, bot: true, local: true },
     rules: ['Ein Buchstabe, eine Uhr: Für jede Kategorie ein Wort mit diesem Anfangsbuchstaben. Eigene Kategorien kannst du beim Start eintippen.', 'Wer zuerst Stopp ruft, lässt den anderen noch 10 Sekunden.',
-      'Danach wird geprüft: 👎 bei Quatsch – die Mehrheit entscheidet.', '20 Punkte, wenn nur du was hast · 10 für eine eigene Antwort · 5, wenn jemand dasselbe hat.'],
+      'Danach wird geprüft: 👎 bei Quatsch. Zu zweit reicht eins, sonst braucht es mehr als die Hälfte der anderen.', '20 Punkte, wenn nur du etwas Gültiges hast · 10 für eine eigene Antwort · 5, wenn jemand dasselbe hat.', '0 Punkte für leer, falschen Buchstaben oder abgelehnt. Abzug gibt es nie.'],
     homeTurn: (m, me) => m.status === 'playing' && ((m.state?.phase === 'answer' && !m.state?.done?.[me]) || (m.state?.phase === 'review' && !m.state?.ready?.[me])),
   },
   poker: {

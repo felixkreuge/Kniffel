@@ -14,6 +14,7 @@ import { useLucky } from './lucky'
 import { DONE_MS, LAST_MS } from './paced'
 import { MauMau } from './MauMau'
 import { Slf } from './Slf'
+import { SlfRounds } from './SlfPoints'
 
 const COMPONENTS: Record<SaalGame, (p: GameProps) => JSX.Element> = { ships: Ships, schocken: Schocken, maumau: MauMau, slf: Slf }
 
@@ -39,6 +40,7 @@ export function LocalMatch() {
   const [ctx, setCtx] = useState<Ctx | null>(() => (setup ? start(setup) : null))
   const [shown, setShown] = useState<string | null>(null) // wer das Handy gerade bestätigt hat
   const [hold, setHold] = useState<string | null>(null) // Schiffe: Einschlag noch ansehen, bevor weitergegeben wird
+  const [rounds, setRounds] = useState(false)
   const [seen, setSeen] = useState(false) // Schiffe: Schlachtfeld am Ende angesehen
   const [menu, setMenu] = useState(false)
   const [rules, setRules] = useState(false)
@@ -127,6 +129,7 @@ export function LocalMatch() {
           <button onClick={() => nav('/')} className="h-12 rounded-2xl border border-loss/50 text-loss font-bold">Beenden</button>
         </div>
       </Sheet>
+      {setup.game === 'slf' && <SlfRounds open={rounds} onClose={() => setRounds(false)} m={ctx.m} players={ctx.players} me="" />}
       <AnimatePresence>
         {finished && (setup.game !== 'ships' || seen) && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/92 grid place-items-center px-6">
@@ -145,6 +148,7 @@ export function LocalMatch() {
               <div className="text-xs text-muted mt-3">Pass & Play zählt nicht für Coins und Statistik.</div>
               <div className="flex flex-col gap-2 mt-5">
                 <motion.button whileTap={{ scale: 0.97 }} onClick={() => { setCtx(start(setup)); setShown(null); setSeen(false) }} data-testid="rematch" className="h-14 rounded-2xl btn-primary font-black text-lg">Nochmal 🔁</motion.button>
+                {setup.game === 'slf' && <button onClick={() => setRounds(true)} data-testid="slf-rounds-open" className="h-12 rounded-2xl bg-white/10 font-bold">Alle Runden ansehen 📊</button>}
                 {setup.game === 'ships' && <button onClick={() => setSeen(false)} data-testid="ships-board" className="h-12 rounded-2xl bg-white/10 font-bold">Flotten nochmal ansehen 👀</button>}
                 <button onClick={() => nav('/')} className="h-12 rounded-2xl bg-white/10 font-bold">Startseite</button>
               </div>

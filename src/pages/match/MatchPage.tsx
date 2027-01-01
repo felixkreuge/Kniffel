@@ -18,6 +18,7 @@ import { Schocken } from './Schocken'
 import { useLucky } from './lucky'
 import { MauMau } from './MauMau'
 import { Slf } from './Slf'
+import { SlfRounds } from './SlfPoints'
 import { Poker } from '../poker/Poker'
 import { PokerResult } from '../poker/PokerResult'
 import { RankingList } from '../poker/parts'
@@ -298,11 +299,13 @@ function Lobby({ m, players, me, online, onStart, onLeave }: { m: Match; players
 }
 
 function Result({ m, players, me, onRematch, onHome, onBoard }: { m: Match; players: MatchPlayer[]; me: string; onRematch: () => void; onHome: () => void; onBoard?: () => void }) {
+  const [rounds, setRounds] = useState(false)
   const won = !!m.winners?.includes(me)
   const mine = players.find((p) => p.user_id === me)
   const sea = isSea(m), fell = (p: MatchPlayer) => (sea && !p.forfeited ? Number(m.state.out?.[p.user_id] ?? 999) : -1)
   const sorted = [...players].sort((a, b) => Number(!!m.winners?.includes(b.user_id)) - Number(!!m.winners?.includes(a.user_id)) || fell(b) - fell(a) || b.score - a.score)
-  return (
+  return (<>
+    {m.game === 'slf' && <SlfRounds open={rounds} onClose={() => setRounds(false)} m={m} players={players} me={me} />}
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/92 grid place-items-center px-6 overflow-y-auto">
       <motion.div initial={{ scale: 0.8, y: 30 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', damping: 15 }} className="w-full max-w-sm glass rounded-[28px] p-6 my-6 text-center">
         <div className={`text-4xl font-black italic ${won ? 'text-gold' : ''}`} data-testid="result-title">
@@ -323,12 +326,13 @@ function Result({ m, players, me, onRematch, onHome, onBoard }: { m: Match; play
         {mine?.reward?.note && <div className="text-xs text-muted mt-2">Keine Siegprämie: {mine.reward.note}</div>}
         <div className="flex flex-col gap-2 mt-6">
           {m.status === 'finished' && <motion.button whileTap={{ scale: 0.97 }} onClick={onRematch} data-testid="rematch" className="h-14 rounded-2xl btn-primary font-black text-lg">{m.rematch_id ? 'Zur Revanche ➜' : 'Revanche 🔁'}</motion.button>}
+          {m.game === 'slf' && !!m.state.history?.length && <button onClick={() => setRounds(true)} data-testid="slf-rounds-open" className="h-12 rounded-2xl bg-white/10 font-bold">Alle Runden ansehen 📊</button>}
           {onBoard && <button onClick={onBoard} data-testid="ships-board" className="h-12 rounded-2xl bg-white/10 font-bold">Flotten nochmal ansehen 👀</button>}
           <button onClick={onHome} className="h-12 rounded-2xl bg-white/10 font-bold">Startseite</button>
         </div>
       </motion.div>
     </motion.div>
-  )
+  </>)
 }
 
 export { errText }
