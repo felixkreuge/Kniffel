@@ -266,6 +266,8 @@ select t_assert(t_mm_cards((select v::uuid from t_m where k = 'mm2')) = 32, '32 
 -- ════════ ✍️ Stadt-Land-Fluss ════════
 reset role;
 select t_assert(slf_norm(' Bad Tölz ') = slf_norm('bad toelz') and slf_first('Österreich') = 'o', 'Normalisierung & Umlaute');
+select t_assert(slf_cats('["  Dinge  im   Bad ","","stadt","Stadt",5,"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]') = '["Dinge im Bad","stadt","xxxxxxxxxxxxxxxxxxxxxxxx"]', 'eigene Kategorien aufgeräumt');
+select t_assert(jsonb_array_length(slf_cats((select jsonb_agg('K' || i) from generate_series(1, 12) i))) = 8 and slf_cats('["A","a"," "]')->>0 = 'Stadt' and slf_cats('{"a":1}')->>0 = 'Stadt' and slf_cats(null)->>0 = 'Stadt', 'höchstens 8, sonst Standard');
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', false);
 insert into t_m values ('sl', match_create('slf', 'live', '{"cats":["Stadt","Land","Fluss","Name","Tier"],"rounds":3,"time":60}', array['00000000-0000-0000-0000-0000000000f2','00000000-0000-0000-0000-0000000000f3']::uuid[]));

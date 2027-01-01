@@ -4,7 +4,7 @@ import { LOCAL_RULES } from '.'
 import { randomFleet, validate } from './ships/rules'
 import { schockenHand } from './schocken/rules'
 import { mmPoints, playable } from './maumau/rules'
-import { slfFirst, slfNorm, slfScore } from './slf/rules'
+import { cleanCats, slfFirst, slfNorm, slfScore } from './slf/rules'
 import type { SaalGame } from '../pages/match/types'
 import vectors from './vectors-saal.json'
 
@@ -152,4 +152,17 @@ describe('Schocken: nachgelegt ist besser (wie supabase/tests/schocken_test.sql)
   const S = [5, 1, 1], Z = [6, 5, 3]
   it.each([['nachgelegt gewinnt', [S, S, Z], [2, 2, 2], '12'], ['weniger Würfe schlägt nachgelegt', [S, S, Z], [1, 2, 2], '02'], ['alle gleich', [S, S, S], [2, 2, 2], '20'],
     ['gleich schlecht: Vorleger verliert', [Z, S, Z], [2, 2, 2], '10'], ['gleich schlecht: mehr Würfe verliert', [Z, S, Z], [1, 2, 2], '12']] as [string, number[][], number[], string][])('%s', (_, d, r, want) => expect(round(d, r)).toBe(want))
+})
+
+describe('Stadt, Land, Fluss: eigene Kategorien (wie supabase/tests/match_test.sql)', () => {
+  it('räumt auf: Leerzeichen, leere, doppelte, zu lange, höchstens 8', () => {
+    expect(cleanCats(['  Dinge  im   Bad ', '', 'stadt', 'Stadt', 5, 'x'.repeat(30)])).toEqual(['Dinge im Bad', 'stadt', 'x'.repeat(24)])
+    expect(cleanCats(Array.from({ length: 12 }, (_, i) => `K${i}`))).toHaveLength(8)
+  })
+  it('spielt mit eigenen Kategorien, zu wenige = Standard', () => {
+    const c = newCtx('slf', ['A', 'B'], { cats: ['Ausrede', 'Kneipe', 'Dinge im Bad'] }, seeded(4)); LOCAL_RULES.slf.init(c)
+    expect(c.m.settings.cats).toEqual(['Ausrede', 'Kneipe', 'Dinge im Bad'])
+    const d = newCtx('slf', ['A', 'B'], { cats: ['Ausrede', 'ausrede', ' '] }, seeded(4)); LOCAL_RULES.slf.init(d)
+    expect(d.m.settings.cats).toHaveLength(6)
+  })
 })

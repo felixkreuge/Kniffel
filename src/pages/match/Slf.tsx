@@ -141,7 +141,7 @@ export function Slf({ m, players, me, priv, act, rpc, top }: GameProps) {
                   const wrong = v.trim() !== '' && first(v) !== letter.toLowerCase()
                   return (
                     <label key={c} className="glass rounded-2xl px-3 py-2 flex items-center gap-3">
-                      <span className="w-24 shrink-0 text-xs font-bold text-muted">{c}</span>
+                      <span className="w-24 shrink-0 text-xs font-bold text-muted break-words hyphens-auto" lang="de">{c}</span>
                       <input ref={(el) => { inputs.current[i] = el }} value={v} maxLength={40} enterKeyHint={i === cats.length - 1 ? 'done' : 'next'}
                         data-testid={`slf-in-${i}`} autoCapitalize="words" autoCorrect="off"
                         onChange={(e) => { const a = { ...answers, [c]: e.target.value }; setAnswers(a); save(a) }}
@@ -168,7 +168,7 @@ export function Slf({ m, players, me, priv, act, rpc, top }: GameProps) {
                 entries.forEach(([, a]) => { if (a) counts.set(norm(a), (counts.get(norm(a)) ?? 0) + 1) })
                 return (
                   <div key={c} className="glass rounded-2xl p-3">
-                    <div className="text-xs font-black text-muted mb-1.5">{c}</div>
+                    <div className="text-xs font-black text-muted mb-1.5 break-words">{c}</div>
                     {entries.map(([u, a]) => {
                       const v = votes[u]?.[c] ?? []
                       const mine = v.includes(me)

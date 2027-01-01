@@ -3,6 +3,17 @@ import { Ctx, LocalRules, active, fail, finish, randInt } from '../engine'
 
 export const LETTERS = 'A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,R,S,T,U,V,W,Z'.split(',')
 export const DEFAULT_CATS = ['Stadt', 'Land', 'Fluss', 'Name', 'Tier', 'Beruf']
+export const MIN_CATS = 3, MAX_CATS = 8, CAT_LEN = 24
+/** Kategorien aufräumen: Leerzeichen, leere, doppelte, zu lange (Spiegel: slf_cats, Migration 0043) */
+export function cleanCats(list: unknown[], max = MAX_CATS): string[] {
+  const out: string[] = []
+  for (const x of list) {
+    if (typeof x !== 'string') continue
+    const c = x.replace(/\s+/g, ' ').trim().slice(0, CAT_LEN).trim()
+    if (c && !out.some((o) => o.toLowerCase() === c.toLowerCase())) out.push(c)
+  }
+  return out.slice(0, max)
+}
 
 export const slfNorm = (t: string | null | undefined) =>
   (t ?? '').trim().replace(/[ÄÖÜ]/g, (x) => x.toLowerCase()).toLowerCase()
@@ -73,10 +84,10 @@ function score(c: Ctx) {
 export const slfRules: LocalRules = {
   init(c) {
     const s = c.m.settings
-    let cats = (s.cats as string[] | undefined) ?? DEFAULT_CATS
-    if (cats.length < 3) cats = DEFAULT_CATS
+    let cats = cleanCats(Array.isArray(s.cats) ? s.cats : [])
+    if (cats.length < MIN_CATS) cats = DEFAULT_CATS
     const r = Number(s.rounds ?? 5)
-    c.m.settings = { cats: cats.slice(0, 8), rounds: Math.min(10, Math.max(3, Number.isFinite(r) ? r : 5)), time: [60, 90, 120].includes(Number(s.time)) ? Number(s.time) : 90 }
+    c.m.settings = { cats, rounds: Math.min(10, Math.max(3, Number.isFinite(r) ? r : 5)), time: [60, 90, 120].includes(Number(s.time)) ? Number(s.time) : 90 }
     c.m.state = { round: 0, used: [], totals: Object.fromEntries(c.players.map((p) => [p.user_id, 0])), history: [], progress: 0 }
     newRound(c)
   },

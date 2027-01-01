@@ -7,6 +7,8 @@ import { Sheet, Toggle, useToast } from '../../components/ui'
 import { CoinIcon } from '../../components/Coins'
 import { Mate, findPlayers, loadMates } from '../../lib/friends'
 import { OnlineDot } from '../../components/Friends'
+import { loadPick, savePick } from '../../lib/slfCats'
+import { SlfCats } from './SlfCats'
 import { GAMES, PlayMode, SaalGame } from './types'
 
 type Settings = Record<string, unknown>
@@ -20,8 +22,7 @@ const DEFAULTS: Record<SaalGame, Settings> = {
 const EXTRAS_KEY = 'ships-extras'
 const loadExtras = () => { try { return localStorage.getItem(EXTRAS_KEY) !== '0' } catch { return true } }
 const saveExtras = (on: boolean) => { try { localStorage.setItem(EXTRAS_KEY, on ? '1' : '0') } catch { /* egal */ } }
-const defaultsOf = (g: SaalGame): Settings => ({ ...DEFAULTS[g], ...(g === 'ships' ? { specials: loadExtras() } : {}), __game: g })
-export const SLF_EXTRA = ['Marke', 'Fußballverein', 'Essen & Trinken', 'Promi', 'Berliner Kiez', 'Film/Serie', 'Sportart']
+const defaultsOf = (g: SaalGame): Settings => ({ ...DEFAULTS[g], ...(g === 'ships' ? { specials: loadExtras() } : {}), ...(g === 'slf' ? { cats: loadPick() ?? DEFAULTS.slf.cats } : {}), __game: g })
 const STAKES = [0, 50, 100, 250, 500, 1000]
 
 export function NewMatchSheet({ game, friend, onClose }: { game: SaalGame | null; friend?: Mate; onClose: () => void }) {
@@ -67,7 +68,10 @@ export function NewMatchSheet({ game, friend, onClose }: { game: SaalGame | null
   const set = (k: string, v: unknown) => setSettings((s) => ({ ...s, [k]: v }))
   const toggle = (f: { id: string; name: string }) => setPicked((ps) => ps.some((p) => p.id === f.id) ? ps.filter((p) => p.id !== f.id) : ps.length >= maxP - 1 ? ps : [...ps, f])
 
-  const cleanSettings = () => Object.fromEntries(Object.entries(settings).filter(([k]) => k !== '__game'))
+  const cleanSettings = () => {
+    if (game === 'slf') savePick(settings.cats as string[])
+    return Object.fromEntries(Object.entries(settings).filter(([k]) => k !== '__game'))
+  }
   const create = async (withFriends: boolean) => {
     setBusy(true)
     const { data, error } = await supabase.rpc('match_create', {
@@ -155,19 +159,7 @@ export function NewMatchSheet({ game, friend, onClose }: { game: SaalGame | null
             <Toggle on={settings.rounds === 'multi'} onChange={(v) => set('rounds', v ? 'multi' : 'single')} label="Mehrere Runden bis 100 Punkte" hint="Aus = eine Runde" />
           </>}
           {game === 'slf' && <>
-            <div className="py-3">
-              <div className="font-semibold mb-2">Kategorien</div>
-              <div className="flex flex-wrap gap-1.5">
-                {['Stadt', 'Land', 'Fluss', 'Name', 'Tier', 'Beruf', ...SLF_EXTRA].map((c) => {
-                  const on = (settings.cats as string[]).includes(c)
-                  return <button key={c} type="button" onClick={() => {
-                    const cats = settings.cats as string[]
-                    set('cats', on ? cats.filter((x) => x !== c) : cats.length >= 8 ? cats : [...cats, c])
-                  }} className={`text-xs font-bold rounded-full px-3 py-1.5 ${on ? 'bg-cyan text-night' : 'bg-white/10'}`}>{c}</button>
-                })}
-              </div>
-              <div className="text-[11px] text-muted mt-1">5 bis 8 Kategorien</div>
-            </div>
+            <SlfCats cats={settings.cats as string[]} onChange={(c) => set('cats', c)} bot={mode === 'bot'} />
             <div className="py-3 flex items-center gap-2">
               <span className="flex-1 font-semibold">Runden</span>
               {[3, 5, 7, 10].map((n) => <button key={n} type="button" onClick={() => set('rounds', n)} data-testid={`slf-rounds-${n}`} className={`w-10 h-9 rounded-xl font-black ${settings.rounds === n ? 'bg-gold text-night' : 'bg-white/10'}`}>{n}</button>)}

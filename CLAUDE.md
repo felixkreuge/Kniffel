@@ -88,6 +88,7 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
 - **Gehaltene Würfel behalten Platz und Zahl**, in jedem Spiel (Würfelpoker rutschte bis 0042). `supabase/tests/halten_test.sql` prüft alle Würfelspiele, neue dort eintragen
 - Schocken-Gleichstand: weniger Würfe gewinnt, bei gleich vielen ist **nachgelegt besser** (Migration 0040, `settle` in `games/schocken/rules.ts`)
 - Schocken-Tempo: Anzeige läuft über `match/paced.ts` (jeder Wurf bleibt 1,5 s, der letzte 2,6 s, nach „Stehen“ noch 1,9 s liegen), Bots warten serverseitig gleich lang (`match_bot_step`, Migration 0033). Beides zusammen ändern
+- Stadt, Land, Fluss: eigene Kategorien (`match/SlfCats.tsx`, `lib/slfCats.ts`, auf dem Handy gespeichert), aufgeräumt in `slf_cats` (0043) = `cleanCats`, 3 bis 8, höchstens 24 Zeichen
 - Mau-Mau: Dicke der Stapel kommt aus `state.pile`/`state.stock` (Trigger `mm_pile`, Migration 0031)
 - Casino: `src/pages/casino/`, Shop: `src/pages/Shop.tsx` + Tabelle `shop_items`, Statistik: `src/pages/Stats.tsx`
 - Pläne: `PLAN.md`, `docs/PLAN-neue-spiele.md`, `docs/VORSCHLAG-turniermodus.md` (zurückgestellt, 31.12.2026), Steckbriefe neuer Spiele in `docs/spiele/`

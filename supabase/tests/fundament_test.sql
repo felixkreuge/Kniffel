@@ -131,6 +131,7 @@ select t_sim('schocken', 25, 3, '{"halves":1}') schocken;
 select t_sim('maumau', 40, 3, '{"rounds":"single"}') maumau;
 select t_sim('maumau', 6, 2, '{}') maumau_bis_100;
 select t_sim('slf', 6, 3, '{"rounds":3}') slf;
+select t_sim('slf', 3, 3, '{"rounds":3,"cats":["Stadt","Aus\"rede","Dinge im Bad","1"]}') slf_eigene;
 \set QUIET on
 select t_assert((select count(*) from matches where status = 'playing' and vs_bot and id not in (select v::uuid from t_f)) = 0, 'alle Simulationen zu Ende');
 select t_assert((select count(*) from match_moves where type = 'deal') > 0 and (select count(*) from match_moves where type = 'roll') > 0
