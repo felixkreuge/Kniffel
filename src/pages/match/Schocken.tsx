@@ -7,6 +7,8 @@ import { DECKEL, resolveDice } from '../../lib/cosmetics'
 import { useGear } from '../../lib/gear'
 import { fx } from '../../lib/fx'
 import type { GameProps } from './types'
+import { usePaced } from './paced'
+import { CALL, fivesKey } from './lucky'
 
 interface Res { score: number; deckel: number; name: string; dice: number[]; rolls: number }
 
@@ -24,18 +26,20 @@ function Deckel({ n, size = 18 }: { n: number; size?: number }) {
   )
 }
 
-export function Schocken({ m, players, me, act, top }: GameProps) {
+export function Schocken({ m: now, players, me, act, top, local, lucky }: GameProps) {
+  const { view: m, lag } = usePaced(now, me, local)
   const st = m.state
   const round = st.round ?? {}
   const myTurn = m.turn === me && m.status === 'playing'
   const cur = players.find((p) => p.user_id === m.turn)
   const curName = cur?.user_id === me ? 'Du' : cur?.profiles?.display_name ?? '…'
   const dice: number[] = round.dice ?? [0, 0, 0]
-  const serverHeld: boolean[] = round.held ?? [false, false, false]
+  const serverHeld: boolean[] | null = round.held === undefined ? [false, false, false] : round.held
   const rollNo: number = round.rollNo ?? 0
   const lim: number = round.maxRolls ?? 3
   const [held, setHeld] = useState<boolean[]>([false, false, false])
-  const [busy, setBusy] = useState(false)
+  const [acting, setBusy] = useState(false)
+  const busy = acting || lag
   const [rollKey, setRollKey] = useState(0)
   const [shaking, setShaking] = useState(false)
   const [rules, setRules] = useState(false)
@@ -47,7 +51,8 @@ export function Schocken({ m, players, me, act, top }: GameProps) {
     const k = `${m.turn}-${rollNo}-${dice.join('')}`
     if (rollNo > 0 && k !== lastDice.current && lastDice.current !== '') { setRollKey((x) => x + 1); fx.roll() }
     lastDice.current = k
-    setHeld(serverHeld)
+    if (serverHeld) setHeld(serverHeld) // unbekannt (letzter Wurf): liegen lassen, wie es war
+    else if (rollNo <= 1) setHeld([false, false, false])
   }, [m.turn, rollNo, dice.join('')]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!m.deadline) return
@@ -76,6 +81,10 @@ export function Schocken({ m, players, me, act, top }: GameProps) {
   const sixes = dice.filter((d) => d === 6).length
   const canFlip = myTurn && !!m.settings.flip6 && rollNo > 0 && rollNo < lim && sixes >= 2 && !round.mustRoll
 
+  // Pass & Play: das Handy ist nach dem letzten Wurf schon beim Nächsten, also zählen alle am Tisch
+  const fives = m.status !== 'playing' || shaking ? null : (local ? [me, ...players.map((p) => p.user_id).reverse()] : [me]).map((u) => fivesKey(m, u)).find((k) => k && !lucky?.sent.includes(k))
+
+  const botShakes = rollNo === 0 && !!cur?.is_bot && m.status === 'playing'
   const results: Record<string, Res> = round.results ?? {}
   const active: string[] = st.active ?? []
   const halfName = st.half === 3 ? 'Finale' : `${st.half}. Halbzeit`
@@ -114,7 +123,7 @@ export function Schocken({ m, players, me, act, top }: GameProps) {
             const isCur = p.user_id === m.turn
             const out = !active.includes(p.user_id)
             return (
-              <div key={p.user_id} className={`rounded-2xl px-3 py-2 flex items-center gap-2 ${isCur ? 'bg-cyan/15 ring-1 ring-cyan' : 'bg-white/5'} ${out ? 'opacity-40' : ''}`}>
+              <div key={p.user_id} className={`rounded-2xl px-3 ${players.length > 3 ? 'py-1' : 'py-2'} flex items-center gap-2 ${isCur ? 'bg-cyan/15 ring-1 ring-cyan' : 'bg-white/5'} ${out ? 'opacity-40' : ''}`}>
                 <span className="w-8 h-8 rounded-full bg-hertha grid place-items-center font-black text-sm">{p.profiles?.display_name?.[0]?.toUpperCase()}</span>
                 <div className="flex-1 min-w-0">
                   <div className="font-bold text-sm truncate">{p.user_id === me ? 'Du' : p.profiles?.display_name}{p.forfeited ? ' 🏳️' : ''}{(st.halfLosers ?? []).includes(p.user_id) ? ' · 🍺'.repeat((st.halfLosers as string[]).filter((x) => x === p.user_id).length) : ''}</div>
@@ -129,25 +138,40 @@ export function Schocken({ m, players, me, act, top }: GameProps) {
         </div>
 
         {/* Würfel */}
-        <div className="glass rounded-[24px] p-4 flex flex-col items-center gap-3">
+        <div className="glass rounded-[24px] p-3 flex flex-col items-center gap-2">
           <div className="text-xs font-bold text-muted">
-            {curName} · Wurf {rollNo}/{lim}{round.maxRolls ? ` (Vorgabe ${round.maxRolls})` : ''}{left > 0 && m.mode === 'live' ? ` · ${left}s` : ''}
+            {curName} · {st.done ? '✋ fertig nach ' : ''}Wurf {rollNo}/{lim}{round.maxRolls ? ` (Vorgabe ${round.maxRolls})` : ''}{left > 0 && m.mode === 'live' ? ` · ${left}s` : ''}
           </div>
-          <div className="flex items-center gap-4 h-[80px]">
-            {rollNo === 0 && !shaking ? <Cup id={cur?.profiles?.cup ?? 'hertha'} size={60} /> : shaking ? <Cup id={cur?.profiles?.cup ?? 'hertha'} size={60} shaking /> :
-              dice.map((d, i) => (
-                <div key={i} className={`relative transition-transform ${held[i] ? '-translate-y-2' : ''}`}>
-                  <Die value={d} style={curStyle} size={62} rollKey={rollKey} held={held[i]}
+          {/* Wie beim Kniffel: oben rausgelegt, unten im Becher */}
+          <div className="relative w-full max-w-[280px] h-[132px]" data-testid="schocken-tray">
+            <div className={`absolute inset-x-0 top-0 h-16 rounded-2xl border-2 border-dashed grid place-items-center ${held.some(Boolean) ? 'border-gold bg-gold/15' : 'border-gold/40 bg-gold/5'}`}>
+              {!(rollNo > 0 && held.some(Boolean)) && <span className="text-sm font-black text-gold/80">Rausgelegt</span>}
+            </div>
+            <div className="absolute inset-x-0 bottom-0 h-16 rounded-2xl bg-navy/60" />
+            {rollNo > 0 && dice.map((d, i) => {
+              const inCup = shaking && !held[i]
+              return (
+                <motion.div key={i} className="absolute bottom-1 w-14 h-14" style={{ left: `calc(${(i * 2 + 1) * (100 / 6)}% - 28px)` }} initial={false}
+                  animate={{ y: held[i] ? -68 : 0, opacity: inCup ? 0 : 1, scale: inCup ? 0.3 : 1 }} transition={{ type: 'spring', stiffness: 420, damping: 24 }}>
+                  <Die value={d} style={curStyle} size={56} rollKey={rollKey} held={held[i]} label={`Würfel ${d}${held[i] ? ', rausgelegt' : ''}`}
                     onClick={() => { if (myTurn && rollNo < lim && !busy && !round.mustRoll) { setHeld(held.map((h, j) => (j === i ? !h : h))); fx.hold() } }} />
-                  {held[i] && <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 text-[8px] font-black bg-white text-hertha rounded-full px-1">RAUS</span>}
-                </div>
-              ))}
+                </motion.div>
+              )
+            })}
+            {(rollNo === 0 || shaking) && <div className="absolute inset-x-0 bottom-0 grid place-items-center pointer-events-none"><Cup id={cur?.profiles?.cup ?? 'hertha'} size={60} shaking={shaking || botShakes} /></div>}
           </div>
-          {rollNo > 0 && <div className="font-black text-gold" data-testid="schocken-hand">{handName(dice)}</div>}
+          {/* Immer gleich hoch, damit nichts springt */}
+          <div className="w-full h-12 flex items-center justify-center gap-2">
+            {rollNo > 0 && <div className="font-black text-gold whitespace-nowrap" data-testid="schocken-hand">{handName(dice)}</div>}
+            {fives && lucky && (
+              <motion.button key={fives} type="button" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 }} whileTap={{ scale: 0.95 }} onClick={() => lucky.call(fives)} data-testid="lucky-call"
+                className="h-12 min-w-0 px-3 rounded-2xl border-2 border-gold/60 text-gold text-[13px] leading-tight font-black">🍀 {CALL}</motion.button>
+            )}
+          </div>
         </div>
 
         {myTurn ? (
-          <div className="grid grid-cols-2 gap-2">
+          <div className="sticky bottom-0 -mx-3 px-3 py-2 bg-night/90 grid grid-cols-2 gap-2">
             <motion.button whileTap={{ scale: 0.95 }} disabled={busy || rollNo >= lim || (rollNo > 0 && held.every(Boolean))} onClick={doRoll} data-testid="schocken-roll"
               className="h-16 rounded-2xl btn-primary font-black text-lg disabled:opacity-40">🎲 Würfeln ({lim - rollNo})</motion.button>
             <motion.button whileTap={{ scale: 0.95 }} disabled={busy || rollNo === 0 || !!round.mustRoll} onClick={stand} data-testid="schocken-stand"

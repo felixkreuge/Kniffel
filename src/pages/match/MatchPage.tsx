@@ -14,6 +14,7 @@ import { fmt } from '../../lib/levels'
 import { GAMES, GameProps, Match, MatchPlayer } from './types'
 import { Ships } from './Ships'
 import { Schocken } from './Schocken'
+import { useLucky } from './lucky'
 import { MauMau } from './MauMau'
 import { Slf } from './Slf'
 import { Poker } from '../poker/Poker'
@@ -45,6 +46,7 @@ export function MatchPage() {
   const loadNr = useRef(0)
   const shownNr = useRef(0)
   const chat = useFlashChat(ch, profile!.display_name)
+  const lucky = useLucky(ch, me, players)
 
   const load = useCallback(async () => {
     const nr = ++loadNr.current
@@ -73,7 +75,7 @@ export function MatchPage() {
   useEffect(() => {
     load()
     const c = supabase.channel(`match-${id}`, { config: { presence: { key: me }, broadcast: { self: false } } })
-    chat.bind(c)
+    lucky.bind(chat.bind(c))
       .on('presence', { event: 'sync' }, () => setOnline(new Set(Object.keys(c.presenceState()))))
       .subscribe(async (s) => { if (s === 'SUBSCRIBED') { await c.track({ at: Date.now() }); load() } })
     setCh(c)
@@ -106,7 +108,7 @@ export function MatchPage() {
 
   // Bots ziehen lassen: im Takt fragen, solange ein Bot dran ist. Beim Pokern mit Bedenkzeit, nach dem Fold schneller
   const pokerMe = m?.game === 'poker' ? m.state.p?.[me] : null
-  const pace = !pokerMe ? 900 : pokerMe.dealt && !pokerMe.folded ? 1500 : 800
+  const pace = m?.game === 'schocken' ? 800 : !pokerMe ? 900 : pokerMe.dealt && !pokerMe.folded ? 1500 : 800
   const botTimer = useRef<ReturnType<typeof setTimeout>>()
   useEffect(() => {
     if (!m?.vs_bot || m.status !== 'playing') return
@@ -121,13 +123,13 @@ export function MatchPage() {
     return () => { stop = true; clearTimeout(botTimer.current) }
   }, [m?.vs_bot, m?.status, m?.updated_at, id, load, pace])
 
-  // Ergebnis: Schiffe versenken zeigt erst noch den letzten Einschlag
+  // Ergebnis: Schiffe versenken zeigt erst noch den letzten Einschlag, Schocken den letzten Wurf
   const [over, setOver] = useState(false)
   const wasOn = useRef(false)
   useEffect(() => {
     if (m?.status === 'playing') wasOn.current = true
     if (m?.status !== 'finished' && m?.status !== 'aborted') { setOver(false); return }
-    const t = setTimeout(() => setOver(true), wasOn.current && m.game === 'ships' && m.state.phase === 'over' ? 2600 : 0)
+    const t = setTimeout(() => setOver(true), wasOn.current && ['ships', 'schocken'].includes(m.game) && m.state.phase === 'over' ? 2600 : 0)
     return () => clearTimeout(t)
   }, [m?.id, m?.status]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -176,11 +178,12 @@ export function MatchPage() {
       {m.status === 'waiting' ? (
         <Lobby m={m} players={players} me={me} online={online} onStart={() => act('match_start', { p_id: id })} onLeave={leave} />
       ) : Game ? (
-        <Game m={m} players={players} me={me} priv={priv} act={act} rpc={rpc} top={top} />
+        <Game m={m} players={players} me={me} priv={priv} act={act} rpc={rpc} top={top} lucky={lucky} />
       ) : (
         <div className="p-8 text-center">Dieses Spiel kommt bald.</div>
       )}
       {chat.layer}
+      {lucky.layer}
       <Sheet open={menu} onClose={() => setMenu(false)} title="Nachricht & Reaktion">
         <ChatPanel onSend={(t) => { chat.sendChat(t); setMenu(false) }} onEmoji={(e) => { chat.sendEmoji(e); setMenu(false) }} />
         {m.status === 'playing' && !(m.game === 'poker' && m.state.p?.[me]?.left) && (

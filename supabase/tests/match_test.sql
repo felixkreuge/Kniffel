@@ -116,6 +116,7 @@ insert into t_m values ('sct', (select turn::text from matches where id = (selec
 set role authenticated;
 select set_config('request.jwt.claim.sub', (select v from t_m where k = 'sct'), false);
 select t_expect_error($$select schocken_stand((select v::uuid from t_m where k = 'sc'))$$, 'Erst würfeln');
+select t_assert(pg_get_functiondef('match_bot_step(uuid)'::regprocedure) like '%2.6%' and pg_get_functiondef('schocken_finish_turn(uuid)'::regprocedure) like '%''held'', r->''held''%', 'Schocken: Würfe bleiben liegen');
 select schocken_roll((select v::uuid from t_m where k = 'sc'));
 -- Drehen testen: zwei Sechsen erzwingen
 reset role;

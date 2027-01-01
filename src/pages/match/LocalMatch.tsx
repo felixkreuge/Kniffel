@@ -10,6 +10,8 @@ import { GAMES, SaalGame, GameProps } from './types'
 import { RulesSheet } from './MatchPage'
 import { Ships } from './Ships'
 import { Schocken } from './Schocken'
+import { useLucky } from './lucky'
+import { DONE_MS, LAST_MS } from './paced'
 import { MauMau } from './MauMau'
 import { Slf } from './Slf'
 
@@ -40,6 +42,8 @@ export function LocalMatch() {
   const [menu, setMenu] = useState(false)
   const [rules, setRules] = useState(false)
 
+  const lucky = useLucky(null, '', ctx?.players ?? [], true)
+
   const r = setup ? LOCAL_RULES[setup.game] : null
   const next = ctx && r ? r.actor(ctx) : null
   const actor = hold ?? next
@@ -61,6 +65,8 @@ export function LocalMatch() {
       if (setup?.game === 'ships' && ['ships_shoot', 'ships_special'].includes(fn) && r.actor(next) !== actor) {
         setHold(actor); setTimeout(() => setHold(null), next.m.status === 'finished' ? 2800 : 2100)
       }
+      // Schocken: der letzte erlaubte Wurf gibt sofort weiter, erst noch ansehen
+      if (setup?.game === 'schocken' && r.actor(next) !== actor) { setHold(actor); setTimeout(() => setHold(null), fn === 'schocken_stand' ? DONE_MS : LAST_MS) }
       if (next.m.status === 'finished' && ctx.m.status !== 'finished') fx.win()
       return (res ?? null) as T
     } catch (e) {
@@ -109,9 +115,10 @@ export function LocalMatch() {
               <span className="text-xs font-black rounded-full bg-cyan text-night px-3 py-1 shadow-lg" data-testid="local-turn">{nameOf(actor)} ist dran</span>
             </div>
           )}
-          <Game key={`${actor ?? 'x'}-${secret}`} m={setup.game === 'maumau' ? { ...ctx.m, state: { ...ctx.m.state, pile: ctx.hidden.discard?.length ?? 0, stock: ctx.hidden.deck?.length ?? 0 } } : ctx.m} players={ctx.players} me={actor ?? ctx.players[0].user_id} priv={ctx.priv[actor ?? 'p0'] ?? {}} act={act} rpc={rpc} top={top} local />
+          <Game key={setup.game === 'schocken' ? 'schocken' : `${actor ?? 'x'}-${secret}`} m={setup.game === 'maumau' ? { ...ctx.m, state: { ...ctx.m.state, pile: ctx.hidden.discard?.length ?? 0, stock: ctx.hidden.deck?.length ?? 0 } } : ctx.m} players={ctx.players} me={actor ?? ctx.players[0].user_id} priv={ctx.priv[actor ?? 'p0'] ?? {}} act={act} rpc={rpc} top={top} local lucky={lucky} />
         </>
       )}
+      {lucky.layer}
       <RulesSheet open={rules} onClose={() => setRules(false)} m={ctx.m} />
       <Sheet open={menu} onClose={() => setMenu(false)} title="Pass & Play">
         <div className="flex flex-col gap-2 pb-2">

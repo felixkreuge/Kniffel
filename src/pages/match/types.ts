@@ -48,6 +48,8 @@ export interface GameProps {
   top: React.ReactNode
   /** Pass & Play: alle an einem Handy */
   local?: boolean
+  /** Schocken: „Zwei Fünfen bringen Glück!“ (lucky.tsx) */
+  lucky?: { call: (key: string) => void; sent: string[] }
 }
 
 export type PlayMode = 'live' | 'async' | 'bot' | 'local'

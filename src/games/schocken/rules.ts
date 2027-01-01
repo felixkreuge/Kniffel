@@ -75,7 +75,7 @@ function settle(c: Ctx) {
 function finishTurn(c: Ctx) {
   const r = c.m.state.round
   const u: string = r.order[r.idx]
-  r.results[u] = { ...schockenHand(r.dice), dice: [...r.dice], rolls: r.rollNo }
+  r.results[u] = { ...schockenHand(r.dice), dice: [...r.dice], rolls: r.rollNo, held: [...r.held] }
   if (r.idx === 0) r.maxRolls = r.rollNo
   const n = r.idx + 1
   if (n >= r.order.length) { settle(c); return }

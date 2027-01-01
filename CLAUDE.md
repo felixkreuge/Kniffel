@@ -74,6 +74,8 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
   (Vektoren `vectors.json`), Server `0028_poker.sql`, läuft als `matches.game = 'poker'`. Handkarten nur in `match_private`, Board in `match_hidden`. Einsatz höchstens 1.000, auch gegen Bots: das Haus zahlt für sie ein, sie spielen dann
   immer Stufe 3 (`poker_pro`). Unter 5 Händen keine Coins/XP. Steckbrief: `docs/spiele/poker.md`
   Poker-Tisch darf nicht wackeln: Textzeile (52) + Knopfreihe (64) in `Poker.tsx` sind in jedem Zustand gleich hoch, Fold/Call/Raise feste Spalten
+- Schocken: „Zwei Fünfen bringen Glück!“ (`match/lucky.tsx`): nur bei genau zwei Fünfen, läuft über den Spielkanal; Bots antworten auf jedem Handy von selbst, Mitspieler per Knopf
+- Schocken-Tempo: Anzeige läuft über `match/paced.ts` (jeder Wurf bleibt 1,5 s, der letzte 2,6 s, nach „Stehen“ noch 1,9 s liegen), Bots warten serverseitig gleich lang (`match_bot_step`, Migration 0033). Beides zusammen ändern
 - Mau-Mau: Dicke der Stapel kommt aus `state.pile`/`state.stock` (Trigger `mm_pile`, Migration 0031)
 - Casino: `src/pages/casino/`, Shop: `src/pages/Shop.tsx` + Tabelle `shop_items`, Statistik: `src/pages/Stats.tsx`
 - Pläne: `PLAN.md`, `docs/PLAN-neue-spiele.md`, `docs/VORSCHLAG-turniermodus.md` (zurückgestellt, 31.12.2026), Steckbriefe neuer Spiele in `docs/spiele/`
