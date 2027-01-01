@@ -1,3 +1,4 @@
+import { Portrait } from './Avatar'
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { errText, supabase } from '../lib/supabase'
@@ -13,7 +14,7 @@ export const OnlineDot = ({ on, className = '' }: { on?: boolean; className?: st
 function Avatar({ id, name, online }: { id: string; name: string; online?: boolean }) {
   return (
     <span className={`relative w-12 h-12 shrink-0 rounded-full bg-gradient-to-br ${gradOf(id)} grid place-items-center font-black text-xl ${online === false ? 'opacity-60' : ''}`}>
-      {name.slice(0, 1).toUpperCase()}
+      <Portrait id={id} name={name} />
       {online !== undefined && <OnlineDot on={online} className="absolute right-0 bottom-0" />}
     </span>
   )
@@ -106,6 +107,7 @@ export function FriendsSheet({ open, me, rows, reload, onClose, onPick }: { open
           <div className="flex flex-col gap-2">
             {by('in').map((f) => (
               <div key={f.id} className={`${row} ring-2 ring-gold`} data-testid={`ask-${f.name}`}>
+                <Avatar id={f.id} name={f.name} />
                 <div className="flex-1 min-w-0"><div className="font-bold truncate">{f.name}</div><div className="text-xs text-muted">will dein Kumpel sein</div></div>
                 <button type="button" disabled={busy} onClick={() => remove(f)} aria-label={`${f.name} ablehnen`} className="w-12 h-12 rounded-xl bg-white/10 font-black">✕</button>
                 <button type="button" disabled={busy} onClick={() => add(f)} data-testid={`accept-${f.name}`} className={`${small} btn-primary`}>Annehmen</button>
@@ -120,6 +122,7 @@ export function FriendsSheet({ open, me, rows, reload, onClose, onPick }: { open
           {!searching && offers.length > 0 && <div className="text-xs font-bold text-muted px-1">Schon zusammen gezockt</div>}
           {offers.map((f) => (
             <div key={f.id} className={row}>
+              <Avatar id={f.id} name={f.name} />
               <span className="flex-1 min-w-0 truncate font-bold">{f.name}</span>
               {known.has(f.id)
                 ? <span className="h-12 px-3 grid place-items-center text-sm text-muted font-bold">{rows.find((r) => r.id === f.id)!.status === 'friend' ? 'Kumpel ✓' : 'angefragt'}</span>
@@ -152,6 +155,7 @@ export function FriendsSheet({ open, me, rows, reload, onClose, onPick }: { open
             <div className="text-xs font-bold text-muted px-1">Wartet auf Antwort</div>
             {by('out').map((f) => (
               <div key={f.id} className={row}>
+                <Avatar id={f.id} name={f.name} />
                 <span className="flex-1 min-w-0 truncate font-bold">{f.name}</span>
                 <button type="button" disabled={busy} onClick={() => remove(f)} className="h-12 px-3 text-sm font-bold text-muted">Zurückziehen</button>
               </div>

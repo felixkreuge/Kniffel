@@ -1,3 +1,4 @@
+import { Portrait, FaceDot } from '../../components/Avatar'
 import { QuitButton, QuitInfo, QuitSheet, quitMatch } from '../../components/Quit'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -272,8 +273,8 @@ function Lobby({ m, players, me, online, onStart, onLeave }: { m: Match; players
         <div className="w-full glass rounded-2xl p-3 flex flex-col gap-1.5" data-testid="lobby">
           {Array.from({ length: m.max_players }, (_, i) => players[i]).map((p, i) => (
             <div key={i} className={`flex items-center gap-2 rounded-xl px-2 py-1.5 ${p ? 'bg-white/8' : 'border border-dashed border-white/15'}`}>
-              <span className={`relative w-7 h-7 rounded-full grid place-items-center text-sm font-black ${p ? 'bg-hertha' : 'bg-white/5 text-muted'}`}>
-                {p ? p.profiles?.display_name?.[0]?.toUpperCase() : i + 1}
+              <span className={`relative w-9 h-9 rounded-full grid place-items-center text-sm font-black ${p ? 'bg-hertha' : 'bg-white/5 text-muted'}`}>
+                {p ? <Portrait id={p.user_id} name={p.profiles?.display_name} /> : i + 1}
                 {p && online.has(p.user_id) && <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-win border border-night" />}
               </span>
               <span className={`flex-1 text-left text-sm font-bold ${p ? '' : 'text-muted font-normal'}`}>
@@ -315,6 +316,7 @@ function Result({ m, players, me, onRematch, onHome, onBoard }: { m: Match; play
           {sorted.map((p) => (
             <div key={p.user_id} className={`rounded-2xl p-3 flex items-center gap-3 ${m.winners?.includes(p.user_id) ? 'bg-gold/15 border border-gold/40' : 'bg-white/5'}`}>
               <span className="text-xl">{p.forfeited ? '🏳️' : m.winners?.includes(p.user_id) ? '👑' : '🎲'}</span>
+              <FaceDot id={p.user_id} name={p.profiles?.display_name} className="w-9 h-9" />
               <span className="flex-1 text-left font-bold">{p.user_id === me ? 'Du' : p.profiles?.display_name}</span>
               {sea && <span className="text-right leading-tight"><span className="block font-mono font-black">{p.score} Treffer</span><span className="block text-xs text-muted">{p.forfeited ? 'aufgegeben' : m.winners?.includes(p.user_id) && m.state.out?.[p.user_id] === undefined ? 'schwimmt noch' : `Runde ${m.state.out?.[p.user_id]} versenkt`}</span></span>}
               {m.game !== 'ships' && m.game !== 'schocken' && <span className="font-mono text-xl font-black">{p.score}</span>}

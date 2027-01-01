@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth'
 import { Page, Toggle, TopBar, useToast } from '../components/ui'
 import { setSoundOn, soundOn, fx } from '../lib/fx'
 import { disableShake, enableShake, shakeEnabled } from '../lib/useShake'
-import { Cup } from '../components/Cup'
+import { AvatarEdit } from '../components/Avatar'
 import { PushSettings } from '../components/PushSettings'
 import { InputSettings, SecretToggle } from '../components/ZettelSettings'
 import { AdminPanel, AdminSaal } from '../components/AdminPanel'
@@ -19,7 +19,7 @@ export function ProfilePage() {
       <TopBar title="Profil" />
       <div className="px-4 flex flex-col gap-4">
         <div className="glass rounded-3xl p-5 flex items-center gap-4">
-          <Cup id={profile!.cup} size={56} />
+          <AvatarEdit />
           <NameEdit />
         </div>
         <PhraseEdit />

@@ -1,3 +1,4 @@
+import { FaceDot } from '../../components/Avatar'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -176,7 +177,7 @@ export function NewKniffelSheet({ kind, friend, onClose }: { kind: KniffelKind |
               return (
                 <button key={f.id} type="button" disabled={busy} onClick={() => toggle({ id: f.id, name: f.name })} data-testid={`challenge-${f.name}`}
                   className={`h-12 flex items-center gap-2 rounded-xl px-3 ${on ? 'bg-cyan/20 ring-1 ring-cyan' : 'bg-white/5'}`}>
-                  {f.online && <OnlineDot on />}<span className="flex-1 text-left font-bold">{f.name}</span><span className="font-black">{on ? '✓' : '+'}</span>
+                  <FaceDot id={f.id} name={f.name} />{f.online && <OnlineDot on />}<span className="flex-1 text-left font-bold">{f.name}</span><span className="font-black">{on ? '✓' : '+'}</span>
                 </button>
               )
             })}

@@ -1,4 +1,5 @@
 // Poker-Rangliste der Runde: Turniersiege, Coins, bestes Blatt, gewonnene Hände
+import { FaceDot } from '../../components/Avatar'
 import { useEffect, useState } from 'react'
 import { Spinner } from '../../components/ui'
 import { handName } from '../../games/poker/rules'
@@ -25,6 +26,7 @@ export function PokerBoard() {
         : list.slice(0, 20).map((r, i) => (
           <div key={r.id} className={`flex items-center gap-2 rounded-xl px-2 min-h-12 ${r.me ? 'ring-2 ring-cyan' : ''}`}>
             <span className="w-7 text-center font-black">{['🥇', '🥈', '🥉'][i] ?? i + 1}</span>
+            <FaceDot id={r.id} name={r.name} />
             <span className="flex-1 min-w-0"><span className="block font-bold truncate">{r.name}</span><span className="block text-xs text-muted">{r.played} {r.played === 1 ? 'Partie' : 'Partien'} · {fmt(r.hands)} Hände</span></span>
             <span className={`font-black text-right text-sm max-w-[46%] ${k === 'net' ? (r.net > 0 ? 'text-win' : r.net < 0 ? 'text-loss' : '') : 'text-gold'}`}>{show(r, k)}</span>
           </div>

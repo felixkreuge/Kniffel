@@ -1,3 +1,4 @@
+import { Portrait, FaceDot } from '../components/Avatar'
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { supabase } from '../lib/supabase'
@@ -53,7 +54,7 @@ export function Stats() {
             <div key={b.id} className={`glass rounded-2xl p-3 flex items-center gap-3 ${b.id === profile!.id ? 'ring-2 ring-cyan' : ''}`}>
               <span className={`w-8 text-center font-black text-lg ${i === 0 ? 'text-gold' : i < 3 ? 'text-white' : 'text-muted'}`}>{i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>
               <span className="relative w-10 h-10 rounded-full bg-gradient-to-br from-hertha-light to-hertha grid place-items-center font-black">
-                {b.name[0]?.toUpperCase()}
+                <Portrait id={b.id} name={b.name} />
                 <span className="absolute -bottom-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-gold text-night text-[10px] font-black grid place-items-center">{b.level}</span>
               </span>
               <div className="flex-1 min-w-0">
@@ -120,7 +121,7 @@ export function Stats() {
           <Card title="Direkter Vergleich">
             {s.opponents.map((o) => (
               <div key={o.id} className="flex items-center gap-3 py-2 border-b border-white/5 last:border-0">
-                <span className="w-9 h-9 rounded-full bg-hertha grid place-items-center font-black">{o.name?.[0]?.toUpperCase()}</span>
+                <FaceDot id={o.id} name={o.name} className="w-9 h-9" />
                 <div className="flex-1 min-w-0">
                   <div className="font-bold truncate">{o.name}</div>
                   <div className="text-xs text-muted">{o.games} Spiele · dein Rekord {o.best}</div>

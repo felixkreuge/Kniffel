@@ -1,3 +1,4 @@
+import { Portrait } from './Avatar'
 import { ReactNode, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Die, Face } from './Die'
@@ -388,7 +389,7 @@ export function GameView(p: Props) {
               aria-label={`Blatt von ${pl.name}`}
             >
               <span className={`relative ${compact ? `w-9 h-9 text-base ${six ? '' : 'short:w-8 short:h-8'}` : 'w-11 h-11 text-lg'} shrink-0 rounded-full bg-gradient-to-br ${AVATAR_BG[i % 4]} grid place-items-center font-black ${active ? 'ring-[3px] ring-cyan pulse-ring' : 'ring-2 ring-white/20'} ${pl.forfeited ? 'opacity-40 grayscale' : ''}`}>
-                {pl.forfeited ? '🏳️' : pl.name[0]?.toUpperCase()}
+                {pl.forfeited ? '🏳️' : <Portrait id={pl.id} name={pl.name} />}
                 {pl.level !== undefined && (
                   <span className="absolute -bottom-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-gold text-night text-[10px] font-black grid place-items-center">{pl.level}</span>
                 )}

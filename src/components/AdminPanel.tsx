@@ -1,3 +1,4 @@
+import { FaceDot } from './Avatar'
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import { errText, supabase } from '../lib/supabase'
@@ -45,7 +46,7 @@ export function AdminPanel() {
         {players.map((p) => (
           <div key={p.id} className="rounded-2xl bg-white/5 p-3" data-testid={`admin-${p.username}`}>
             <div className="flex items-center gap-2 mb-2">
-              <span className="w-8 h-8 rounded-full bg-gradient-to-br from-hertha-light to-hertha grid place-items-center font-black text-sm">{p.name[0]?.toUpperCase()}</span>
+              <FaceDot id={p.id} name={p.name} />
               <span className="flex-1 min-w-0">
                 <span className="block font-bold truncate">{p.name}{p.admin && ' 👑'}</span>
                 <span className="block text-[11px] text-muted">Level {p.level}</span>

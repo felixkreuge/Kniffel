@@ -1,4 +1,5 @@
 // 🎮 Spielesaal-Statistik: pro Spiel Kopf-Kacheln, Glücks-Check, Spielspezifisches, Verlauf, Gegner, Rangliste
+import { Portrait } from '../components/Avatar'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -128,7 +129,7 @@ export function SaalStats() {
               <div className="flex flex-col gap-2" data-testid="saal-h2h">
                 {s.h2h.slice(0, 8).map((o) => (
                   <div key={o.id} className="flex items-center gap-3">
-                    <span className="w-9 h-9 rounded-full bg-gradient-to-br from-hertha-light to-hertha grid place-items-center font-black text-sm">{o.bot ? '🤖' : o.name[0]?.toUpperCase()}</span>
+                    <span className="relative w-9 h-9 shrink-0 rounded-full bg-gradient-to-br from-hertha-light to-hertha grid place-items-center font-black text-sm">{o.bot ? '🤖' : <Portrait id={o.id} name={o.name} />}</span>
                     <span className="flex-1 font-bold truncate">{o.name}</span>
                     <span className="font-mono text-sm"><span className="text-win">{o.wins}</span> : <span className="text-loss">{o.played - o.wins}</span></span>
                   </div>

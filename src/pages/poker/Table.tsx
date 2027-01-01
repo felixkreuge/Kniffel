@@ -1,4 +1,5 @@
 // Der Tisch: ovaler Filz, Plätze im Kreis, Board, Pott. Ich sitze unten
+import { Portrait } from '../../components/Avatar'
 import { AnimatePresence, motion } from 'framer-motion'
 import { PTABLES } from '../../lib/cosmetics'
 import { useGear } from '../../lib/gear'
@@ -68,8 +69,8 @@ export function Table({ st, players, me, shown, settled, hot, odds, deadline, se
                 <div className="flex gap-0.5">{p.cards!.map((c, k) => <FlipCard key={c} c={c} w={37} delay={k * 0.1} dim={settled && !!hot && !hot.has(c)} glow={settled && !!hot && hot.has(c)} />)}</div>
               ) : (
                 <>
-                  <span className={`w-12 h-12 rounded-full bg-gradient-to-br ${AVATAR[i % 6]} grid place-items-center text-xl font-black text-white border-2 ${turn ? 'border-cyan' : won ? 'border-gold' : 'border-black/40'}`}>
-                    {gone ? (p.left ? '👋' : '💀') : p.away ? '💤' : pl?.profiles?.display_name?.[0]?.toUpperCase()}
+                  <span className={`relative w-12 h-12 rounded-full bg-gradient-to-br ${AVATAR[i % 6]} grid place-items-center text-xl font-black text-white border-2 ${turn ? 'border-cyan' : won ? 'border-gold' : 'border-black/40'}`}>
+                    {gone ? (p.left ? '👋' : '💀') : p.away ? '💤' : <Portrait id={u} name={pl?.profiles?.display_name} />}
                   </span>
                   <AnimatePresence>
                     {p.dealt && !p.folded && !gone && (

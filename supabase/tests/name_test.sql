@@ -19,6 +19,18 @@ select t_assert((select phrase from profiles where id = auth.uid()) = 'Ich mach 
 select t_assert((select count(*) from profiles where phrase is not null) = 1, 'nur bei mir');
 select t_expect_error($$select set_phrase(repeat('a', 81))$$, '80 Zeichen');
 select t_expect_error($$update profiles set phrase = 'x' where id = auth.uid()$$, 'permission denied');
+-- Profilbild
+select t_assert(avatar_set('data:image/jpeg;base64,/9j/AAAA') is not null and avatar_set('data:image/jpeg;base64,/9j/BBBB==') is not null, 'Bild gespeichert und ersetzt');
+select t_as(:B);
+select t_assert((select img from avatars where user_id = :A) like '%BBBB==' and (select count(*) from avatars) = 1, 'andere sehen es');
+select t_expect_error($$select avatar_set('data:image/svg+xml;base64,PHN2Zz4=')$$, 'kein gültiges Bild');
+select t_expect_error($$select avatar_set('data:image/jpeg;base64,/9j/AA" onerror="x')$$, 'kein gültiges Bild');
+select t_expect_error($$select avatar_set('data:image/jpeg;base64,/9j/' || repeat('A', 100000))$$, 'zu groß');
+select t_expect_error($$delete from avatars$$, 'permission denied');
+select t_expect_error($$insert into avatars(user_id, img) values (auth.uid(), 'x')$$, 'permission denied');
+select t_as(:A);
+select t_assert(avatar_set(null) is null, 'Bild entfernen');
+select t_assert(not exists (select 1 from avatars), 'Bild weg');
 select t_assert(set_phrase('  ') is null, 'leer');
 select t_assert((select phrase from profiles where id = auth.uid()) is null, 'leer = weg');
 select t_expect_error($$select set_display_name('...')$$, '3–20');

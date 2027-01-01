@@ -1,3 +1,4 @@
+import { Portrait } from '../components/Avatar'
 import { QuitButton, QuitInfo, QuitSheet, quitGame } from '../components/Quit'
 import { liveOk, onLive } from '../lib/live'
 import { useSecret } from '../lib/secret'
@@ -488,7 +489,7 @@ function WaitingRoom({ game, players, me, onCancel, onStart }: { game: Game; pla
           <div className="w-full glass rounded-2xl p-3 flex flex-col gap-1.5" data-testid="lobby">
             {Array.from({ length: game.max_players }, (_, i) => players[i]).map((p, i) => (
               <div key={i} className={`flex items-center gap-2 rounded-xl px-2 py-1.5 ${p ? 'bg-white/8' : 'border border-dashed border-white/15'}`}>
-                <span className={`w-7 h-7 rounded-full grid place-items-center text-sm font-black ${p ? 'bg-hertha' : 'bg-white/5 text-muted'}`}>{p ? p.profiles?.display_name?.[0]?.toUpperCase() : i + 1}</span>
+                <span className={`relative w-9 h-9 rounded-full grid place-items-center text-sm font-black ${p ? 'bg-hertha' : 'bg-white/5 text-muted'}`}>{p ? <Portrait id={p.user_id} name={p.profiles?.display_name} /> : i + 1}</span>
                 <span className={`flex-1 text-left text-sm font-bold ${p ? '' : 'text-muted font-normal'}`}>
                   {p ? `${p.profiles?.display_name}${p.user_id === game.created_by ? ' 👑' : ''}${p.user_id === me ? ' (du)' : ''}` : 'frei …'}
                 </span>

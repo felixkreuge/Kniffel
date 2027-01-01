@@ -64,6 +64,8 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
 - Partie abbrechen: `components/Quit.tsx` (✕ in Listen und im Spiel, immer mit Rückfrage), Server `forfeit_game` bzw. `match_cancel` (Migration 0030): allein gegen Bots ohne Einsatz = gelöscht, sonst Aufgeben.
   Eine Woche unberührt = `cleanup_stale` (0029) löscht stündlich alle offenen Partien samt Zetteln, Einsätze zurück
 - Eigene Chat-Nachricht: `profiles.phrase` über `set_phrase` (Migration 0035), im Profil einstellbar, steht in `PhraseRow` (`components/GameChat.tsx`) immer vorne
+- Profilbild: Tabelle `avatars` + `avatar_set` (Migration 0044, JPEG 256×256 als data-URL), `lib/avatars.ts` (holt nur Geändertes, merkt es auf dem Handy), Ausschnitt `lib/crop.ts`.
+  Spieler-Kreise immer mit `Portrait`/`FaceDot` aus `components/Avatar.tsx` statt Anfangsbuchstabe
 - 5er-Kniffel passt ohne Scrollen auf eine Seite (`GameView`: Reihen teilen sich den Platz; `short:` = niedriger als 700 px, dann unten 3 Spalten), der 6er scrollt
 - Coins fürs Kniffeln: `kniffel_reward` (Migration 0036), Beträge in `coin_rules()` (zuletzt 0037) = `src/lib/rewards.json` (run.sh vergleicht), Einzelposten in `reward.parts`, Anzeige `components/Reward.tsx`
 - Jackpot (0036, 0041): Start 0, höchstens 5.000 (Rest behält die Bank), pro Person einmal am Tag, Chance Einsatz/300.000, gefüllt vom Trigger `jackpot_feed` auf `coin_log` mit den Verlusten; pro Person und Tag wird vorheriges Plus gegengerechnet (`casino_day`), sonst entstünden Coins aus dem Nichts. Testaccounts zählen nicht

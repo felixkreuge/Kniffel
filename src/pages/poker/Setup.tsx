@@ -1,4 +1,5 @@
 // Tisch aufmachen: wer, was, um wie viel. Alles Weitere steckt unter „Mehr Einstellungen“
+import { FaceDot } from '../../components/Avatar'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -113,7 +114,7 @@ export function PokerSetup({ who: first, friend, onClose }: { who: Who | null; f
               return (
                 <button key={p.id} type="button" onClick={() => setPicked((ps) => (on ? ps.filter((x) => x.id !== p.id) : ps.length >= 5 ? ps : [...ps, p]))} data-testid={`match-pick-${p.name}`}
                   className={`h-12 flex items-center gap-2 rounded-xl px-3 ${on ? 'bg-cyan/20 ring-1 ring-cyan' : 'bg-white/5'}`}>
-                  {p.online && <OnlineDot on />}<span className="flex-1 text-left font-bold">{p.name}</span><span className="font-black">{on ? '✓' : '+'}</span>
+                  <FaceDot id={p.id} name={p.name} />{p.online && <OnlineDot on />}<span className="flex-1 text-left font-bold">{p.name}</span><span className="font-black">{on ? '✓' : '+'}</span>
                 </button>
               )
             })}

@@ -1,3 +1,4 @@
+import { FaceDot } from '../../components/Avatar'
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Die } from '../../components/Die'
@@ -124,7 +125,7 @@ export function Schocken({ m: now, players, me, act, top, local, lucky }: GamePr
             const out = !active.includes(p.user_id)
             return (
               <div key={p.user_id} className={`rounded-2xl px-3 ${players.length > 3 ? 'py-1' : 'py-2'} flex items-center gap-2 ${isCur ? 'bg-cyan/15 ring-1 ring-cyan' : 'bg-white/5'} ${out ? 'opacity-40' : ''}`}>
-                <span className="w-8 h-8 rounded-full bg-hertha grid place-items-center font-black text-sm">{p.profiles?.display_name?.[0]?.toUpperCase()}</span>
+                <FaceDot id={p.user_id} name={p.profiles?.display_name} />
                 <div className="flex-1 min-w-0">
                   <div className="font-bold text-sm truncate">{p.user_id === me ? 'Du' : p.profiles?.display_name}{p.forfeited ? ' 🏳️' : ''}{(st.halfLosers ?? []).includes(p.user_id) ? ' · 🍺'.repeat((st.halfLosers as string[]).filter((x) => x === p.user_id).length) : ''}</div>
                   <div className="text-[11px] text-muted">
