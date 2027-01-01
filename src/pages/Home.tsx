@@ -14,7 +14,7 @@ import { levelProgress, fmt } from '../lib/levels'
 import { berlinToday } from './casino/DailyWheel'
 import { NewMatchSheet } from './match/NewMatch'
 import { GamePicker, GameTiles, NewKniffelSheet, SaalKind, isKniffelKind } from './match/NewKniffel'
-import { GAMES, Match } from './match/types'
+import { GAMES, Match, nameOfGame } from './match/types'
 import { Mate, useFriends } from '../lib/friends'
 import { FriendsBar, FriendsSheet } from '../components/Friends'
 import { useZettel } from '../lib/zettelStore'
@@ -136,7 +136,7 @@ export function Home() {
       <GameRowCard key={mt.id} id={mt.id} turn={turn} onOpen={() => nav(`/match/${mt.id}`)} onQuit={() => setQuit(quitMatch(mt, mt.match_players, me))}>
         <div className={`w-11 h-11 rounded-xl grid place-items-center text-xl bg-gradient-to-br ${GAMES[mt.game].grad}`}>{GAMES[mt.game].icon}</div>
         <div className="flex-1 min-w-0">
-          <div className="font-bold truncate">{GAMES[mt.game].name}{others.length ? ` vs ${others.join(', ')}` : ''}</div>
+          <div className="font-bold truncate">{nameOfGame(mt)}{others.length ? ` vs ${others.join(', ')}` : ''}</div>
           <div className="text-xs text-muted">{mt.status === 'waiting' ? 'Warteraum' : soloBot(mt) ? 'Gegen Bot 🤖' : mt.mode === 'async' ? 'Nebenbei' : 'Live'}{mt.pot ? ` · Pott ${mt.pot}` : ''}</div>
         </div>
         <div className={`shrink-0 max-w-14 text-center leading-tight text-xs font-black ${turn ? 'text-cyan' : 'text-muted'}`}>{turn ? 'DU BIST DRAN' : ''}</div>

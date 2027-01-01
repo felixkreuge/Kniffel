@@ -12,10 +12,10 @@ grant execute on function public.t_fleet() to authenticated;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', false);
-select t_expect_error($$select match_create('ships', 'live', '{}', array['00000000-0000-0000-0000-0000000000f2','00000000-0000-0000-0000-0000000000f3']::uuid[])$$, 'Maximal 2');
+select t_expect_error($$select match_create('ships', 'live', '{}', array_fill('00000000-0000-0000-0000-0000000000f2'::uuid, array[6]))$$, 'Maximal 6');
 select t_expect_error($$select match_create('quartett')$$, 'Unbekanntes Spiel');
 -- Per Code mit Einsatz
-insert into t_m values ('s1', match_create('ships', 'live', '{"again":true}', null, null, 100));
+insert into t_m values ('s1', match_create('ships', 'live', '{"again":true}', null, 2, 100));
 select t_assert((select status = 'waiting' and code is not null and pot = 100 from matches where id = (select v::uuid from t_m where k = 's1')), 'wartet mit Code + Pott');
 reset role;
 insert into t_m values ('code', (select code from matches where id = (select v::uuid from t_m where k = 's1')));
@@ -85,7 +85,7 @@ select match_tick((select v::uuid from t_m where k = 's3'));
 select t_assert((select (state->>'progress')::int = 1 from matches where id = (select v::uuid from t_m where k = 's3')), 'Zeitablauf schießt');
 -- Warteraum verlassen = Einsatz zurück
 insert into t_m values ('c0', (select coins::text from profiles where id = auth.uid()));
-insert into t_m values ('s4', match_create('ships', 'live', '{}', null, null, 50));
+insert into t_m values ('s4', match_create('ships', 'live', '{}', null, 2, 50));
 select match_leave((select v::uuid from t_m where k = 's4'));
 select t_assert((select coins from profiles where id = auth.uid()) = (select v::int from t_m where k = 'c0'), 'Einsatz zurück');
 select t_expect_error($$update matches set status = 'finished'$$, 'permission denied');

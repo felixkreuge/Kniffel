@@ -166,6 +166,8 @@ input { user-select: text; -webkit-user-select: text; }
 .sea-grid { background-image: linear-gradient(to right, rgba(200,235,255,.2) 1px, transparent 1px), linear-gradient(to bottom, rgba(200,235,255,.2) 1px, transparent 1px); background-size: 10% 10%; box-shadow: inset 0 0 40px rgba(0,10,30,.55); background-color: rgba(0,20,45,.12); }
 .sea-grid { background-size: calc(100% / 10) calc(100% / 10); }
 .ship-wreck { filter: brightness(.55) sepia(.6) saturate(.8); opacity: .92; transform: scale(.95) rotate(1.4deg); transition: filter 1.4s, opacity 1.4s, transform 1.6s; }
+.ship-found img { animation: shipup .8s cubic-bezier(.2,1.4,.4,1) both; filter: drop-shadow(0 0 3px #ffc83d) drop-shadow(0 0 7px rgba(255,200,61,.75)); }
+@keyframes shipup { from { opacity: 0; transform: scale(.7); } }
 .ship-no img { animation: shipno .35s; }
 @keyframes shipno { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 .flame { transform-origin: 50% 85%; animation: flame .5s ease-in-out infinite alternate; }

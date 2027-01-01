@@ -66,12 +66,15 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
 - Eigene Chat-Nachricht: `profiles.phrase` über `set_phrase` (Migration 0035), im Profil einstellbar, steht in `PhraseRow` (`components/GameChat.tsx`) immer vorne
 - 5er-Kniffel passt ohne Scrollen auf eine Seite (`GameView`: Reihen teilen sich den Platz; `short:` = niedriger als 700 px, dann unten 3 Spalten), der 6er scrollt
 - Coins fürs Kniffeln: `kniffel_reward` (Migration 0036), Beträge in `coin_rules()` (zuletzt 0037) = `src/lib/rewards.json` (run.sh vergleicht), Einzelposten in `reward.parts`, Anzeige `components/Reward.tsx`
-- Jackpot (0036): Start 1.000, Chance Einsatz/300.000, gefüllt vom Trigger `jackpot_feed` auf `coin_log` mit den Verlusten; pro Person und Tag wird vorheriges Plus gegengerechnet (`casino_day`), sonst entstünden Coins aus dem Nichts. Testaccounts zählen nicht
+- Jackpot (0036, 0041): Start 0, höchstens 5.000 (Rest behält die Bank), pro Person einmal am Tag, Chance Einsatz/300.000, gefüllt vom Trigger `jackpot_feed` auf `coin_log` mit den Verlusten; pro Person und Tag wird vorheriges Plus gegengerechnet (`casino_day`), sonst entstünden Coins aus dem Nichts. Testaccounts zählen nicht
 - Kumpels: `src/lib/friends.ts`, `components/Friends.tsx`, Tabelle `friendships` + `friend_add`/`friend_remove`/`friends_list`
 - Spiel starten: `src/pages/match/NewKniffel.tsx` (Kacheln, Spielauswahl, Kniffel-Fenster), `NewMatch.tsx` (Saal-Spiele)
 - Spielesaal: `src/pages/match/` (`types.ts` = Spiel-Registry `GAMES`, `NewMatch.tsx`, `MatchPage.tsx`, je Spiel eine Komponente),
   Fundament in `supabase/migrations/0011_matches_ships.sql`
 - Schiffe versenken: `match/Ships.tsx` + `match/ships/` (`SeaBoard` Feld, Zielen, Einschläge; `effects` Partikel; `art` Bilder). Bilder sind gerenderte 3D-Modelle, neu erzeugen: `scripts/schiffe/README.md`.
+  Am Ende immer erst die Karte mit allen Flotten (`state.fleets`, Trigger `ships_reveal`, auch beim Aufgeben), weiter zum Ergebnis per Knopf (`done` in `GameProps`).
+  **Seeschlacht** = 3 bis 6 Leute (`settings.multi`, Migration 0039, `match/ships/Seeschlacht.tsx`; nicht in Pass & Play): alle laden gleichzeitig eine Salve (`ships_salvo`, geheim in `match_private.salvo`), `ships_resolve` lässt alles auf einmal
+  einschlagen. Zustand `fields/sunk/out/round/locked/away/last`, Schüsse pro Runde `ships_salvo_size` = `salvoSize` (3, ab Runde 5 vier, ab 9 fünf, Versenkte als Geist 1). Kein `turn`, das Duell (`shots/left/last`) bleibt getrennt
   Zwei Modi beim Start: Klassisch / Mit Extras (`settings.specials`, Migration 0026): `ships_special` mit radar/bomb/torpedo je einmal, Spiegel in `src/games/ships/rules.ts`, letzter Zug für die Animation in `state.last`
 - Shop-Designs: `ptable`/`deck` = Pokertisch/Kartenblatt; jeder Artikel in `shop_items` braucht ein Design in `lib/cosmetics.ts`, `Cup.tsx` (`SCENES`) oder `index.css` (`src/lib/shop.test.ts` prüft das). Helle Hintergründe in `HELL` eintragen. Sölden-Edition = Artikel mit `:soelden`, eine pro Kategorie
 - Poker (Texas Hold'em, im Casino): `src/pages/poker/` (`PokerLobby`, `Setup` Einstellungen, `Poker` Tisch + Knöpfe, `Table` Filz/Plätze, `logic` Zustand lesen, `Recap`, `Board` Rangliste), Regeln `src/games/poker/rules.ts`
@@ -82,6 +85,8 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
   `looks` Trikots/Bälle/Jubel (ohne three, nutzt auch der Shop), `sound`. Quoten in `rules.json` = `penalty_rules()` (Migration 0038, run.sh vergleicht). Der Server würfelt nur Tor ja/nein + Art des Fehlschusses, die Engine spielt es passend ab.
   `penalty_shoot` mit Schussnummer: Wiederholung nach Netzausfall würfelt nicht neu. Figuren neu erzeugen: `scripts/elfmeter/README.md`
 - Schocken: „Zwei Fünfen bringen Glück!“ (`match/lucky.tsx`): nur bei genau zwei Fünfen, läuft über den Spielkanal; Bots antworten auf jedem Handy von selbst, Mitspieler per Knopf
+- **Gehaltene Würfel behalten Platz und Zahl**, in jedem Spiel (Würfelpoker rutschte bis 0042). `supabase/tests/halten_test.sql` prüft alle Würfelspiele, neue dort eintragen
+- Schocken-Gleichstand: weniger Würfe gewinnt, bei gleich vielen ist **nachgelegt besser** (Migration 0040, `settle` in `games/schocken/rules.ts`)
 - Schocken-Tempo: Anzeige läuft über `match/paced.ts` (jeder Wurf bleibt 1,5 s, der letzte 2,6 s, nach „Stehen“ noch 1,9 s liegen), Bots warten serverseitig gleich lang (`match_bot_step`, Migration 0033). Beides zusammen ändern
 - Mau-Mau: Dicke der Stapel kommt aus `state.pile`/`state.stock` (Trigger `mm_pile`, Migration 0031)
 - Casino: `src/pages/casino/`, Shop: `src/pages/Shop.tsx` + Tabelle `shop_items`, Statistik: `src/pages/Stats.tsx`

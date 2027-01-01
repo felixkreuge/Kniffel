@@ -61,7 +61,7 @@ test('Schiffe versenken: komplettes Live-Spiel mit Einsatz', async ({ browser })
     for (const c of [34, 43, 44, 45, 54]) await expect(second.page.getByTestId(`enemy-${c}`)).toHaveAttribute('data-shot', /miss|hit|sunk/)
   }
   for (let i = 0; i < 1500; i++) {
-    if (await A.page.getByTestId('result-title').isVisible() || await B.page.getByTestId('result-title').isVisible()) break
+    if (await A.page.getByTestId('ships-done').isVisible() || await B.page.getByTestId('ships-done').isVisible()) break
     let moved = false
     for (const P of [A, B]) {
       if ((await P.page.getByTestId('table').getAttribute('data-turn')) !== '1') continue
@@ -73,6 +73,8 @@ test('Schiffe versenken: komplettes Live-Spiel mit Einsatz', async ({ browser })
     }
     if (!moved) await A.page.waitForTimeout(150)
   }
+  // erst die Karte mit beiden Flotten, dann das Ergebnis
+  for (const P of [A, B]) await P.page.getByTestId('ships-done').click({ timeout: 20_000 })
   await expect(A.page.getByTestId('result-title')).toBeVisible({ timeout: 20_000 })
   await expect(B.page.getByTestId('result-title')).toBeVisible({ timeout: 20_000 })
   const tA = await A.page.getByTestId('result-title').textContent()

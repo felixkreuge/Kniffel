@@ -15,8 +15,15 @@ update casino_day set day = day - 1, plus = 5000; select t_log(-50); select t_as
 -- Knacken: bei 300.000 Einsatz sicher
 update profiles set coins = 0 where id = :A;
 select t_assert(jackpot_tick(:A, 300000, 'x') = 1450, 'geknackt');
-select t_assert((select pot from casino_jackpot) = 1000, 'wieder 1.000');
+select t_assert((select pot from casino_jackpot) = 0, 'wieder bei 0');
 select t_assert((select coins from profiles where id = :A) = 1450, 'Gewinn gutgeschrieben');
+update casino_jackpot set pot = 700;
+select t_assert(jackpot_tick(:A, 300000, 'x') = 0 and (select pot from casino_jackpot) = 700, 'nur einmal am Tag, Topf bleibt');
+update jackpot_wins set created_at = now() - interval '1 day' where user_id = :A;
+select t_assert(jackpot_tick(:A, 300000, 'x') = 700, 'am nächsten Tag wieder');
+update jackpot_wins set created_at = now() - interval '2 days' where user_id = :A;
+select t_assert(jackpot_tick(:A, 300000, 'x') = 0 and (select count(*) from jackpot_wins where user_id = :A) = 2, 'leerer Topf: nichts zu knacken');
+select t_log(-9000); select t_assert((select pot from casino_jackpot) = 5000, 'höchstens 5.000, Rest an die Bank');
 -- Erstattete Runde gibt keinen zweiten Versuch (Einsatz 10.000 = 3,3 %: ohne Sperre bei 400 Starten praktisch sicher ein Treffer)
 update profiles set coins = 20000 where id = :A; delete from jackpot_wins;
 set role authenticated;

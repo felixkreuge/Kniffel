@@ -140,3 +140,16 @@ describe('Schiffe versenken: Extras (gleicher Ablauf wie supabase/tests/ships_te
   })
   it('nur wenn eingeschaltet', () => { expect(() => setup(false).sp('p0', 'bomb', 0)).toThrow('Extras sind') })
 })
+
+describe('Schocken: nachgelegt ist besser (wie supabase/tests/schocken_test.sql)', () => {
+  // Alle bleiben stehen; Würfel und Wurfzahl werden vorgegeben. Ergebnis = Platz Sieger + Platz Verlierer
+  const round = (dice: number[][], rolls: number[]) => {
+    const c = newCtx('schocken', ['A', 'B', 'C'], {}, seeded(3)); LOCAL_RULES.schocken.init(c)
+    const order: string[] = [...c.m.state.round.order]
+    order.forEach((_, i) => { Object.assign(c.m.state.round, { dice: dice[i], rollNo: rolls[i] }); play(c, 'schocken', 'schocken_stand') })
+    return `${order.indexOf(c.m.state.last.winner)}${order.indexOf(c.m.state.last.loser)}`
+  }
+  const S = [5, 1, 1], Z = [6, 5, 3]
+  it.each([['nachgelegt gewinnt', [S, S, Z], [2, 2, 2], '12'], ['weniger Würfe schlägt nachgelegt', [S, S, Z], [1, 2, 2], '02'], ['alle gleich', [S, S, S], [2, 2, 2], '20'],
+    ['gleich schlecht: Vorleger verliert', [Z, S, Z], [2, 2, 2], '10'], ['gleich schlecht: mehr Würfe verliert', [Z, S, Z], [1, 2, 2], '12']] as [string, number[][], number[], string][])('%s', (_, d, r, want) => expect(round(d, r)).toBe(want))
+})

@@ -46,6 +46,8 @@ export interface GameProps {
   /** leiser Aufruf ohne Fehler-Toast (Autosave usw.) */
   rpc: <T = unknown>(fn: string, args: Record<string, unknown>) => Promise<T | null>
   top: React.ReactNode
+  /** Schiffe versenken: Schlachtfeld angesehen, weiter zum Ergebnis */
+  done?: () => void
   /** Pass & Play: alle an einem Handy */
   local?: boolean
   /** Schocken: „Zwei Fünfen bringen Glück!“ (lucky.tsx) */
@@ -70,20 +72,31 @@ export interface GameInfo {
 
 const turnOf = (m: Pick<Match, 'status' | 'turn'>, me: string) => m.status === 'playing' && m.turn === me
 
+/** Seeschlacht = Schiffe versenken mit 3 bis 6 Leuten (settings.multi) */
+export const isSea = (m: { game: GameKind; settings?: Record<string, unknown> }) => m.game === 'ships' && !!m.settings?.multi
+export const nameOfGame = (m: { game: GameKind; settings?: Record<string, unknown> }) => (isSea(m) ? 'Seeschlacht' : GAMES[m.game].name)
+export const SEA_RULES = ['Jeder gegen jeden: Alle verstecken 5 Schiffe (5, 4, 3, 3, 2 Felder) auf ihrem eigenen 10×10-Feld.',
+  'Jede Runde laden alle gleichzeitig und geheim ihre Salve: 3 Schüsse, frei auf die Gegner verteilt. Ab Runde 5 sind es 4, ab Runde 9 sogar 5.',
+  'Haben alle geladen, schlägt alles auf einmal ein. Treffer und Fehlschüsse sehen alle, also kannst du da weitermachen, wo schon etwas brennt.',
+  'Mit Extras hat jeder je einmal: 📡 Aufklärer (nur du siehst das Ergebnis), 💣 Bombe und 🚀 Torpedo. Ein Extra ersetzt einen Schuss der Salve.',
+  'Wer versenkt ist, spukt als 👻 Geisterschiff weiter und hat jede Runde noch einen Schuss.',
+  'Die letzte schwimmende Flotte gewinnt. Gehen die letzten gleichzeitig unter, teilen sie sich den Sieg.']
+
 export const GAMES: Record<GameKind, GameInfo> = {
   ships: {
-    name: 'Schiffe versenken', icon: '⚓', min: 2, max: 2, grad: 'from-[#0a6fd1] to-[#002d5a]', sub: 'Flotte verstecken, Gegner versenken',
+    name: 'Schiffe versenken', icon: '⚓', min: 2, max: 6, grad: 'from-[#0a6fd1] to-[#002d5a]', sub: 'Im Duell oder als Seeschlacht bis 6',
     modes: { live: true, async: true, bot: true, local: true },
     rules: ['Jeder versteckt 5 Schiffe (5, 4, 3, 3, 2 Felder) auf seinem 10×10-Feld.', 'Abwechselnd wird geschossen: Finger auflegen, zielen, loslassen = Feuer.',
       'Zwei Modi: „Klassisch“ ist nur schießen. „Mit Extras“ hat jeder zusätzlich je einmal: 📡 Aufklärer (zählt Schiffsteile in 3×3 Feldern, danach schießt du normal), 💣 Bombe (5 Felder als Kreuz) und 🚀 Torpedo (läuft von links durch die Reihe bis zum ersten Schiff).',
       'Wer zuerst alle gegnerischen Schiffe versenkt, gewinnt.'],
-    homeTurn: (m, me) => turnOf(m, me) || (m.status === 'playing' && m.state?.phase === 'place' && !m.state?.ready?.[me]),
+    homeTurn: (m, me) => turnOf(m, me) || (m.status === 'playing' && m.state?.phase === 'place' && !m.state?.ready?.[me])
+      || (m.status === 'playing' && m.state?.phase === 'battle' && !!m.state.round && !m.state.locked?.[me] && m.state.out?.[me] === undefined),
   },
   schocken: {
     name: 'Schocken', icon: '🍺', min: 2, max: 6, grad: 'from-[#c58a4a] to-[#4a2a0c]', sub: 'Der Kneipen-Klassiker mit Deckeln',
     modes: { live: true, async: true, bot: true, local: true },
     rules: ['Bis zu 3 Würfe mit 3 Würfeln – der Erste legt fest, wie oft alle werfen dürfen.', 'Rangfolge: Schock aus (1-1-1) › Jule (4-2-1) › Schock doof (1-1-2) › Schock 6…2 › General › Straße › Zahl.',
-      'Der schlechteste Wurf kassiert so viele Deckel, wie der beste wert ist.', 'Zwei Sechsen darfst du zu einer Eins drehen.', 'Wer am Ende alle Deckel hat, verliert die Halbzeit.'],
+      'Der schlechteste Wurf kassiert so viele Deckel, wie der beste wert ist.', 'Gleicher Wurf: weniger Würfe gewinnt. Bei gleich vielen Würfen ist nachgelegt besser.', 'Zwei Sechsen darfst du zu einer Eins drehen.', 'Wer am Ende alle Deckel hat, verliert die Halbzeit.'],
     homeTurn: turnOf,
   },
   maumau: {

@@ -62,6 +62,10 @@ interface Props {
   safe?: Set<number>
   scans?: [number, number][]
   aim?: Aim | null
+  /** Geplante Schüsse der nächsten Salve (Seeschlacht) */
+  plans?: number[][]
+  /** Ende: nicht gefundene Schiffe tauchen auf */
+  reveal?: boolean
   onFire?: (c: number) => void
   onImpact?: (r: { res: string; ship?: Ship; n: number }) => void
   onBusy?: (b: boolean) => void
@@ -159,10 +163,10 @@ export function SeaBoard(p: Props) {
       onClick={big ? undefined : p.onTap}
       onPointerDown={aim ? (e) => { try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* egal */ } move(e) } : undefined}
       onPointerMove={aim ? move : undefined} onPointerUp={aim ? up : undefined} onPointerCancel={() => setTarget(null)}>
-      <div ref={box} className={`absolute inset-0 overflow-hidden border border-cyan/30 bg-[#062a4a] ${big ? 'rounded-2xl' : 'rounded-xl'}`}>
+      <div ref={box} className={`absolute inset-0 overflow-clip border border-cyan/30 bg-[#062a4a] ${big ? 'rounded-2xl' : 'rounded-xl'}`}>
         <div className={`sea ${big ? 'sea-move' : ''}`} style={{ backgroundImage: `url(${SEA})` }} />
         <div className="absolute inset-0 sea-grid" />
-        {p.ships.map((s) => <ShipImg key={`${s.x}-${s.y}`} s={s} skin={p.skin} wreck={isGone(s)} className={p.ghost && !isGone(s) ? 'opacity-55' : ''} />)}
+        {p.ships.map((s) => <ShipImg key={`${s.x}-${s.y}`} s={s} skin={p.skin} wreck={isGone(s)} className={p.reveal && !isGone(s) ? 'ship-found' : p.ghost && !isGone(s) ? 'opacity-55' : ''} />)}
         {gone.filter((s) => !p.ships.some((o) => o.x === s.x && o.y === s.y)).map((s) => <ShipImg key={`w${s.x}-${s.y}`} s={s} skin={p.skin} wreck />)}
         {big && safe && [...safe].map((c) => <span key={c} className="absolute sea-cell grid place-items-center pointer-events-none" style={{ left: `${(c % 10) * 10}%`, top: `${Math.floor(c / 10) * 10}%` }}><span className="w-1 h-1 rounded-full bg-white/45" /></span>)}
         {p.scans?.map(([c, n]) => {
@@ -176,6 +180,11 @@ export function SeaBoard(p: Props) {
           )
         })}
         <Marks shots={visible} sunkSet={goneCells} big={big} />
+        {p.plans?.map((cs, i) => cs.map((c) => (
+          <span key={`p${i}-${c}`} className="absolute sea-cell grid place-items-center pointer-events-none" data-testid="planned" style={{ left: `${(c % 10) * 10}%`, top: `${Math.floor(c / 10) * 10}%` }}>
+            <svg viewBox="0 0 24 24" className="w-[92%] h-[92%]" fill="none" stroke="#ffc83d" strokeWidth="2.6" strokeLinecap="round"><circle cx="12" cy="12" r="7" fill="rgba(4,18,40,.55)" /><path d="M12 2v5M12 17v5M2 12h5M17 12h5" /><circle cx="12" cy="12" r="1.2" fill="#ffc83d" /></svg>
+          </span>
+        )))}
         {target !== null && (
           <>
             <span className={`absolute top-0 bottom-0 w-[10%] ${good ? 'bg-white/12' : 'bg-loss/15'}`} style={{ left: `${tx * 10}%` }} />

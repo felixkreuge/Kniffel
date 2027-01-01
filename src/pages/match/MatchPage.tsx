@@ -12,7 +12,7 @@ import { CoinIcon } from '../../components/Coins'
 import { liveOk, onLive, soon } from '../../lib/live'
 import { fx } from '../../lib/fx'
 import { fmt } from '../../lib/levels'
-import { GAMES, GameProps, Match, MatchPlayer } from './types'
+import { GAMES, GameProps, Match, MatchPlayer, SEA_RULES, isSea, nameOfGame } from './types'
 import { Ships } from './Ships'
 import { Schocken } from './Schocken'
 import { useLucky } from './lucky'
@@ -65,7 +65,7 @@ export function MatchPage() {
     setM((old) => {
       const n: Match = mm
       if (old && old.turn !== n.turn && n.turn === me && n.status === 'playing') fx.turn()
-      if (old && old.status !== 'finished' && n.status === 'finished' && n.winners?.includes(me)) fx.win()
+      if (old && old.status !== 'finished' && n.status === 'finished' && n.winners?.includes(me) && !isSea(n)) fx.win() // Seeschlacht jubelt selbst, erst nach den Einschlägen
       if (old && !old.rematch_id && n.rematch_id) toast('Revanche wartet! 🔁', 'good')
       return n
     })
@@ -124,13 +124,15 @@ export function MatchPage() {
     return () => { stop = true; clearTimeout(botTimer.current) }
   }, [m?.vs_bot, m?.status, m?.updated_at, id, load, pace])
 
-  // Ergebnis: Schiffe versenken zeigt erst noch den letzten Einschlag, Schocken den letzten Wurf
+  // Ergebnis: Schiffe versenken zeigt erst das Schlachtfeld mit allen Flotten (weiter per Knopf), Schocken den letzten Wurf
+  const board = m?.game === 'ships' && m.status === 'finished' && !!m.state.fleets
   const [over, setOver] = useState(false)
   const wasOn = useRef(false)
   useEffect(() => {
     if (m?.status === 'playing') wasOn.current = true
     if (m?.status !== 'finished' && m?.status !== 'aborted') { setOver(false); return }
-    const t = setTimeout(() => setOver(true), wasOn.current && ['ships', 'schocken'].includes(m.game) && m.state.phase === 'over' ? 2600 : 0)
+    if (m.game === 'ships' && m.status === 'finished' && m.state.fleets) return
+    const t = setTimeout(() => setOver(true), wasOn.current && m.game === 'schocken' && m.state.phase === 'over' ? 2600 : 0)
     return () => clearTimeout(t)
   }, [m?.id, m?.status]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -138,7 +140,7 @@ export function MatchPage() {
   const [rulesOpen, setRulesOpen] = useState(false)
   useEffect(() => {
     if (!m || m.status !== 'playing') return
-    const k = `saal-rules-${m.game}`
+    const k = `saal-rules-${isSea(m) ? 'seeschlacht' : m.game}`
     try { if (!localStorage.getItem(k)) { localStorage.setItem(k, '1'); setRulesOpen(true) } } catch { /* egal */ }
   }, [m?.game, m?.status]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -166,7 +168,7 @@ export function MatchPage() {
   const Game = COMPONENTS[m.game]
   const canQuit = m.status === 'playing' && !players.find((p) => p.user_id === me)?.forfeited && !(m.game === 'poker' && m.state.p?.[me]?.left)
   const top = (
-    <TopBar back={m.game === 'poker' ? '/casino/poker' : '/'} title={<span className="text-base">{info.icon} {info.name}{m.pot > 0 && m.game !== 'poker' ? <span className="ml-2 text-xs text-gold">· Pott {fmt(m.pot)}</span> : m.pot > 0 && m.settings.format === 'tour' ? <span className="ml-2 text-xs text-gold">· Preisgeld {fmt(m.pot)}</span> : null}</span>}
+    <TopBar back={m.game === 'poker' ? '/casino/poker' : '/'} title={<span className="text-base">{info.icon} {nameOfGame(m)}{m.pot > 0 && m.game !== 'poker' ? <span className="ml-2 text-xs text-gold">· Pott {fmt(m.pot)}</span> : m.pot > 0 && m.settings.format === 'tour' ? <span className="ml-2 text-xs text-gold">· Preisgeld {fmt(m.pot)}</span> : null}</span>}
       right={<div className="flex gap-1.5">
         {canQuit && <QuitButton onClick={() => setQuit(quitMatch(m, players, me))} />}
         <button type="button" aria-label="Regeln" data-testid="rules" onClick={() => setRulesOpen(true)} className="w-10 h-10 rounded-full glass font-black">?</button>
@@ -179,7 +181,7 @@ export function MatchPage() {
       {m.status === 'waiting' ? (
         <Lobby m={m} players={players} me={me} online={online} onStart={() => act('match_start', { p_id: id })} onLeave={leave} />
       ) : Game ? (
-        <Game m={m} players={players} me={me} priv={priv} act={act} rpc={rpc} top={top} lucky={lucky} />
+        <Game m={m} players={players} me={me} priv={priv} act={act} rpc={rpc} top={top} lucky={lucky} done={() => setOver(true)} />
       ) : (
         <div className="p-8 text-center">Dieses Spiel kommt bald.</div>
       )}
@@ -196,13 +198,14 @@ export function MatchPage() {
       <RulesSheet open={rulesOpen} onClose={() => setRulesOpen(false)} m={m} />
       <AnimatePresence>
         {over && m.game === 'poker' && m.status === 'finished' ? <PokerResult m={m} players={players} me={me} onRematch={rematch} onHome={() => nav('/casino/poker')} />
-          : over && <Result m={m} players={players} me={me} onRematch={rematch} onHome={() => nav('/')} />}
+          : over && <Result m={m} players={players} me={me} onRematch={rematch} onHome={() => nav('/')} onBoard={board ? () => setOver(false) : undefined} />}
       </AnimatePresence>
     </>
   )
 }
 
 const SETTING_LABELS: Record<string, (v: unknown) => string | null> = {
+  multi: (v) => (v ? 'Alle schießen gleichzeitig' : null),
   touch: (v) => (v ? 'Schiffe dürfen sich berühren' : 'Schiffe berühren sich nicht'),
   again: (v) => (v ? 'Treffer = nochmal schießen' : null),
   specials: (v) => (v ? 'Modus „Mit Extras“: Aufklärer, Bombe, Torpedo' : 'Modus „Klassisch“: ohne Extras'),
@@ -223,10 +226,10 @@ export function RulesSheet({ open, onClose, m }: { open: boolean; onClose: () =>
   const info = GAMES[m.game]
   const active = m.game === 'poker' ? describe(m.settings, (m as Match).stake ?? 0) : Object.entries(m.settings ?? {}).map(([k, v]) => SETTING_LABELS[k]?.(v)).filter(Boolean) as string[]
   return (
-    <Sheet open={open} onClose={onClose} title={`${info.icon} So geht ${info.name}`}>
+    <Sheet open={open} onClose={onClose} title={`${info.icon} So geht ${isSea(m) ? 'die Seeschlacht' : info.name}`}>
       <div className="flex flex-col gap-3 pb-2" data-testid="rules-sheet">
         <ol className="flex flex-col gap-2">
-          {info.rules.map((r, i) => (
+          {(isSea(m) ? SEA_RULES : info.rules).map((r, i) => (
             <li key={i} className="flex gap-3 text-sm leading-snug"><span className="w-6 h-6 shrink-0 rounded-full bg-hertha grid place-items-center text-xs font-black">{i + 1}</span><span>{r}</span></li>
           ))}
         </ol>
@@ -247,14 +250,14 @@ function Lobby({ m, players, me, online, onStart, onLeave }: { m: Match; players
   const toast = useToast()
   const info = GAMES[m.game]
   const url = `${location.origin}${location.pathname}#/join/${m.code}`
-  const text = `${info.icon} ${info.name}! Komm rein: ${url}${m.game === 'poker' ? ` (Code ${m.code})` : ''}`
+  const text = `${info.icon} ${nameOfGame(m)}! Komm rein: ${url}${m.game === 'poker' ? ` (Code ${m.code})` : ''}`
   const host = m.created_by === me
   const share = async () => {
     try { if (navigator.share) await navigator.share({ title: info.name, text }); else { await navigator.clipboard.writeText(text); toast('Link kopiert 📋', 'good') } } catch { /* abgebrochen */ }
   }
   return (
     <div className="min-h-dvh max-w-md mx-auto flex flex-col">
-      <TopBar back={m.game === 'poker' ? '/casino/poker' : '/'} title={`${info.name} · ${players.length}/${m.max_players}`} />
+      <TopBar back={m.game === 'poker' ? '/casino/poker' : '/'} title={`${nameOfGame(m)} · ${players.length}/${m.max_players}`} />
       <div className="flex-1 flex flex-col items-center px-6 gap-4 text-center pb-safe">
         <div className="text-6xl mt-2">{info.icon}</div>
         {m.game === 'poker' && (
@@ -294,21 +297,23 @@ function Lobby({ m, players, me, online, onStart, onLeave }: { m: Match; players
   )
 }
 
-function Result({ m, players, me, onRematch, onHome }: { m: Match; players: MatchPlayer[]; me: string; onRematch: () => void; onHome: () => void }) {
+function Result({ m, players, me, onRematch, onHome, onBoard }: { m: Match; players: MatchPlayer[]; me: string; onRematch: () => void; onHome: () => void; onBoard?: () => void }) {
   const won = !!m.winners?.includes(me)
   const mine = players.find((p) => p.user_id === me)
-  const sorted = [...players].sort((a, b) => Number(!!m.winners?.includes(b.user_id)) - Number(!!m.winners?.includes(a.user_id)) || b.score - a.score)
+  const sea = isSea(m), fell = (p: MatchPlayer) => (sea && !p.forfeited ? Number(m.state.out?.[p.user_id] ?? 999) : -1)
+  const sorted = [...players].sort((a, b) => Number(!!m.winners?.includes(b.user_id)) - Number(!!m.winners?.includes(a.user_id)) || fell(b) - fell(a) || b.score - a.score)
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/92 grid place-items-center px-6 overflow-y-auto">
       <motion.div initial={{ scale: 0.8, y: 30 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', damping: 15 }} className="w-full max-w-sm glass rounded-[28px] p-6 my-6 text-center">
         <div className={`text-4xl font-black italic ${won ? 'text-gold' : ''}`} data-testid="result-title">
-          {m.status === 'aborted' ? 'Abgebrochen' : won ? 'SIEG! 🏆' : m.winners?.length ? 'Verloren 😤' : 'Unentschieden'}
+          {m.status === 'aborted' ? 'Abgebrochen' : won ? ((m.winners?.length ?? 0) > 1 && sea ? 'GETEILTER SIEG! 🏆' : 'SIEG! 🏆') : m.winners?.length ? 'Verloren 😤' : 'Unentschieden'}
         </div>
         <div className="flex flex-col gap-2 mt-5">
           {sorted.map((p) => (
             <div key={p.user_id} className={`rounded-2xl p-3 flex items-center gap-3 ${m.winners?.includes(p.user_id) ? 'bg-gold/15 border border-gold/40' : 'bg-white/5'}`}>
               <span className="text-xl">{p.forfeited ? '🏳️' : m.winners?.includes(p.user_id) ? '👑' : '🎲'}</span>
               <span className="flex-1 text-left font-bold">{p.user_id === me ? 'Du' : p.profiles?.display_name}</span>
+              {sea && <span className="text-right leading-tight"><span className="block font-mono font-black">{p.score} Treffer</span><span className="block text-xs text-muted">{p.forfeited ? 'aufgegeben' : m.winners?.includes(p.user_id) && m.state.out?.[p.user_id] === undefined ? 'schwimmt noch' : `Runde ${m.state.out?.[p.user_id]} versenkt`}</span></span>}
               {m.game !== 'ships' && m.game !== 'schocken' && <span className="font-mono text-xl font-black">{p.score}</span>}
               {m.game === 'schocken' && m.state.loser === p.user_id && <span className="text-xs font-black text-loss">zahlt die Runde 🍺</span>}
             </div>
@@ -318,6 +323,7 @@ function Result({ m, players, me, onRematch, onHome }: { m: Match; players: Matc
         {mine?.reward?.note && <div className="text-xs text-muted mt-2">Keine Siegprämie: {mine.reward.note}</div>}
         <div className="flex flex-col gap-2 mt-6">
           {m.status === 'finished' && <motion.button whileTap={{ scale: 0.97 }} onClick={onRematch} data-testid="rematch" className="h-14 rounded-2xl btn-primary font-black text-lg">{m.rematch_id ? 'Zur Revanche ➜' : 'Revanche 🔁'}</motion.button>}
+          {onBoard && <button onClick={onBoard} data-testid="ships-board" className="h-12 rounded-2xl bg-white/10 font-bold">Flotten nochmal ansehen 👀</button>}
           <button onClick={onHome} className="h-12 rounded-2xl bg-white/10 font-bold">Startseite</button>
         </div>
       </motion.div>

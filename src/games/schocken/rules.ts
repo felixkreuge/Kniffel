@@ -32,14 +32,15 @@ function newHalf(c: Ctx, players: string[], starter: string, half: number) {
   newRound(c, starter)
 }
 
+/** Gleicher Wurf: weniger Würfe gewinnt, bei gleich vielen ist nachgelegt besser (Migration 0040) */
 function settle(c: Ctx) {
   const st = c.m.state
   const r = st.round
   let best: string | null = null; let worst: string | null = null; let bs = 0; let ws = 0
   for (const u of r.order as string[]) {
     const res = r.results[u]
-    if (best === null || res.score > bs || (res.score === bs && res.rolls < r.results[best].rolls)) { best = u; bs = res.score }
-    if (worst === null || res.score < ws || (res.score === ws && res.rolls >= r.results[worst].rolls)) { worst = u; ws = res.score }
+    if (best === null || res.score > bs || (res.score === bs && res.rolls <= r.results[best].rolls)) { best = u; bs = res.score }
+    if (worst === null || res.score < ws || (res.score === ws && res.rolls > r.results[worst].rolls)) { worst = u; ws = res.score }
   }
   const b = best!; const w = worst!
   const amount: number = r.results[b].deckel

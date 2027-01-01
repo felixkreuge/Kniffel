@@ -504,7 +504,7 @@ select t_assert((race_current()->'last'->>'id')::bigint = (select v::bigint from
 select t_assert((select payout is not null from bear_bets where race_id = (select v::bigint from t_ctx where k = 'race')), 'Wette abgerechnet');
 select t_expect_error($$select race_bet((select v::bigint from t_ctx where k = 'race'), 1, 100)$$, 'geschlossen');
 -- Jackpot sichtbar
-select t_assert((select pot from casino_jackpot) >= 1000, 'Jackpot-Topf');
+select t_assert((select pot from casino_jackpot) between 0 and 5000, 'Jackpot-Topf');
 select t_expect_error($$update casino_jackpot set pot = 999999$$, 'permission denied');
 select t_expect_error($$select jackpot_tick(auth.uid(), 10000, 'x')$$, 'permission denied');
 reset role;

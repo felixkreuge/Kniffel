@@ -214,6 +214,7 @@ export function OnlineGame() {
     if (!game || busy.current || !myTurn) return
     busy.current = true
     setRolling(true)
+    clearTimeout(heldTimer.current) // die Auswahl geht mit dem Wurf mit, ein später Nachzügler darf sie nicht mehr ändern
     fx.shake()
     const t0 = Date.now()
     const rn = isAsync ? mine?.roll_no ?? 0 : game.roll_no

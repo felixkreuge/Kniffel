@@ -39,6 +39,7 @@ export function LocalMatch() {
   const [ctx, setCtx] = useState<Ctx | null>(() => (setup ? start(setup) : null))
   const [shown, setShown] = useState<string | null>(null) // wer das Handy gerade bestätigt hat
   const [hold, setHold] = useState<string | null>(null) // Schiffe: Einschlag noch ansehen, bevor weitergegeben wird
+  const [seen, setSeen] = useState(false) // Schiffe: Schlachtfeld am Ende angesehen
   const [menu, setMenu] = useState(false)
   const [rules, setRules] = useState(false)
 
@@ -115,19 +116,19 @@ export function LocalMatch() {
               <span className="text-xs font-black rounded-full bg-cyan text-night px-3 py-1 shadow-lg" data-testid="local-turn">{nameOf(actor)} ist dran</span>
             </div>
           )}
-          <Game key={setup.game === 'schocken' ? 'schocken' : `${actor ?? 'x'}-${secret}`} m={setup.game === 'maumau' ? { ...ctx.m, state: { ...ctx.m.state, pile: ctx.hidden.discard?.length ?? 0, stock: ctx.hidden.deck?.length ?? 0 } } : ctx.m} players={ctx.players} me={actor ?? ctx.players[0].user_id} priv={ctx.priv[actor ?? 'p0'] ?? {}} act={act} rpc={rpc} top={top} local lucky={lucky} />
+          <Game key={setup.game === 'schocken' ? 'schocken' : `${actor ?? 'x'}-${secret}`} m={setup.game === 'maumau' ? { ...ctx.m, state: { ...ctx.m.state, pile: ctx.hidden.discard?.length ?? 0, stock: ctx.hidden.deck?.length ?? 0 } } : ctx.m} players={ctx.players} me={actor ?? ctx.players[0].user_id} priv={ctx.priv[actor ?? 'p0'] ?? {}} act={act} rpc={rpc} top={top} done={() => setSeen(true)} local lucky={lucky} />
         </>
       )}
       {lucky.layer}
       <RulesSheet open={rules} onClose={() => setRules(false)} m={ctx.m} />
       <Sheet open={menu} onClose={() => setMenu(false)} title="Pass & Play">
         <div className="flex flex-col gap-2 pb-2">
-          <button onClick={() => { setCtx(start(setup)); setShown(null); setMenu(false) }} className="h-12 rounded-2xl bg-white/10 font-bold">Neu starten 🔁</button>
+          <button onClick={() => { setCtx(start(setup)); setShown(null); setSeen(false); setMenu(false) }} className="h-12 rounded-2xl bg-white/10 font-bold">Neu starten 🔁</button>
           <button onClick={() => nav('/')} className="h-12 rounded-2xl border border-loss/50 text-loss font-bold">Beenden</button>
         </div>
       </Sheet>
       <AnimatePresence>
-        {finished && (
+        {finished && (setup.game !== 'ships' || seen) && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/92 grid place-items-center px-6">
             <motion.div initial={{ scale: 0.8, y: 30 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', damping: 15 }} className="w-full max-w-sm glass rounded-[28px] p-6 text-center">
               <div className="text-3xl font-black italic text-gold" data-testid="result-title">{winners.length === 1 ? `${nameOf(winners[0])} gewinnt! 🏆` : winners.length ? 'Sieger:innen 🏆' : 'Unentschieden'}</div>
@@ -143,7 +144,8 @@ export function LocalMatch() {
               </div>
               <div className="text-xs text-muted mt-3">Pass & Play zählt nicht für Coins und Statistik.</div>
               <div className="flex flex-col gap-2 mt-5">
-                <motion.button whileTap={{ scale: 0.97 }} onClick={() => { setCtx(start(setup)); setShown(null) }} data-testid="rematch" className="h-14 rounded-2xl btn-primary font-black text-lg">Nochmal 🔁</motion.button>
+                <motion.button whileTap={{ scale: 0.97 }} onClick={() => { setCtx(start(setup)); setShown(null); setSeen(false) }} data-testid="rematch" className="h-14 rounded-2xl btn-primary font-black text-lg">Nochmal 🔁</motion.button>
+                {setup.game === 'ships' && <button onClick={() => setSeen(false)} data-testid="ships-board" className="h-12 rounded-2xl bg-white/10 font-bold">Flotten nochmal ansehen 👀</button>}
                 <button onClick={() => nav('/')} className="h-12 rounded-2xl bg-white/10 font-bold">Startseite</button>
               </div>
             </motion.div>

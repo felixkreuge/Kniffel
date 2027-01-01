@@ -191,7 +191,7 @@ export function Schocken({ m: now, players, me, act, top, local, lucky }: GamePr
             <div key={n} className="glass rounded-xl px-3 py-2 flex"><b className="w-28">{n}</b><span className="flex-1 text-muted">{d}</span><span className="font-black text-gold">{k}</span></div>
           ))}
         </div>
-        <p className="text-xs text-muted mb-3">Der Erste legt fest, wie oft gewürfelt werden darf. Wer die Runde verliert, kassiert so viele Deckel, wie der beste Wurf wert ist – erst aus der Mitte, dann vom Sieger. Wer alle 13 hat, verliert die Halbzeit. Gleichstand: weniger Würfe gewinnt.</p>
+        <p className="text-xs text-muted mb-3">Der Erste legt fest, wie oft gewürfelt werden darf. Wer die Runde verliert, kassiert so viele Deckel, wie der beste Wurf wert ist – erst aus der Mitte, dann vom Sieger. Wer alle 13 hat, verliert die Halbzeit. Gleicher Wurf: weniger Würfe gewinnt, bei gleich vielen ist nachgelegt besser.</p>
       </Sheet>
     </div>
   )

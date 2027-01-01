@@ -4,18 +4,13 @@ import { fx } from '../../lib/fx'
 import type { GameProps } from './types'
 import { useGear } from '../../lib/gear'
 import { gearOf } from '../../lib/cosmetics'
-import { cells, fits, neighbours, randomFleet, type Ship, type Special } from '../../games/ships/rules'
+import { cells, fits, neighbours, parseShip as parse, randomFleet, type Ship, type Special } from '../../games/ships/rules'
 import type { Ctx } from '../../games/engine'
-import { KLASSEN, SEA, art, nameOf, preload } from './ships/art'
+import { EXTRAS, KLASSEN, SEA, art, nameOf, preload } from './ships/art'
+import { Seeschlacht } from './ships/Seeschlacht'
 import { SeaBoard, ShipImg, type Aim, type BoardHandle, type Shot } from './ships/SeaBoard'
 
-const EXTRAS: { k: Special; icon: string; name: string; how: string }[] = [
-  { k: 'radar', icon: '📡', name: 'Aufklärer', how: 'Zählt Schiffsteile in 3×3 Feldern. Danach schießt du normal.' },
-  { k: 'bomb', icon: '💣', name: 'Bombe', how: 'Trifft 5 Felder auf einmal, als Kreuz.' },
-  { k: 'torpedo', icon: '🚀', name: 'Torpedo', how: 'Läuft von links durch die Reihe bis zum ersten Schiff.' },
-]
 const mix = (touch: boolean) => randomFleet({ rand: Math.random } as Ctx, touch)
-const parse = (s: string): Ship => { const [len, x, y, d] = s.split(':'); return { len: +len, x: +x, y: +y, dir: d as 'h' | 'v' } }
 
 /** Nächster freier Platz in der Nähe */
 function nearest(s: Ship, others: Ship[], touch: boolean, max: number): Ship | null {
@@ -83,7 +78,12 @@ function Harbor({ fleet, setFleet, skin, touch }: { fleet: Ship[]; setFleet: (f:
   )
 }
 
-export function Ships({ m, players, me, priv, act, top, local }: GameProps) {
+/** Zu zweit das klassische Duell, ab drei Leuten die Seeschlacht. Aufstellen ist bei beiden gleich */
+export function Ships(p: GameProps) {
+  return p.m.settings.multi && p.m.state.phase !== 'place' ? <Seeschlacht {...p} /> : <Duell {...p} />
+}
+
+function Duell({ m, players, me, priv, act, top, local, done }: GameProps) {
   const skin = useGear('fleet')
   const touch = !!m.settings.touch
   const phase = m.state.phase as 'place' | 'battle' | 'over'
@@ -172,7 +172,7 @@ export function Ships({ m, players, me, priv, act, top, local }: GameProps) {
         <div className="px-3 flex flex-col gap-3 pb-safe">
           <div className="text-center mt-1">
             <div className="font-black text-xl">{ready ? 'Flotte steht ✓' : 'Stell deine Flotte auf'}</div>
-            <div className="text-sm text-muted">{ready ? `Warte, bis ${oppName} so weit ist …` : 'Ziehen = verschieben · Antippen = drehen'}{left ? ` · ${left}s` : ''}</div>
+            <div className="text-sm text-muted">{ready ? `Warte, bis ${players.filter((p) => !p.forfeited && !m.state.ready?.[p.user_id]).map((p) => p.profiles?.display_name).join(', ') || oppName} so weit ${m.settings.multi ? 'sind' : 'ist'} …` : 'Ziehen = verschieben · Antippen = drehen'}{left ? ` · ${left}s` : ''}</div>
           </div>
           {ready ? <SeaBoard big skin={skin} ships={myShips} sunk={[]} shots={[]} lastKind="shot" /> : <Harbor fleet={fleet} setFleet={setFleet} skin={skin} touch={touch} />}
           {!ready && (
@@ -187,6 +187,10 @@ export function Ships({ m, players, me, priv, act, top, local }: GameProps) {
     )
   }
 
+  // Schlacht vorbei: erst in Ruhe die gegnerische Flotte zeigen, dann weiter zum Ergebnis
+  const over = m.status !== 'playing' && phase === 'over'
+  const reveal = over && !busyOwn && !busyEnemy
+  const hiddenLeft = reveal ? oppFleet.length - sunkOpp.length : 0
   const area = (big: boolean) => ({ gridArea: big ? 'big' : 'small' })
   const big = view === 'enemy'
   const sel = EXTRAS.find((e) => e.k === tool)
@@ -196,12 +200,12 @@ export function Ships({ m, players, me, priv, act, top, local }: GameProps) {
       {top}
       <div className="px-3 pb-safe grid gap-2" style={{ gridTemplateAreas: '"status status" "big big" "extras extras" "small info"', gridTemplateColumns: '44% 1fr' }} data-testid="table" data-turn={can ? '1' : '0'}>
         <div style={{ gridArea: 'status' }} className={`h-12 rounded-2xl px-3 flex items-center justify-center gap-2 text-center font-black leading-tight ${myTurn ? 'bg-hertha text-white' : 'bg-white/5 text-muted'}`} data-testid="ships-status">
-          <span className={sel ? 'text-sm' : ''}>{m.status !== 'playing' ? 'Schlacht vorbei' : busyOwn ? `${oppName} feuert!` : !myTurn ? `${oppName} zielt …` : sel ? sel.how : `Feuer frei!${m.settings.salvo ? ` Noch ${st.left} ${st.left === 1 ? 'Schuss' : 'Schüsse'}` : ''}`}</span>
+          <span className={sel ? 'text-sm' : ''}>{over && reveal ? (view === 'enemy' ? `So lag die Flotte von ${oppName}` : 'Deine Flotte am Ende') : m.status !== 'playing' ? 'Schlacht vorbei' : busyOwn ? `${oppName} feuert!` : !myTurn ? `${oppName} zielt …` : sel ? sel.how : `Feuer frei!${m.settings.salvo ? ` Noch ${st.left} ${st.left === 1 ? 'Schuss' : 'Schüsse'}` : ''}`}</span>
           {m.status === 'playing' && left > 0 && <span className={`font-mono text-sm ${left <= 10 ? 'text-loss' : 'opacity-70'}`}>{left}s</span>}
         </div>
 
         <div style={area(big)} className="relative">
-          <SeaBoard handle={enemy} testid="enemy" big={big} skin={oppSkin} ships={oppFleet} ghost sunk={sunkOpp} shots={myShots} safe={safe} scans={st.scans?.[me]} lastKind={last?.by === me ? last.kind : 'shot'}
+          <SeaBoard handle={enemy} testid="enemy" big={big} skin={oppSkin} ships={reveal ? oppFleet : []} reveal={reveal} sunk={sunkOpp} shots={myShots} safe={safe} scans={st.scans?.[me]} lastKind={last?.by === me ? last.kind : 'shot'}
             aim={can ? tool : null} onFire={fire} onImpact={impact(true)} onBusy={setBusyEnemy} onTap={() => setView('enemy')} />
         </div>
         <div style={area(!big)} className="relative">
@@ -216,7 +220,9 @@ export function Ships({ m, players, me, priv, act, top, local }: GameProps) {
         </div>
 
         <div style={{ gridArea: 'extras' }}>
-          {!!m.settings.specials && (
+          {over && done ? (
+            <motion.button whileTap={{ scale: 0.97 }} initial={{ opacity: 0 }} animate={{ opacity: reveal ? 1 : 0 }} disabled={!reveal} onClick={done} data-testid="ships-done" className="w-full h-14 rounded-2xl btn-gold font-black text-lg">Weiter zum Ergebnis ➜</motion.button>
+          ) : !!m.settings.specials && (
             <div className="grid grid-cols-3 gap-2">
               {EXTRAS.map((e) => (
                 <button key={e.k} type="button" disabled={!!used[e.k] || !can} onClick={() => { setTool(tool === e.k ? 'shot' : e.k); fx.hold() }} data-testid={`extra-${e.k}`} data-used={used[e.k] ? '1' : '0'}
@@ -239,6 +245,7 @@ export function Ships({ m, players, me, priv, act, top, local }: GameProps) {
               </div>
             )
           })}
+          {hiddenLeft > 0 && <div className="text-xs font-bold text-gold mt-1" data-testid="ships-hidden">{hiddenLeft === 1 ? '1 Schiff' : `${hiddenLeft} Schiffe`} nicht erwischt</div>}
           <div className="text-xs text-muted mt-1">Treffer {myShots.filter((s) => s[1] !== 'miss').length} von {myShots.length}</div>
         </div>
         <button type="button" style={{ gridArea: 'small' }} onClick={() => setView(big ? 'own' : 'enemy')} aria-label={big ? 'Eigene Flotte groß zeigen' : 'Gegner groß zeigen'} className="z-10 flex items-end p-1" data-testid="ships-swap">

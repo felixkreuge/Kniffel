@@ -66,7 +66,7 @@ export function CoinInfo({ open, onClose }: { open: boolean; onClose: () => void
         <div><b>🃏 Spielesaal</b><div className="text-muted">Sieg +40, je Gegner ab dem 2. noch +15. Verloren +10. Gegen Bots nur XP. Der Pott geht extra an den Sieger.</div></div>
         <div><b>⭐ Neues Level</b><div className="text-muted">100 × Level, also Level 5 = +500.</div></div>
         <div><b>🎡 Tagesrad</b><div className="text-muted">Einmal am Tag gratis drehen, im Casino.</div></div>
-        <div><b>🏆 Jackpot</b><div className="text-muted">Startet bei 1.000 und wächst mit dem, was alle im Casino verlieren. Jeder Einsatz kann ihn knacken, mehr Einsatz = mehr Chance.</div></div>
+        <div><b>🏆 Jackpot</b><div className="text-muted">Startet bei 0 und wächst mit dem, was alle im Casino verlieren, bis höchstens 5.000. Jeder Einsatz kann ihn knacken, mehr Einsatz = mehr Chance. Jeder kann ihn höchstens einmal am Tag gewinnen.</div></div>
       </div>
     </Sheet>
   )

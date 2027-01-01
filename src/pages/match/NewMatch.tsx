@@ -57,8 +57,15 @@ export function NewMatchSheet({ game, friend, onClose }: { game: SaalGame | null
   if (!game || !info) return <Sheet open={false} onClose={onClose}>{null}</Sheet>
   // Erster Render nach Spielwechsel: Effekt hat Defaults evtl. noch nicht gesetzt
   const settings: Settings = rawSettings.__game === game ? rawSettings : defaultsOf(game)
+  // Schiffe versenken: Duell zu zweit oder Seeschlacht mit 3 bis 6
+  const sea = game === 'ships' && !!settings.multi
+  const maxP = game === 'ships' && !sea ? 2 : info.max, minP = sea ? 3 : info.min
+  const setSea = (on: boolean) => {
+    setSettings((s) => ({ ...s, multi: on })); setMax(on ? 4 : 2); setBots(on ? 3 : 1); setPicked((ps) => (on ? ps : ps.slice(0, 1)))
+    if (on && mode === 'local') setMode('live')
+  }
   const set = (k: string, v: unknown) => setSettings((s) => ({ ...s, [k]: v }))
-  const toggle = (f: { id: string; name: string }) => setPicked((ps) => ps.some((p) => p.id === f.id) ? ps.filter((p) => p.id !== f.id) : ps.length >= info.max - 1 ? ps : [...ps, f])
+  const toggle = (f: { id: string; name: string }) => setPicked((ps) => ps.some((p) => p.id === f.id) ? ps.filter((p) => p.id !== f.id) : ps.length >= maxP - 1 ? ps : [...ps, f])
 
   const cleanSettings = () => Object.fromEntries(Object.entries(settings).filter(([k]) => k !== '__game'))
   const create = async (withFriends: boolean) => {
@@ -93,12 +100,22 @@ export function NewMatchSheet({ game, friend, onClose }: { game: SaalGame | null
   return (
     <Sheet open={!!game} onClose={onClose} title={`${info.icon} ${info.name}`}>
       <div className="flex flex-col gap-3 pb-2" data-testid="new-match">
+        {game === 'ships' && (
+          <div className="grid grid-cols-2 gap-2">
+            {([[false, '⚔️ Duell', 'Eins gegen eins'], [true, '🌊 Seeschlacht', '3 bis 6, jeder gegen jeden']] as const).map(([on, t, d]) => (
+              <button key={t} type="button" onClick={() => setSea(on)} aria-pressed={sea === on} data-testid={on ? 'ships-multi' : 'ships-duel'}
+                className={`min-h-16 rounded-2xl p-3 text-left border-2 ${sea === on ? 'border-gold bg-gold/10' : 'border-white/10 bg-white/5'}`}>
+                <div className="font-black">{t}</div><div className="text-xs text-muted leading-tight">{d}</div>
+              </button>
+            ))}
+          </div>
+        )}
         {/* Modus */}
         <div className="grid grid-cols-2 gap-2">
-          {MODES.filter(([k]) => !friend || k === 'live' || k === 'async').map(([k, t, d]) => (
+          {MODES.filter(([k]) => (!friend || k === 'live' || k === 'async') && !(sea && k === 'local')).map(([k, t, d]) => (
             <button key={k} type="button" onClick={() => setMode(k)} data-testid={`saal-mode-${k}`} disabled={!info.modes[k]}
               className={`rounded-2xl p-3 text-left border-2 disabled:opacity-30 ${mode === k ? 'border-cyan bg-cyan/10' : 'border-white/10 bg-white/5'}`}>
-              <div className="font-black">{t}</div><div className="text-[11px] text-muted">{d}</div>
+              <div className="font-black">{t}</div><div className="text-[11px] text-muted">{sea && k === 'async' ? 'Runde um Runde, wann ihr wollt' : d}</div>
             </button>
           ))}
         </div>
@@ -122,8 +139,8 @@ export function NewMatchSheet({ game, friend, onClose }: { game: SaalGame | null
         <div className="glass rounded-2xl px-4 divide-y divide-white/10">
           {game === 'ships' && <>
             <Toggle on={!settings.touch} onChange={(v) => set('touch', !v)} label="Schiffe dürfen sich nicht berühren" />
-            <Toggle on={!!settings.again} onChange={(v) => set('again', v)} label="Treffer = nochmal schießen" />
-            <Toggle on={!!settings.salvo} onChange={(v) => set('salvo', v)} label="Salve" hint="So viele Schüsse wie eigene Schiffe schwimmen" />
+            {!sea && <><Toggle on={!!settings.again} onChange={(v) => set('again', v)} label="Treffer = nochmal schießen" />
+            <Toggle on={!!settings.salvo} onChange={(v) => set('salvo', v)} label="Salve" hint="So viele Schüsse wie eigene Schiffe schwimmen" /></>}
           </>}
           {game === 'schocken' && <>
             <Toggle on={settings.halves === 2} onChange={(v) => set('halves', v ? 2 : 1)} label="Zwei Halbzeiten + Finale" hint="Aus = Kurzvariante mit einer Halbzeit" />
@@ -165,9 +182,9 @@ export function NewMatchSheet({ game, friend, onClose }: { game: SaalGame | null
         {mode === 'bot' && (
           <div className="glass rounded-2xl p-3 flex flex-col gap-2">
             <div className="text-sm font-bold">Wie viele Bots? <span className="text-[11px] text-muted font-normal">· keine Coins, halbe XP</span></div>
-            {info.max > 2 && (
+            {maxP > 2 && (
               <div className="flex gap-1.5">
-                {Array.from({ length: info.max - 1 }, (_, i) => i + 1).map((n) => (
+                {Array.from({ length: maxP - minP + 1 }, (_, i) => i + minP - 1).map((n) => (
                   <button key={n} type="button" onClick={() => setBots(n)} data-testid={`bots-${n}`} className={`flex-1 h-10 rounded-xl font-black ${bots === n ? 'bg-gold text-night' : 'bg-white/10'}`}>{n}</button>
                 ))}
               </div>
@@ -187,7 +204,7 @@ export function NewMatchSheet({ game, friend, onClose }: { game: SaalGame | null
                 {names.length > info.min && <button type="button" onClick={() => setNames((ns) => ns.filter((_, j) => j !== i))} className="w-11 h-11 rounded-xl bg-white/10 font-black" aria-label="Entfernen">✕</button>}
               </div>
             ))}
-            {names.length < info.max && (
+            {names.length < maxP && (
               <button type="button" onClick={() => setNames((ns) => [...ns, `Spieler ${ns.length + 1}`])} data-testid="local-add" className="h-10 rounded-xl border border-dashed border-white/25 font-bold text-sm">+ Mitspieler</button>
             )}
             <motion.button whileTap={{ scale: 0.97 }} onClick={startLocal} data-testid="match-local-go" className="h-12 rounded-xl btn-primary font-black">Los – Handy rumgeben 📱</motion.button>
@@ -208,7 +225,7 @@ export function NewMatchSheet({ game, friend, onClose }: { game: SaalGame | null
 
         {/* Kumpels direkt */}
         <div className="glass rounded-2xl p-3 flex flex-col gap-2">
-          <div className="text-sm font-bold">Kumpels direkt einladen {info.max > 2 ? `(bis ${info.max - 1})` : ''}</div>
+          <div className="text-sm font-bold">Kumpels direkt einladen {maxP > 2 ? `(${sea ? '2 ' : ''}bis ${maxP - 1})` : ''}</div>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name suchen…" data-testid="match-search" autoCapitalize="none"
             className="h-11 rounded-xl bg-white/10 px-3 font-semibold outline-none focus:ring-2 ring-cyan" />
           {list.map((f) => {
@@ -220,18 +237,18 @@ export function NewMatchSheet({ game, friend, onClose }: { game: SaalGame | null
               </button>
             )
           })}
-          <motion.button whileTap={{ scale: 0.97 }} disabled={busy || picked.length === 0} onClick={() => create(true)} data-testid="match-go"
+          <motion.button whileTap={{ scale: 0.97 }} disabled={busy || picked.length < minP - 1} onClick={() => create(true)} data-testid="match-go"
             className="h-12 rounded-xl btn-primary font-black disabled:opacity-40">
-            {picked.length === 0 ? 'Kumpels auswählen' : `Los mit ${picked.map((p) => p.name).join(', ')}`}
+            {picked.length === 0 ? 'Kumpels auswählen' : picked.length < minP - 1 ? `Noch ${minP - 1 - picked.length} für die Seeschlacht` : `Los mit ${picked.map((p) => p.name).join(', ')}`}
           </motion.button>
         </div>
 
         {/* oder per Link */}
         {!friend && <div className="glass rounded-2xl p-3 flex flex-col gap-2">
           <div className="text-sm font-bold">… oder per Link einladen</div>
-          {info.max > 2 && (
+          {maxP > 2 && (
             <div className="flex gap-1.5">
-              {Array.from({ length: info.max - 1 }, (_, i) => i + 2).map((n) => (
+              {Array.from({ length: maxP - minP + 1 }, (_, i) => i + minP).map((n) => (
                 <button key={n} type="button" onClick={() => setMax(n)} data-testid={`match-max-${n}`} className={`flex-1 h-10 rounded-xl font-black ${max === n ? 'bg-gold text-night' : 'bg-white/10'}`}>{n}</button>
               ))}
             </div>

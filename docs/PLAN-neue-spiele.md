@@ -51,7 +51,7 @@ Alle vier Spiele laufen über eine gemeinsame Basis, damit Einladen, Live-Sync, 
 - 3 Würfel, bis zu 3 Würfe. Der Erste einer Runde legt fest, wie oft gewürfelt werden darf – die anderen dürfen höchstens so oft.
 - Würfel kann man rauslegen (wie bei Kniffel, gleiche Würfelschale und Becher-Animation).
 - **Sechsen drehen:** Zwei Sechsen dürfen zu einer Eins gedreht werden (Einstellung: an/aus).
-- Gleichstand: Wer mit weniger Würfen auskam, gewinnt; sonst der, der früher dran war.
+- Gleichstand: Wer mit weniger Würfen auskam, gewinnt; bei gleich vielen Würfen der, der nachgelegt hat (seit 01.01.2027).
 - Wer die Runde verliert, bekommt so viele Deckel, wie der Sieger-Wurf wert ist, und fängt die nächste Runde an.
 - **Halbzeit 1:** Erst werden die 13 Deckel aus der Mitte verteilt, danach wandern sie vom Sieger zum Verlierer. Wer alle 13 hat, verliert die Halbzeit.
 - **Halbzeit 2** genauso. Verliert derselbe beide → er verliert das Spiel. Sonst **Finale** zwischen den beiden Halbzeit-Verlierern.

@@ -1,6 +1,11 @@
 // ⚓ Schiffe versenken – TS-Gegenstück zu ships_* aus 0011_matches_ships.sql und 0026_ships_extras.sql
 import { Ctx, LocalRules, fail, finish, randInt } from '../engine'
 
+/** Schüsse pro Runde in der Seeschlacht (Spiegel: ships_salvo_size, Migration 0039) */
+export const salvoSize = (round: number, ghost: boolean) => (ghost ? 1 : round >= 9 ? 5 : round >= 5 ? 4 : 3)
+/** Versenktes Schiff aus state.sunk, z. B. „3:4:1:h“ */
+export const parseShip = (s: string): Ship => { const [len, x, y, d] = s.split(':'); return { len: +len, x: +x, y: +y, dir: d as 'h' | 'v' } }
+
 export interface Ship { len: number; x: number; y: number; dir: 'h' | 'v' }
 export const FLEET = [5, 4, 3, 3, 2]
 

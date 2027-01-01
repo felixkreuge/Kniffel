@@ -95,6 +95,12 @@ $P -f supabase/tests/match_test.sql >/dev/null
 echo "✓ Spielesaal-Tests bestanden"
 $P -f supabase/tests/ships_test.sql >/dev/null
 echo "✓ Schiffe-Extras bestanden"
+$P -f supabase/tests/seeschlacht_test.sql >/dev/null
+echo "✓ Seeschlacht bestanden"
+$P -f supabase/tests/schocken_test.sql >/dev/null
+echo "✓ Schocken (nachgelegt) bestanden"
+$P -f supabase/tests/halten_test.sql >/dev/null
+echo "✓ Gehaltene Würfel bleiben liegen"
 node -e '
 const v = require("./src/games/poker/vectors.json");
 console.log("do $t$ begin");

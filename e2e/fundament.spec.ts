@@ -24,12 +24,13 @@ test('Fundament: Schiffe gegen Bot → Statistik → Shop-Design', async ({ brow
 
   test.setTimeout(600_000)
   for (let i = 0; i < 3000; i++) {
-    if (await A.page.getByTestId('result-title').isVisible()) break
+    if (await A.page.getByTestId('ships-done').isVisible()) break
     if ((await A.page.getByTestId('table').getAttribute('data-turn')) !== '1') { await A.page.waitForTimeout(200); continue }
     const cell = A.page.getByTestId(`enemy-${await pickShot(A.page)}`)
     await cell.click()
     await expect(cell).toHaveAttribute('data-shot', /miss|hit|sunk/, { timeout: 10_000 })
   }
+  await A.page.getByTestId('ships-done').click({ timeout: 30_000 }) // erst die Karte mit allen Flotten
   await expect(A.page.getByTestId('result-title')).toBeVisible({ timeout: 30_000 })
 
   // Statistik: Saal-Tab zeigt die Partie
