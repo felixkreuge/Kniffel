@@ -80,6 +80,15 @@ $P -f supabase/tests/match_test.sql >/dev/null
 echo "✓ Spielesaal-Tests bestanden"
 $P -f supabase/tests/ships_test.sql >/dev/null
 echo "✓ Schiffe-Extras bestanden"
+node -e '
+const v = require("./src/games/poker/vectors.json");
+console.log("do $t$ begin");
+for (const x of v) console.log(`if public.poker_score(array[${x.c}]) <> ${x.s} then raise exception $e$Poker-Vektor falsch: ${x.c}$e$; end if;`);
+console.log("end $t$;");' > "$WORK/poker_vectors.sql"
+$P -f "$WORK/poker_vectors.sql"
+echo "✓ $(node -e 'console.log(require("./src/games/poker/vectors.json").length)') Poker-Vektoren identisch zu TypeScript"
+$P -t -A -f supabase/tests/poker_test.sql | sed -n '/^Poker/p' | sed 's/^/  /'
+echo "✓ Poker-Tests bestanden"
 $P -t -A -f supabase/tests/fundament_test.sql | sed -n '/^{/p' | sed 's/^/  Balancing: /'
 echo "✓ Fundament-Tests bestanden (Registry, Not-Aus, Bots, Protokoll, Statistik)"
 if [ -n "${EXTRA_SQL:-}" ]; then $P -f "$EXTRA_SQL"; fi

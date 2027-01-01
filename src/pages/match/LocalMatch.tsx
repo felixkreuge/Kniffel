@@ -6,16 +6,16 @@ import { Sheet, TopBar, useToast } from '../../components/ui'
 import { fx } from '../../lib/fx'
 import { Ctx, GameError, clone, newCtx } from '../../games/engine'
 import { LOCAL_RULES } from '../../games'
-import { GAMES, GameKind, GameProps } from './types'
+import { GAMES, SaalGame, GameProps } from './types'
 import { RulesSheet } from './MatchPage'
 import { Ships } from './Ships'
 import { Schocken } from './Schocken'
 import { MauMau } from './MauMau'
 import { Slf } from './Slf'
 
-const COMPONENTS: Record<GameKind, (p: GameProps) => JSX.Element> = { ships: Ships, schocken: Schocken, maumau: MauMau, slf: Slf }
+const COMPONENTS: Record<SaalGame, (p: GameProps) => JSX.Element> = { ships: Ships, schocken: Schocken, maumau: MauMau, slf: Slf }
 
-interface Setup { game: GameKind; names: string[]; settings: Record<string, unknown> }
+interface Setup { game: SaalGame; names: string[]; settings: Record<string, unknown> }
 
 function start(s: Setup): Ctx {
   const c = newCtx(s.game, s.names, s.settings)
@@ -24,7 +24,7 @@ function start(s: Setup): Ctx {
 }
 
 export function LocalMatch() {
-  const { game } = useParams<{ game: GameKind }>()
+  const { game } = useParams<{ game: SaalGame }>()
   const nav = useNavigate()
   const toast = useToast()
   const setup = useMemo<Setup | null>(() => {

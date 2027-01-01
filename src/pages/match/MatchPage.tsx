@@ -15,8 +15,12 @@ import { Ships } from './Ships'
 import { Schocken } from './Schocken'
 import { MauMau } from './MauMau'
 import { Slf } from './Slf'
+import { Poker } from '../poker/Poker'
+import { PokerResult } from '../poker/PokerResult'
+import { RankingList } from '../poker/parts'
+import { describe } from '../../games/poker/rules'
 
-const COMPONENTS: Partial<Record<Match['game'], (p: GameProps) => JSX.Element>> = { ships: Ships, schocken: Schocken, maumau: MauMau, slf: Slf }
+const COMPONENTS: Partial<Record<Match['game'], (p: GameProps) => JSX.Element>> = { ships: Ships, schocken: Schocken, maumau: MauMau, slf: Slf, poker: Poker }
 export function registerGame(kind: Match['game'], c: (p: GameProps) => JSX.Element) { COMPONENTS[kind] = c }
 
 export function MatchPage() {
@@ -30,6 +34,8 @@ export function MatchPage() {
   const [priv, setPriv] = useState<Record<string, unknown>>({})
   const [err, setErr] = useState('')
   const [menu, setMenu] = useState(false)
+  const [sure, setSure] = useState(false)
+  useEffect(() => { if (!menu) setSure(false) }, [menu])
   const [ch, setCh] = useState<RealtimeChannel | null>(null)
   const [online, setOnline] = useState<Set<string>>(new Set())
   const lastSeen = useRef<string>('')
@@ -96,7 +102,9 @@ export function MatchPage() {
     return error ? null : (data as T)
   }, [])
 
-  // Bots ziehen lassen: im Takt fragen, solange ein Bot dran ist
+  // Bots ziehen lassen: im Takt fragen, solange ein Bot dran ist. Beim Pokern mit Bedenkzeit, nach dem Fold schneller
+  const pokerMe = m?.game === 'poker' ? m.state.p?.[me] : null
+  const pace = !pokerMe ? 900 : pokerMe.dealt && !pokerMe.folded ? 1500 : 800
   const botTimer = useRef<ReturnType<typeof setTimeout>>()
   useEffect(() => {
     if (!m?.vs_bot || m.status !== 'playing') return
@@ -105,11 +113,11 @@ export function MatchPage() {
       const { data } = await supabase.rpc('match_bot_step', { p_id: id })
       if (stop) return
       if (data === 'acted') load()
-      if (data === 'acted' || data === 'wait') botTimer.current = setTimeout(step, 900)
+      if (data === 'acted' || data === 'wait') botTimer.current = setTimeout(step, pace)
     }
-    botTimer.current = setTimeout(step, 900)
+    botTimer.current = setTimeout(step, pace)
     return () => { stop = true; clearTimeout(botTimer.current) }
-  }, [m?.vs_bot, m?.status, m?.updated_at, id, load])
+  }, [m?.vs_bot, m?.status, m?.updated_at, id, load, pace])
 
   // Ergebnis: Schiffe versenken zeigt erst noch den letzten Einschlag
   const [over, setOver] = useState(false)
@@ -132,7 +140,8 @@ export function MatchPage() {
   const leave = async () => {
     setMenu(false)
     await act('match_leave', { p_id: id })
-    if (m?.status === 'waiting') nav('/')
+    if (m?.status === 'waiting') nav(m.game === 'poker' ? '/casino/poker' : '/')
+    else if (m?.game === 'poker') { if (m.state.p?.[me]?.out) nav('/casino/poker') } // sonst zeigt der Tisch den Rückblick
     else if (players.filter((p) => !p.forfeited).length > 2) { toast('Du hast aufgegeben – die anderen spielen weiter 🏳️'); nav('/') }
   }
   const rematch = async () => {
@@ -146,7 +155,7 @@ export function MatchPage() {
   const info = GAMES[m.game]
   const Game = COMPONENTS[m.game]
   const top = (
-    <TopBar back="/" title={<span className="text-base">{info.icon} {info.name}{m.pot > 0 ? <span className="ml-2 text-xs text-gold">· Pott {fmt(m.pot)}</span> : null}</span>}
+    <TopBar back={m.game === 'poker' ? '/casino/poker' : '/'} title={<span className="text-base">{info.icon} {info.name}{m.pot > 0 && m.game !== 'poker' ? <span className="ml-2 text-xs text-gold">· Pott {fmt(m.pot)}</span> : m.pot > 0 && m.settings.format === 'tour' ? <span className="ml-2 text-xs text-gold">· Preisgeld {fmt(m.pot)}</span> : null}</span>}
       right={<div className="flex gap-1.5">
         <button type="button" aria-label="Regeln" data-testid="rules" onClick={() => setRulesOpen(true)} className="w-10 h-10 rounded-full glass font-black">?</button>
         <button type="button" aria-label="Menü" data-testid="menu" onClick={() => setMenu(true)} className="w-10 h-10 rounded-full glass font-black">💬</button>
@@ -165,13 +174,15 @@ export function MatchPage() {
       {chat.layer}
       <Sheet open={menu} onClose={() => setMenu(false)} title="Nachricht & Reaktion">
         <ChatPanel onSend={(t) => { chat.sendChat(t); setMenu(false) }} onEmoji={(e) => { chat.sendEmoji(e); setMenu(false) }} />
-        {m.status === 'playing' && (
-          <button onClick={leave} data-testid="forfeit" className="w-full h-12 rounded-2xl border border-loss/50 text-loss font-bold mb-2">Aufgeben 🏳️</button>
+        {m.status === 'playing' && !(m.game === 'poker' && m.state.p?.[me]?.left) && (
+          <button onClick={() => (m.game === 'poker' && !sure ? setSure(true) : leave())} data-testid="forfeit" className={`w-full min-h-12 rounded-2xl border border-loss/50 font-bold mb-2 ${sure ? 'bg-loss text-white' : 'text-loss'}`}>
+            {m.game !== 'poker' ? 'Aufgeben 🏳️' : sure ? (m.settings.format === 'cash' ? 'Ja, aufstehen. Was schon im Pott liegt, bleibt drin' : 'Ja, wirklich aufgeben') : m.settings.format === 'cash' ? 'Aufstehen und Chips mitnehmen 👋' : m.state.p?.[me]?.out ? 'Tisch verlassen' : 'Turnier aufgeben 🏳️'}</button>
         )}
       </Sheet>
       <RulesSheet open={rulesOpen} onClose={() => setRulesOpen(false)} m={m} />
       <AnimatePresence>
-        {over && <Result m={m} players={players} me={me} onRematch={rematch} onHome={() => nav('/')} />}
+        {over && m.game === 'poker' && m.status === 'finished' ? <PokerResult m={m} players={players} me={me} onRematch={rematch} onHome={() => nav('/casino/poker')} />
+          : over && <Result m={m} players={players} me={me} onRematch={rematch} onHome={() => nav('/')} />}
       </AnimatePresence>
     </>
   )
@@ -196,7 +207,7 @@ const SETTING_LABELS: Record<string, (v: unknown) => string | null> = {
 
 export function RulesSheet({ open, onClose, m }: { open: boolean; onClose: () => void; m: Pick<Match, 'game' | 'settings' | 'mode' | 'vs_bot'> }) {
   const info = GAMES[m.game]
-  const active = Object.entries(m.settings ?? {}).map(([k, v]) => SETTING_LABELS[k]?.(v)).filter(Boolean) as string[]
+  const active = m.game === 'poker' ? describe(m.settings, (m as Match).stake ?? 0) : Object.entries(m.settings ?? {}).map(([k, v]) => SETTING_LABELS[k]?.(v)).filter(Boolean) as string[]
   return (
     <Sheet open={open} onClose={onClose} title={`${info.icon} So geht ${info.name}`}>
       <div className="flex flex-col gap-3 pb-2" data-testid="rules-sheet">
@@ -211,6 +222,7 @@ export function RulesSheet({ open, onClose, m }: { open: boolean; onClose: () =>
             <div className="flex flex-wrap gap-1.5">{active.map((a) => <span key={a} className="text-xs font-bold rounded-full bg-white/10 px-2.5 py-1">{a}</span>)}</div>
           </div>
         )}
+        {m.game === 'poker' && <RankingList />}
         <motion.button whileTap={{ scale: 0.97 }} onClick={onClose} className="h-12 rounded-2xl btn-primary font-black">Alles klar</motion.button>
       </div>
     </Sheet>
@@ -221,17 +233,24 @@ function Lobby({ m, players, me, online, onStart, onLeave }: { m: Match; players
   const toast = useToast()
   const info = GAMES[m.game]
   const url = `${location.origin}${location.pathname}#/join/${m.code}`
-  const text = `${info.icon} ${info.name}! Komm rein: ${url}`
+  const text = `${info.icon} ${info.name}! Komm rein: ${url}${m.game === 'poker' ? ` (Code ${m.code})` : ''}`
   const host = m.created_by === me
   const share = async () => {
     try { if (navigator.share) await navigator.share({ title: info.name, text }); else { await navigator.clipboard.writeText(text); toast('Link kopiert 📋', 'good') } } catch { /* abgebrochen */ }
   }
   return (
     <div className="min-h-dvh max-w-md mx-auto flex flex-col">
-      <TopBar back="/" title={`${info.name} · ${players.length}/${m.max_players}`} />
+      <TopBar back={m.game === 'poker' ? '/casino/poker' : '/'} title={`${info.name} · ${players.length}/${m.max_players}`} />
       <div className="flex-1 flex flex-col items-center px-6 gap-4 text-center pb-safe">
         <div className="text-6xl mt-2">{info.icon}</div>
+        {m.game === 'poker' && (
+          <div>
+            <div className="text-sm text-muted font-semibold">Code für die Poker-Lobby</div>
+            <div className="font-mono font-black text-5xl tracking-[.15em] text-glow" data-testid="game-code">{m.code}</div>
+          </div>
+        )}
         {m.stake > 0 && <div className="flex items-center gap-1 text-sm font-bold text-gold"><CoinIcon size={16} /> Einsatz {fmt(m.stake)} pro Spieler · Pott {fmt(m.pot)}</div>}
+        {m.game === 'poker' && <div className="text-xs text-muted leading-snug">{describe(m.settings, m.stake).join(' · ')}</div>}
         <div className="w-full glass rounded-2xl p-3 flex flex-col gap-1.5" data-testid="lobby">
           {Array.from({ length: m.max_players }, (_, i) => players[i]).map((p, i) => (
             <div key={i} className={`flex items-center gap-2 rounded-xl px-2 py-1.5 ${p ? 'bg-white/8' : 'border border-dashed border-white/15'}`}>

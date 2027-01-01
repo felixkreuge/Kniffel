@@ -1,18 +1,20 @@
+import { useLocation } from 'react-router-dom'
 import { KLASSEN, SEA, art } from './match/ships/art'
 import { ReactNode, useCallback, useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
+import { PCard } from './poker/parts'
 import { useAuth } from '../lib/auth'
 import { Page, Sheet, TopBar, useToast } from '../components/ui'
 import { Cup } from '../components/Cup'
 import { Die } from '../components/Die'
 import { CoinIcon, CoinPill } from '../components/Coins'
-import { CARD_BACKS, DECKEL, DICE_PRESETS, FELTS, DiceFinish, DiceStyle, GEAR_SLOTS, PipStyle, TILES, gearOf, resolveDice, type GearSlot } from '../lib/cosmetics'
+import { CARD_BACKS, PTABLES, DECKEL, DICE_PRESETS, FELTS, DiceFinish, DiceStyle, GEAR_SLOTS, PipStyle, TILES, gearOf, resolveDice, type GearSlot } from '../lib/cosmetics'
 import { errText, supabase } from '../lib/supabase'
 import { fx } from '../lib/fx'
 import { fmt, levelFor } from '../lib/levels'
 import type { ShopItem } from '../lib/types'
 
-const WHAT: Record<string, string> = { cup: 'Becher', dice: 'Würfel', bg: 'App-Hintergrund', felt: 'Kniffel-Tisch', cards: 'Mau-Mau', fleet: 'Schiffe versenken', deckel: 'Schocken', tiles: 'Stadt-Land-Fluss' }
+const WHAT: Record<string, string> = { cup: 'Becher', dice: 'Würfel', bg: 'App-Hintergrund', felt: 'Kniffel-Tisch', cards: 'Kartenrücken', ptable: 'Pokertisch', deck: 'Kartenblatt', fleet: 'Schiffe versenken', deckel: 'Schocken', tiles: 'Stadt-Land-Fluss' }
 const SWATCHES = ['#005ca9', '#0a6fd1', '#ffffff', '#0b1a2e', '#e0234e', '#ffc83d', '#39ff88', '#3fd0ff', '#5b2bd6', '#ff7a00', '#ff4fa3', '#2a2f38']
 const FINISHES: { k: DiceFinish; l: string }[] = [{ k: 'gloss', l: 'Glanz' }, { k: 'matte', l: 'Matt' }, { k: 'metal', l: 'Metall' }, { k: 'glass', l: 'Glas' }]
 const PIPSTYLES: { k: PipStyle; l: string }[] = [{ k: 'pips', l: 'Punkte' }, { k: 'numbers', l: 'Zahlen' }, { k: 'stars', l: 'Sterne' }, { k: 'peaks', l: 'Berge' }, { k: 'skulls', l: 'Pirat' }]
@@ -51,6 +53,12 @@ export function Preview({ item, big }: { item: ShopItem; big?: boolean }) {
     const w = big ? 70 : 40
     return <div className="flex">{[0, 1, 2].slice(0, big ? 3 : 2).map((i) => <div key={i} className="rounded-lg border-2 border-white/80 shadow-lg" style={{ width: w, height: w * 1.45, marginLeft: i ? -w * 0.45 : 0, transform: `rotate(${(i - 1) * 8}deg)`, background: CARD_BACKS[id] }} />)}</div>
   }
+  if (kind === 'ptable') {
+    const t = PTABLES[id], w = big ? 220 : 116
+    return <div className="shadow-xl" style={{ width: w, height: w * 0.6, borderRadius: w, padding: w * 0.055, background: t?.rail }}>
+      <div className="w-full h-full grid place-items-center" style={{ borderRadius: w, background: t?.felt }}><div className="flex gap-0.5">{[0, 25, 37].map((c) => <PCard key={c} c={c} w={w * 0.16} deck="classic" />)}</div></div></div>
+  }
+  if (kind === 'deck') return <div className="flex">{(big ? [0, 25, 37, 48] : [0, 24]).map((c, i) => <div key={c} style={{ marginLeft: i ? (big ? -14 : -12) : 0, transform: `rotate(${(i - (big ? 1.5 : 0.5)) * 7}deg)` }}><PCard c={c} w={big ? 74 : 50} deck={id} /></div>)}</div>
   if (kind === 'fleet') {
     const c = big ? 34 : 17
     return <div className="flex flex-col rounded-xl overflow-hidden p-1" style={{ background: `url(${SEA}) center/220px` }}>{KLASSEN.filter((_, i) => i !== 3 && i !== 1).map(({ k, len }) => <img key={k} src={art(id, k, 'h')} alt="" loading="lazy" style={{ width: len * c, height: c }} />)}</div>
@@ -68,7 +76,7 @@ export function Preview({ item, big }: { item: ShopItem; big?: boolean }) {
 export function Shop() {
   const { profile, updateProfile, patchLocal } = useAuth()
   const toast = useToast()
-  const [tab, setTab] = useState<Tab>('cup')
+  const [tab, setTab] = useState<Tab>((useLocation().state as { tab?: Tab } | null)?.tab ?? 'cup')
   const [items, setItems] = useState<ShopItem[]>([])
   const [owned, setOwned] = useState<Set<string>>(new Set())
   const [buying, setBuying] = useState<ShopItem | null>(null)

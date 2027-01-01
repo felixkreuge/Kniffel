@@ -9,7 +9,7 @@ create table if not exists public.t_f (k text primary key, v text);
 grant all on public.t_f to authenticated;
 
 -- Registry + Bots vorhanden
-select t_assert((select count(*) from match_games where enabled) = 4, 'vier Spiele in der Registry');
+select t_assert((select count(*) from match_games where enabled) = 5, 'fünf Spiele in der Registry');
 select t_assert((select count(*) from profiles where is_bot) = 5, 'fünf Bots');
 
 set role authenticated;
@@ -79,7 +79,7 @@ select t_assert(jsonb_array_length(match_stats('ships')->'detail'->'kpis') = 4, 
 select t_assert((match_stats('ships')->'h2h'->0->>'bot')::boolean, 'Gegner ist Bot');
 select t_assert(jsonb_array_length(match_leaderboard('ships')) = 0, 'Bot-Partien zählen nicht für die Rangliste');
 select t_assert((match_overview()->'ships'->>'played')::int = 1, 'Übersicht');
-select t_expect_error($$select match_stats('poker')$$, 'Unbekanntes Spiel');
+select t_expect_error($$select match_stats('quartett')$$, 'Unbekanntes Spiel');
 -- Aufgeben gegen Bot beendet die Partie ohne Prämie
 insert into t_f values ('c', match_create('maumau', 'bot', '{}', null, 3));
 select t_assert((select count(*) from match_players where match_id = (select v::uuid from t_f where k = 'c')) = 3, 'zwei Bots');

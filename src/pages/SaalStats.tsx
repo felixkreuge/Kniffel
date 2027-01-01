@@ -1,10 +1,10 @@
 // 🎮 Spielesaal-Statistik: pro Spiel Kopf-Kacheln, Glücks-Check, Spielspezifisches, Verlauf, Gegner, Rangliste
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { Spinner } from '../components/ui'
-import { GAMES, type GameKind } from './match/types'
+import { GAMES, type GameKind, type SaalGame } from './match/types'
 import { NewMatchSheet } from './match/NewMatch'
 
 interface Kpi { label: string; value: string; sub?: string }
@@ -31,7 +31,8 @@ export function SaalStats() {
   const [ov, setOv] = useState<Record<string, { played: number; wins: number }>>({})
   const [s, setS] = useState<MS | null>(null)
   const [lb, setLb] = useState<LB[]>([])
-  const [start, setStart] = useState<GameKind | null>(null)
+  const [start, setStart] = useState<SaalGame | null>(null)
+  const nav = useNavigate()
   useEffect(() => {
     supabase.rpc('match_overview').then(({ data }) => {
       const o = (data ?? {}) as Record<string, { played: number; wins: number }>
@@ -65,7 +66,7 @@ export function SaalStats() {
           <div className="text-5xl mb-2">{g.icon}</div>
           <div className="font-bold mb-1">Noch keine Partie {g.name}</div>
           <div className="text-sm text-muted mb-4">Spiel eine Runde – gegen Kumpels oder erstmal gegen einen Bot.</div>
-          <button onClick={() => setStart(game)} className="btn-primary w-full h-12 rounded-2xl font-bold" data-testid="saal-stats-start">{g.icon} Jetzt spielen</button>
+          <button onClick={() => (game === 'poker' ? nav('/casino/poker') : setStart(game))} className="btn-primary w-full h-12 rounded-2xl font-bold" data-testid="saal-stats-start">{g.icon} Jetzt spielen</button>
         </div>
       ) : (
         <>

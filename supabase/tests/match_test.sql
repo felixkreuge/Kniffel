@@ -13,7 +13,7 @@ grant execute on function public.t_fleet() to authenticated;
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', false);
 select t_expect_error($$select match_create('ships', 'live', '{}', array['00000000-0000-0000-0000-0000000000f2','00000000-0000-0000-0000-0000000000f3']::uuid[])$$, 'Maximal 2');
-select t_expect_error($$select match_create('poker')$$, 'Unbekanntes Spiel');
+select t_expect_error($$select match_create('quartett')$$, 'Unbekanntes Spiel');
 -- Per Code mit Einsatz
 insert into t_m values ('s1', match_create('ships', 'live', '{"again":true}', null, null, 100));
 select t_assert((select status = 'waiting' and code is not null and pot = 100 from matches where id = (select v::uuid from t_m where k = 's1')), 'wartet mit Code + Pott');

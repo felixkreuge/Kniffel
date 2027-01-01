@@ -32,7 +32,7 @@ export function loadRules(): Rules {
 
 /** Alle Spiele als Kacheln – für Saal und Spielauswahl */
 export function GameTiles({ disabled, friend, onPick, prefix }: { disabled: Set<string>; friend?: boolean; onPick: (k: TileKind) => void; prefix: string }) {
-  const kinds: TileKind[] = ['kniffel', 'kniffel6', 'zettel', ...(Object.keys(GAMES) as GameKind[]).filter((k) => !disabled.has(k))]
+  const kinds: TileKind[] = ['kniffel', 'kniffel6', 'zettel', ...(Object.keys(GAMES) as GameKind[]).filter((k) => !disabled.has(k) && (k !== 'poker' || prefix !== 'saal'))] // Poker wohnt im Casino, herausfordern geht überall
   return (
     <div className="grid grid-cols-2 gap-2">
       {kinds.map((k) => {

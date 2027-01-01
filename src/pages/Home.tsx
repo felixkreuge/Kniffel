@@ -22,11 +22,13 @@ import { ZettelCard } from './zettel/ZettelPage'
 import type { ZettelStart } from './zettel/Setup'
 import { PushCard } from '../components/PushSettings'
 
-type MatchRow = Match & { match_players: { user_id: string; forfeited: boolean; profiles: { display_name: string } }[] }
+type MatchRow = Match & { match_players: { user_id: string; forfeited: boolean; is_bot: boolean; profiles: { display_name: string } }[] }
+/** Allein gegen Bots: da wartet niemand auf mich */
+const soloBot = (m: MatchRow) => !!m.vs_bot && m.match_players.filter((p) => !p.is_bot).length < 2
 
 type GameRow = Game & { game_players: { user_id: string; total: number; scores: Record<string, number>; profiles: Pick<Profile, 'display_name'> }[] }
 
-const NEWS_KEY = 'news-saal14'
+const NEWS_KEY = 'news-saal15'
 export function Home() {
   const { profile } = useAuth()
   const nav = useNavigate()
@@ -54,13 +56,14 @@ export function Home() {
   /** Spiel gewählt: Zettel hat eine eigene Seite, alles andere ein Fenster */
   const choose = (kind: TileKind, friend?: Mate) => {
     if (kind === 'zettel') nav('/zettel/neu', { state: { seats: friend ? [friend] : [] } satisfies ZettelStart })
+    else if (kind === 'poker') nav('/casino/poker', { state: { who: 'friends', friend } })
     else setNewGame({ kind, friend })
   }
   const load = useCallback(async () => {
     const [{ data }, { data: ms }] = await Promise.all([
       supabase.from('games').select('*, game_players(user_id, total, scores, profiles(display_name))')
         .in('status', ['waiting', 'playing']).order('updated_at', { ascending: false }).limit(50),
-      supabase.from('matches').select('*, match_players(user_id, forfeited, profiles(display_name))')
+      supabase.from('matches').select('*, match_players(user_id, forfeited, is_bot, profiles(display_name))')
         .in('status', ['waiting', 'playing']).order('updated_at', { ascending: false }).limit(50),
     ])
     if (data) setGames(data as GameRow[])
@@ -143,7 +146,7 @@ export function Home() {
         <div className={`w-11 h-11 rounded-xl grid place-items-center text-xl bg-gradient-to-br ${GAMES[mt.game].grad}`}>{GAMES[mt.game].icon}</div>
         <div className="flex-1 min-w-0">
           <div className="font-bold truncate">{GAMES[mt.game].name}{others.length ? ` vs ${others.join(', ')}` : ''}</div>
-          <div className="text-xs text-muted">{mt.status === 'waiting' ? 'Warteraum' : mt.vs_bot ? 'Gegen Bot 🤖' : mt.mode === 'async' ? 'Nebenbei' : 'Live'}{mt.pot ? ` · Pott ${mt.pot}` : ''}</div>
+          <div className="text-xs text-muted">{mt.status === 'waiting' ? 'Warteraum' : soloBot(mt) ? 'Gegen Bot 🤖' : mt.mode === 'async' ? 'Nebenbei' : 'Live'}{mt.pot ? ` · Pott ${mt.pot}` : ''}</div>
         </div>
         <div className={`text-xs font-black ${turn ? 'text-cyan' : 'text-muted'}`}>{turn ? 'DU BIST DRAN' : ''}</div>
       </motion.button>
@@ -152,7 +155,7 @@ export function Home() {
   // Alles Laufende in einer Liste: erst wo ein Kumpel auf mich wartet, dann Solo/Bot, dann der Rest
   const list = [
     ...running.map((g) => ({ at: g.updated_at, rank: !isMyTurn(g) ? 2 : g.mode === 'solo' ? 1 : 0, id: g.id, card: () => gameCard(g) })),
-    ...matches.filter((mt) => GAMES[mt.game]).map((mt) => ({ at: mt.updated_at, rank: !GAMES[mt.game].homeTurn(mt, me) ? 2 : mt.vs_bot ? 1 : 0, id: mt.id, card: () => matchCard(mt) })),
+    ...matches.filter((mt) => GAMES[mt.game] && !(mt.game === 'poker' && (mt.state.p?.[me]?.left || mt.state.p?.[me]?.out))).map((mt) => ({ at: mt.updated_at, rank: !GAMES[mt.game].homeTurn(mt, me) ? 2 : soloBot(mt) ? 1 : 0, id: mt.id, card: () => matchCard(mt) })),
   ].sort((x, y) => x.rank - y.rank || (x.at < y.at ? 1 : -1))
   const myTurn = list.filter((x) => x.rank === 0).length
   const shown = all ? list : list.slice(0, Math.max(3, myTurn))
@@ -216,7 +219,7 @@ export function Home() {
               <span className="text-2xl">✨</span>
               <div className="flex-1 text-sm">
                 <div className="font-black">Was ist neu</div>
-                <div className="text-muted text-xs leading-snug">🎡 Glücksräder und Roulette: jetzt mit dem Finger drehen · ✏️ Neuer Name? Kannst du jetzt im Profil ändern · 🧹 Offene Spiele, die eine Woche liegen, werden gelöscht · 🛍️ Shop: über 60 neue Designs für alle Spiele, helle Hintergründe, Würfeltische und die Sölden-Edition 🏔️ · 📝 Zettel: neue Tabelle, Feld lange drücken = streichen · ⚓ Schiffe versenken: klassisch oder mit Extras</div>
+                <div className="text-muted text-xs leading-snug">♠️ Poker im Casino: Texas Hold’em bis 6 Leute, auch gegen Bots · 🎡 Glücksräder und Roulette: jetzt mit dem Finger drehen · ✏️ Neuer Name? Kannst du jetzt im Profil ändern · 🧹 Offene Spiele, die eine Woche liegen, werden gelöscht</div>
               </div>
               <button onClick={closeNews} className="w-12 h-12 -m-2 grid place-items-center text-muted" data-testid="whats-new-close" aria-label="Schließen">✕</button>
             </div>
@@ -225,7 +228,7 @@ export function Home() {
         </div>
         <GamePicker friend={pick} disabled={disabled} onClose={() => setPick(null)} onPick={(kind) => { choose(kind, pick ?? undefined); setPick(null) }} />
         <NewKniffelSheet kind={newGame && isKniffelKind(newGame.kind) ? newGame.kind : null} friend={newGame?.friend} onClose={closeNew} />
-        <NewMatchSheet game={newGame && !isKniffelKind(newGame.kind) ? newGame.kind : null} friend={newGame?.friend} onClose={closeNew} />
+        <NewMatchSheet game={newGame && !isKniffelKind(newGame.kind) && newGame.kind !== 'poker' ? newGame.kind : null} friend={newGame?.friend} onClose={closeNew} />
 
         {/* Kumpels: ganz unten */}
         {friends.rows && <FriendsBar rows={friends.rows} onOpen={() => setMates(true)} onPick={challenge} />}

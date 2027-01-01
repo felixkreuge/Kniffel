@@ -1,6 +1,8 @@
 import type { Profile } from '../../lib/types'
 
-export type GameKind = 'ships' | 'schocken' | 'maumau' | 'slf'
+export type GameKind = 'ships' | 'schocken' | 'maumau' | 'slf' | 'poker'
+/** Spiele mit Einrichtung im Spielesaal und Pass & Play. Poker wohnt im Casino (src/pages/poker) */
+export type SaalGame = Exclude<GameKind, 'poker'>
 
 export interface Match {
   id: string
@@ -97,6 +99,19 @@ export const GAMES: Record<GameKind, GameInfo> = {
     rules: ['Ein Buchstabe, eine Uhr: Für jede Kategorie ein Wort mit diesem Anfangsbuchstaben.', 'Wer zuerst Stopp ruft, lässt den anderen noch 10 Sekunden.',
       'Danach wird geprüft: 👎 bei Quatsch – die Mehrheit entscheidet.', '20 Punkte, wenn nur du was hast · 10 für eine eigene Antwort · 5, wenn jemand dasselbe hat.'],
     homeTurn: (m, me) => m.status === 'playing' && ((m.state?.phase === 'answer' && !m.state?.done?.[me]) || (m.state?.phase === 'review' && !m.state?.ready?.[me])),
+  },
+  poker: {
+    name: 'Poker', icon: '♠\uFE0E', min: 2, max: 6, grad: 'from-[#1c8a55] to-[#06281a]', sub: 'Texas Hold’em, live oder gegen Bots',
+    added: '2026-12-31', modes: { live: true, async: true, bot: true, local: false },
+    rules: ['Jeder bekommt zwei verdeckte Karten. In die Mitte kommen nach und nach fünf offene: erst drei (Flop), dann eine (Turn), dann noch eine (River).',
+      'Es zählt das beste Blatt aus fünf Karten, egal ob von der Hand oder aus der Mitte. Was mehr wert ist, steht unter „Blätter“ am Tisch.',
+      'Vor den Karten zahlen zwei Leute Pflichteinsätze: Small Blind und Big Blind. Der Dealer-Knopf (D) wandert jede Hand weiter.',
+      'Nach jeder neuen Karte wird gesetzt: Fold = Karten weg. Check = schieben, kostet nichts. Call = mitgehen. Raise = erhöhen. All-in = alles rein.',
+      'Passen alle anderen, gehört dir der Pott, ohne dass du zeigen musst. Bluffen ist also erlaubt.',
+      'Sind am Ende noch mehrere dabei, werden die Karten gezeigt und das beste Blatt gewinnt. Bei Gleichstand wird geteilt.',
+      'Gehst du mit weniger Chips all-in, spielst du nur um den Teil, den du mitgegangen bist. Der Rest ist ein Nebenpott für die anderen.',
+      'Turnier: Wer keine Chips mehr hat, ist raus, der Letzte gewinnt. Cash Game: Chips sind Coins, du kannst jederzeit nachkaufen und aufstehen.'],
+    homeTurn: turnOf,
   },
 }
 

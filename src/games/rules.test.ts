@@ -5,20 +5,20 @@ import { randomFleet, validate } from './ships/rules'
 import { schockenHand } from './schocken/rules'
 import { mmPoints, playable } from './maumau/rules'
 import { slfFirst, slfNorm, slfScore } from './slf/rules'
-import type { GameKind } from '../pages/match/types'
+import type { SaalGame } from '../pages/match/types'
 import vectors from './vectors-saal.json'
 
 // kleiner deterministischer Zufall
 function seeded(seed: number) { let s = seed; return () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648 } }
 
-function play(c: Ctx, game: GameKind, fn: string, args: Record<string, unknown> = {}) {
+function play(c: Ctx, game: SaalGame, fn: string, args: Record<string, unknown> = {}) {
   const r = LOCAL_RULES[game]
   const me = r.actor(c)!
   return r.rpc[fn](c, me, { p_id: 'local', ...args })
 }
 
 /** Ein Zug eines dummen, aber regelkonformen Spielers */
-function autoMove(c: Ctx, game: GameKind) {
+function autoMove(c: Ctx, game: SaalGame) {
   const st = c.m.state; const me = LOCAL_RULES[game].actor(c)!
   if (game === 'ships') {
     if (st.phase === 'place') return play(c, game, 'ships_place', { p_ships: randomFleet(c, !!c.m.settings.touch) })
@@ -43,7 +43,7 @@ function autoMove(c: Ctx, game: GameKind) {
 }
 
 describe('Pass & Play: komplette Partien', () => {
-  const cases: [GameKind, string[], Record<string, unknown>][] = [
+  const cases: [SaalGame, string[], Record<string, unknown>][] = [
     ['ships', ['A', 'B'], {}], ['ships', ['A', 'B'], { salvo: true, touch: true }], ['ships', ['A', 'B'], { specials: true }],
     ['schocken', ['A', 'B', 'C'], {}], ['schocken', ['A', 'B'], { halves: 1 }],
     ['maumau', ['A', 'B', 'C'], {}], ['maumau', ['A', 'B'], { rounds: 'single' }],
