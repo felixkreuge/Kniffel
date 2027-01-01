@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react'
-import { errText } from '../lib/supabase'
+import { errText, supabase } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { Page, Toggle, TopBar, useToast } from '../components/ui'
 import { setSoundOn, soundOn, fx } from '../lib/fx'
@@ -22,6 +22,7 @@ export function ProfilePage() {
           <Cup id={profile!.cup} size={56} />
           <NameEdit />
         </div>
+        <PhraseEdit />
         <div className="glass rounded-2xl px-4 divide-y divide-white/10">
           <PushSettings />
           <Toggle on={sound} onChange={(v) => { setSoundOn(v); setSound(v); if (v) fx.score() }} label="Sound & Vibration" hint="Würfelklackern, Kniffel-Fanfare" />
@@ -49,6 +50,36 @@ export function ProfilePage() {
         <button onClick={signOut} data-testid="logout" className="h-12 rounded-2xl border border-white/20 font-bold">Ausloggen</button>
       </div>
     </Page>
+  )
+}
+
+/** Eigene Nachricht für den Chat im Spiel */
+function PhraseEdit() {
+  const { profile, patchLocal } = useAuth()
+  const toast = useToast()
+  const saved = profile!.phrase ?? ''
+  const [text, setText] = useState(saved)
+  const [busy, setBusy] = useState(false)
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    const { data, error } = await supabase.rpc('set_phrase', { p_text: text })
+    setBusy(false)
+    if (error) { toast(errText(error), 'error'); return }
+    const t = data as string | null
+    patchLocal({ phrase: t }); setText(t ?? '')
+    toast(t ? 'Nachricht gespeichert ✓' : 'Nachricht entfernt', 'good')
+  }
+  return (
+    <form onSubmit={save} className="glass rounded-2xl p-4">
+      <div className="font-bold">💬 Meine Chat-Nachricht</div>
+      <div className="text-xs text-muted mb-2">Steht im Spiel-Chat immer ganz vorne zum Antippen. Leer lassen = keine.</div>
+      <div className="flex gap-2">
+        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={80} autoComplete="off" placeholder="z. B. Heute zahlst du die Runde 🍺" aria-label="Meine Chat-Nachricht" data-testid="phrase-input"
+          className="flex-1 min-w-0 h-12 rounded-xl bg-white/10 px-3 font-semibold outline-none focus:ring-2 ring-cyan" />
+        <button disabled={busy || text.trim() === saved} data-testid="phrase-save" className="h-12 px-4 rounded-xl btn-primary font-black disabled:opacity-40">Speichern</button>
+      </div>
+    </form>
   )
 }
 

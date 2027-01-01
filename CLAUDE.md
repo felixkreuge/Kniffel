@@ -63,6 +63,8 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
 - Tempo auf dem Handy: kein `backdrop-filter`, keine Dauer-Animation im App-Hintergrund (Ausnahme: das Meer bei Schiffe versenken, ein Bild per `transform`), nur `transform`/`opacity` animieren
 - Partie abbrechen: `components/Quit.tsx` (✕ in Listen und im Spiel, immer mit Rückfrage), Server `forfeit_game` bzw. `match_cancel` (Migration 0030): allein gegen Bots ohne Einsatz = gelöscht, sonst Aufgeben.
   Eine Woche unberührt = `cleanup_stale` (0029) löscht stündlich alle offenen Partien samt Zetteln, Einsätze zurück
+- Eigene Chat-Nachricht: `profiles.phrase` über `set_phrase` (Migration 0035), im Profil einstellbar, steht in `PhraseRow` (`components/GameChat.tsx`) immer vorne
+- 5er-Kniffel passt ohne Scrollen auf eine Seite (`GameView`: Reihen teilen sich den Platz; `short:` = niedriger als 700 px, dann unten 3 Spalten), der 6er scrollt
 - Kumpels: `src/lib/friends.ts`, `components/Friends.tsx`, Tabelle `friendships` + `friend_add`/`friend_remove`/`friends_list`
 - Spiel starten: `src/pages/match/NewKniffel.tsx` (Kacheln, Spielauswahl, Kniffel-Fenster), `NewMatch.tsx` (Saal-Spiele)
 - Spielesaal: `src/pages/match/` (`types.ts` = Spiel-Registry `GAMES`, `NewMatch.tsx`, `MatchPage.tsx`, je Spiel eine Komponente),

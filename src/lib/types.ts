@@ -11,6 +11,8 @@ export interface Profile {
   background: string
   gear?: Record<string, string>
   last_daily: string | null
+  /** Eigene Chat-Nachricht, steht im Spiel vorne */
+  phrase?: string | null
   is_admin?: boolean
 }
 

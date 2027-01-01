@@ -2,9 +2,21 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { fx } from '../lib/fx'
+import { useAuth } from '../lib/auth'
 
 export const EMOJIS = ['🔥', '😂', '😤', '🍀', '👏', '💀', '🥶', '🐻']
 export const PHRASES = ['Na warte! 😤', 'Glück gehabt 🍀', 'Ha Ho He! 💙', 'GG 🤝', 'Mach hinne ⏳', 'Stark 🔥', 'Das war knapp 😅', 'Revanche? 🔁']
+
+/** Fertige Nachrichten zum Antippen, die eigene aus dem Profil steht immer vorne */
+export function PhraseRow({ onSend, phrases = PHRASES }: { onSend: (t: string) => void; phrases?: string[] }) {
+  const own = useAuth().profile?.phrase
+  return (
+    <div className="flex gap-1.5 overflow-x-auto no-scrollbar mt-2 -mx-4 px-4">
+      {own && <button type="button" onClick={() => onSend(own)} data-testid="own-phrase" className="shrink-0 max-w-[80%] truncate text-xs font-bold bg-gold/15 text-gold border border-gold/50 rounded-full px-3 py-2">{own}</button>}
+      {phrases.filter((p) => p !== own).map((p) => <button key={p} type="button" onClick={() => onSend(p)} className="shrink-0 text-xs font-bold bg-white/10 rounded-full px-3 py-2">{p}</button>)}
+    </div>
+  )
+}
 
 /** Flüchtiger Chat + Emojis über einen Realtime-Kanal (nichts wird gespeichert) */
 export function useFlashChat(ch: RealtimeChannel | null, myName: string) {
@@ -85,9 +97,7 @@ export function ChatPanel({ onSend, onEmoji }: { onSend: (t: string) => void; on
             className="flex-1 min-w-0 h-12 rounded-2xl glass px-4 font-semibold outline-none focus:ring-2 ring-cyan" />
           <button disabled={!msg.trim()} data-testid="chat-send" className="h-12 px-4 rounded-2xl btn-primary font-black disabled:opacity-40">Senden</button>
         </div>
-        <div className="flex gap-1.5 overflow-x-auto no-scrollbar mt-2 -mx-4 px-4">
-          {PHRASES.map((p) => <button key={p} type="button" onClick={() => onSend(p)} className="shrink-0 text-xs font-bold bg-white/10 rounded-full px-3 py-2">{p}</button>)}
-        </div>
+        <PhraseRow onSend={onSend} />
       </form>
       <div className="grid grid-cols-4 gap-2 mb-3">
         {EMOJIS.map((e) => <motion.button key={e} whileTap={{ scale: 0.85 }} onClick={() => onEmoji(e)} className="glass rounded-2xl h-14 text-3xl">{e}</motion.button>)}

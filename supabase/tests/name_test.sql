@@ -13,6 +13,14 @@ select t_assert((select display_name = 'Jörg der Große' and username = 'namea'
 select t_assert((select players->0->>'name' = 'Jörg der Große' and players->1->>'name' = 'NameB' from zettel where id = '00000000-0000-0000-0000-00000000aa01'), 'Zettel zieht mit');
 select t_expect_error($$select set_display_name('nameb')$$, 'schon vergeben');
 select t_expect_error($$select set_display_name('ab')$$, '3–20');
+-- Eigene Chat-Nachricht
+select t_assert(set_phrase('  Ich  mach   euch platt! 😎 ') = 'Ich mach euch platt! 😎', 'eigene Nachricht aufgeräumt');
+select t_assert((select phrase from profiles where id = auth.uid()) = 'Ich mach euch platt! 😎', 'eigene Nachricht');
+select t_assert((select count(*) from profiles where phrase is not null) = 1, 'nur bei mir');
+select t_expect_error($$select set_phrase(repeat('a', 81))$$, '80 Zeichen');
+select t_expect_error($$update profiles set phrase = 'x' where id = auth.uid()$$, 'permission denied');
+select t_assert(set_phrase('  ') is null, 'leer');
+select t_assert((select phrase from profiles where id = auth.uid()) is null, 'leer = weg');
 select t_expect_error($$select set_display_name('...')$$, '3–20');
 select t_expect_error($$select set_display_name('<b>hi</b>')$$, '3–20');
 select t_expect_error($$select set_display_name(null)$$, '3–20');

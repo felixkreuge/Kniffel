@@ -9,6 +9,7 @@ import { useAuth } from '../lib/auth'
 import { errText, rpcT, supabase } from '../lib/supabase'
 import type { Game, GamePlayer, Profile } from '../lib/types'
 import { GameView, PlayerView } from '../components/GameView'
+import { PhraseRow } from '../components/GameChat'
 import { Sheet, Spinner, TopBar, useToast } from '../components/ui'
 import { resolveDice } from '../lib/cosmetics'
 import { Category, kit, noDice, noHold, totals } from '../lib/scoring'
@@ -416,11 +417,7 @@ export function OnlineGame() {
                 className="flex-1 min-w-0 h-12 rounded-2xl glass px-4 font-semibold outline-none focus:ring-2 ring-cyan" />
               <button disabled={!msg.trim()} data-testid="chat-send" className="h-12 px-4 rounded-2xl btn-primary font-black disabled:opacity-40">Senden</button>
             </div>
-            <div className="flex gap-1.5 overflow-x-auto no-scrollbar mt-2 -mx-4 px-4">
-              {PHRASES.map((p) => (
-                <button key={p} type="button" onClick={() => sendChat(p)} className="shrink-0 text-xs font-bold bg-white/10 rounded-full px-3 py-2">{p}</button>
-              ))}
-            </div>
+            <PhraseRow onSend={sendChat} phrases={PHRASES} />
             <div className="text-[10px] text-muted mt-1.5">Nachrichten werden nicht gespeichert – sie ploppen nur kurz beim anderen auf.</div>
           </form>
         )}

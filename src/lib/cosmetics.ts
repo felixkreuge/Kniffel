@@ -24,7 +24,7 @@ export const DICE_PRESETS: Record<string, { name: string; style: DiceStyle }> = 
   galaxy: { name: 'Galaxie', style: { body: '#5b2bd6', body2: '#120638', pip: '#ffd76a', finish: 'glass', pipStyle: 'stars' } },
   chrome: { name: 'Chrom', style: { body: '#f2f5f9', body2: '#7d8794', pip: '#005ca9', finish: 'metal', pipStyle: 'numbers' } },
   diamond: { name: 'Diamant', style: { body: '#e8fbff', body2: '#7fd8ff', pip: '#b5179e', finish: 'glass', pipStyle: 'stars' } },
-  soelden: { name: 'Sölden', style: { body: '#ffffff', body2: '#cfe3f7', pip: '#d81f2a', finish: 'gloss', pipStyle: 'peaks' } },
+  soelden: { name: 'Sölden', style: { body: '#ffffff', body2: '#cfe3f7', pip: '#0b5a2b', finish: 'gloss', pipStyle: 'peaks' } },
   gletscher: { name: 'Gletscher', style: { body: '#dff4ff', body2: '#7cc4ee', pip: '#0a4f8a', finish: 'glass', pipStyle: 'peaks' } },
   mandarine: { name: 'Mandarine', style: { body: '#ffa033', body2: '#e85d04', pip: '#ffffff', finish: 'gloss', pipStyle: 'pips' } },
   flamingo: { name: 'Flamingo', style: { body: '#ff9ec7', body2: '#f0468a', pip: '#ffffff', finish: 'gloss', pipStyle: 'pips' } },

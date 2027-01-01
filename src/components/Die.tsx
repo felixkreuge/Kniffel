@@ -28,8 +28,10 @@ export function Face({ value, style, size }: { value: number; style: DiceStyle; 
         <div className="pips">
           {Array.from({ length: 9 }, (_, i) =>
             PIPS[value]?.includes(i) ? (
-              style.pipStyle === 'stars' || style.pipStyle === 'peaks' ? (
-                <span key={i} style={{ color: style.pip, fontSize: size * 0.2, placeSelf: 'center', lineHeight: 1 }}>{style.pipStyle === 'stars' ? '★' : '▲'}</span>
+              style.pipStyle === 'peaks' ? (
+                <Peak key={i} color={style.pip} size={size * 0.26} />
+              ) : style.pipStyle === 'stars' ? (
+                <span key={i} style={{ color: style.pip, fontSize: size * 0.2, placeSelf: 'center', lineHeight: 1 }}>★</span>
               ) : style.pipStyle === 'skulls' ? (
                 <Skull key={i} color={style.pip} size={size * 0.23} />
               ) : (
@@ -47,6 +49,11 @@ export function Face({ value, style, size }: { value: number; style: DiceStyle; 
       )}
     </div>
   )
+}
+
+/** Berg: füllt sein Feld fast ganz aus, damit man die Augen gut zählen kann */
+function Peak({ color, size }: { color: string; size: number }) {
+  return <svg viewBox="0 0 20 20" width={size} height={size} style={{ placeSelf: 'center' }} aria-hidden><path d="M10 2.500 18.500 16.500h-17Z" fill={color} stroke={color} strokeWidth="2" strokeLinejoin="round" /></svg>
 }
 
 function Skull({ color, size }: { color: string; size: number }) {
