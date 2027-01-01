@@ -9,7 +9,7 @@ import { Filter, Zettel, allDone, canExtra, enter, extra, inFilter, loadInput, n
 import type { ZettelStore } from '../../lib/zettelStore'
 import { Mate, loadMates } from '../../lib/friends'
 import { OnlineDot } from '../../components/Friends'
-import { InputSettings, SecretToggle } from '../../components/ZettelSettings'
+import { InputSettings, RoundSecret } from '../../components/ZettelSettings'
 import { useSecret } from '../../lib/secret'
 import { fx } from '../../lib/fx'
 import { useLongPress } from '../../lib/press'
@@ -54,7 +54,7 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
   const finished = allDone(z)
   const [result, setResult] = useState(finished)
   /** Punktestand bleibt geheim, bis alle fertig sind */
-  const secret = useSecret() && (!finished || !!flash) && z.players.length > 1
+  const secret = useSecret(z.rules) && (!finished || !!flash) && z.players.length > 1
   const t = totals(p.scores, p.bonus, z.rules)
   const accounts = z.players.filter((x) => !x.guest).length
 
@@ -154,7 +154,7 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
     return true
   }
   const again = async () => {
-    const n = newZettel(six, z.rules.extraBonus, z.players, z.name)
+    const n = newZettel(six, z.rules.extraBonus, z.players, z.name, !!z.rules.secret)
     if (!(await drop())) return
     store.add(n)
     nav(`/zettel/${n.id}`, { replace: true })
@@ -288,7 +288,8 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
       </Sheet>
 
       <Sheet open={menu} onClose={() => setMenu(false)} title="Zettel">
-        <div className="glass rounded-2xl px-3 mb-3"><SecretToggle /></div>
+        <div className="glass rounded-2xl px-3 mb-3"><RoundSecret rules={z.rules} boss={!z.shared || !z.owner || z.owner === me} by={z.players.find((x) => x.id === z.owner)?.name}
+          onSet={async (on) => { const e = await store.secret(z, on); if (e) toast(e, 'error'); return !e }} /></div>
         <div className="glass rounded-2xl p-3 mb-3"><InputSettings /></div>
         <Guests z={z} store={store} />
         <Invite z={z} store={store} />

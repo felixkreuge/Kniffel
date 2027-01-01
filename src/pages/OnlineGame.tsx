@@ -2,6 +2,8 @@ import { Portrait } from '../components/Avatar'
 import { QuitButton, QuitInfo, QuitSheet, quitGame } from '../components/Quit'
 import { liveOk, onLive } from '../lib/live'
 import { useSecret } from '../lib/secret'
+import { GameMenu } from '../components/GameMenu'
+import { RoundSecret } from '../components/ZettelSettings'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -24,7 +26,6 @@ const PHRASES = ['Na warte! 😤', 'Glück gehabt 🍀', 'Ha Ho He! 💙', 'GG �
 const ROLL_MS = 900
 
 export function OnlineGame() {
-  const secret = useSecret()
   const { id } = useParams<{ id: string }>()
   const { profile } = useAuth()
   const me = profile!.id
@@ -32,6 +33,7 @@ export function OnlineGame() {
   const toast = useToast()
 
   const [game, setGame] = useState<Game | null>(null)
+  const secret = useSecret(game?.rules)
   const [players, setPlayers] = useState<GamePlayer[]>([])
   const [err, setErr] = useState('')
   const [rolling, setRolling] = useState(false)
@@ -303,8 +305,13 @@ export function OnlineGame() {
     loadPlayers()
   }
 
+  const setRoundSecret = async (on: boolean) => {
+    const { data, error } = await rpcT<Game>('game_secret', { p_game: game!.id, p_on: on })
+    if (error) { toast(errText(error), 'error'); return false }
+    if (gameRef.current) apply({ ...gameRef.current, rules: data!.rules })
+    return true
+  }
   const forfeit = async () => {
-    setMenu(false)
     const { error } = await supabase.rpc('forfeit_game', { p_game: game!.id })
     if (error) toast(errText(error), 'error')
     else if (game!.status === 'waiting' || game!.mode === 'solo') nav('/')
@@ -356,9 +363,12 @@ export function OnlineGame() {
       right={
         <div className="flex gap-1.5">
           {game.status === 'playing' && !mine?.forfeited && <QuitButton onClick={() => setQuit(quitGame(game, players, me))} />}
-          <button type="button" aria-label="Menü" data-testid="menu" onClick={() => setMenu(true)} className="h-10 px-3 rounded-full glass font-black">
-            {game.mode === 'duel' ? '😎' : '⋯'}
-          </button>
+          <GameMenu six={game.rules.variant === 'six'}>{(close) => game.status === 'playing' && <>
+            {opp && <div className="glass rounded-2xl px-4"><RoundSecret rules={game.rules} boss={game.created_by === me} by={players.find((p) => p.user_id === game.created_by)?.profiles?.display_name} onSet={setRoundSecret} /></div>}
+            {!mine?.forfeited && <button type="button" onClick={() => { close(); forfeit() }} data-testid="forfeit" className="w-full h-12 rounded-2xl border border-loss/50 text-loss font-bold">
+              {game.mode === 'solo' ? 'Partie abbrechen' : 'Aufgeben 🏳️'}
+            </button>}
+          </>}</GameMenu>
         </div>
       }
     />
@@ -433,7 +443,7 @@ export function OnlineGame() {
       </div>
 
       <QuitSheet info={quit} onClose={() => setQuit(null)} onDone={quitDone} />
-      <Sheet open={menu} onClose={() => setMenu(false)} title={game.mode !== 'solo' ? 'Nachricht & Reaktion' : 'Menü'}>
+      <Sheet open={menu} onClose={() => setMenu(false)} title="Nachricht & Reaktion">
         {game.mode !== 'solo' && (
           <form onSubmit={(e) => { e.preventDefault(); sendChat(msg) }} className="mb-3">
             <div className="flex gap-2">
@@ -452,11 +462,6 @@ export function OnlineGame() {
               <motion.button key={e} whileTap={{ scale: 0.85 }} onClick={() => sendEmoji(e)} className="glass rounded-2xl h-16 text-3xl">{e}</motion.button>
             ))}
           </div>
-        )}
-        {game.status === 'playing' && (
-          <button onClick={forfeit} data-testid="forfeit" className="w-full h-12 rounded-2xl border border-loss/50 text-loss font-bold">
-            {game.mode === 'solo' ? 'Partie abbrechen' : 'Aufgeben 🏳️'}
-          </button>
         )}
       </Sheet>
 

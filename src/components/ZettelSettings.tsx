@@ -2,12 +2,31 @@ import { useState } from 'react'
 import { fx } from '../lib/fx'
 import { InputMode, InputPart, loadInput, saveInput } from '../lib/zettel'
 import { setSecret, useSecret } from '../lib/secret'
+import type { Rules } from '../lib/scoring'
 import { Toggle } from './ui'
 
 /** Punktestände verstecken, bis alle fertig sind (Zettel und normales Spiel) */
 export function SecretToggle() {
   const on = useSecret()
-  return <div data-testid="secret-toggle" data-on={on ? '1' : '0'}><Toggle on={on} onChange={(v) => { setSecret(v); fx.hold() }} label="Spannend bis zum Schluss" hint="Punktestand erst zeigen, wenn alle fertig sind" /></div>
+  return <div data-testid="secret-toggle" data-on={on ? '1' : '0'}><Toggle on={on} onChange={(v) => { setSecret(v); fx.hold() }} label="Spannend bis zum Schluss" hint="Punktestand erst zeigen, wenn alle fertig sind. In Runden, die du erstellst, gilt das für alle" /></div>
+}
+
+/** Dasselbe mitten in einer Runde: der Ersteller schaltet für alle, die anderen höchstens für sich */
+export function RoundSecret({ rules, boss, by, onSet }: { rules: Rules; boss: boolean; by?: string; onSet: (on: boolean) => Promise<boolean> | boolean }) {
+  const own = useSecret()
+  const [busy, setBusy] = useState(false)
+  if (!boss && rules.secret) return <div className="py-3" data-testid="secret-by-boss"><div className="font-semibold">🤫 Spannend bis zum Schluss</div><div className="text-xs text-muted">{by ?? 'Der Ersteller'} hat eingestellt: Punktestand erst, wenn alle fertig sind</div></div>
+  const on = boss ? !!rules.secret : own
+  const change = async (v: boolean) => {
+    fx.hold()
+    if (!boss) return setSecret(v)
+    if (busy) return
+    setBusy(true)
+    if (await onSet(v)) setSecret(v)
+    setBusy(false)
+  }
+  return <div data-testid="secret-toggle" data-on={on ? '1' : '0'}><Toggle on={on} onChange={change} label="Spannend bis zum Schluss"
+    hint={!boss ? 'Punktestand erst am Ende zeigen, nur bei dir' : own && !on ? 'Gerade nur bei dir versteckt. Einschalten = für alle in der Runde' : 'Punktestand erst am Ende zeigen, für alle in der Runde'} /></div>
 }
 
 /** Eingabe auf dem Zettel, oben und unten getrennt */

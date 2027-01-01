@@ -38,6 +38,8 @@ export interface Rules {
    *  2 = nur 30./31.12.2026, ohne = davor.
    *  Alte Partien laufen mit ihren Regeln weiter */
   v?: 2 | 3 | 4 | 5
+  /** Punktestand für alle in der Runde geheim, bis alle fertig sind. Stellt der Ersteller ein */
+  secret?: boolean
 }
 export type RuleKind = Pick<Rules, 'variant' | 'v'>
 export const DEFAULT_RULES: Rules = { extraBonus: true, joker: true, xb: 50 }

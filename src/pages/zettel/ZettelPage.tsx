@@ -50,7 +50,7 @@ export function ZettelList({ list, me, current, onPick, onNew }: { list: Zettel[
 
 export function ZettelCard({ z, me, on, onClick }: { z: Zettel; me: string; on?: boolean; onClick: () => void }) {
   const cats = kit(z.rules).cats.length
-  const secret = useSecret() && !allDone(z) && z.players.length > 1
+  const secret = useSecret(z.rules) && !allDone(z) && z.players.length > 1
   const filled = z.players.reduce((n, p) => n + Object.keys(p.scores).length, 0)
   const pct = Math.round((filled / (cats * z.players.length)) * 100)
   return (

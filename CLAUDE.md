@@ -54,6 +54,8 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
 - Feldarten auf dem Zettel: Reihenfolge und Farben in `pages/zettel/groups.ts` (Zettel + Tabelle). Streichen nur per Doppeltippen oder langem Drücken (`lib/press.ts`), immer mit Rückfrage
 - Einstellungen fürs Handy (`components/ZettelSettings.tsx`, im Profil und im Zettel-Menü, `localStorage`): Eingabe oben/unten getrennt (`loadInput(part)`),
   „Spannend bis zum Schluss“ (`lib/secret.ts`): Punktestände als `?`, bis alle fertig sind (Zettel, `GameView`, Startseite)
+  Für alle in der Runde: `rules.secret` (Migration 0046), stellt nur der Ersteller ein, beim Start oder mittendrin (`game_secret` / `zettel_secret`, Schalter `RoundSecret`); `useSecret(rules)` = eigene Einstellung oder die der Runde
+- ⋯ oben rechts im Kniffel = `components/GameMenu.tsx`: beim 6er Felder filtern Alle/Offen (`lib/gameFilter.ts`, auf dem Handy gemerkt), Punktestand verstecken, Aufgeben. Chat nur noch über 💬 unten
 - Push: Trigger auf `games`/`matches` → `push_notify` → pg_net → Edge Function `supabase/functions/push` (Migration 0019; Texte in `push_say`),
   Handy-Seite `src/lib/push.ts`, `components/PushSettings.tsx`, `public/sw.js`. Wer online ist (`seen_ping`), bekommt nichts; `push_tick` (pg_cron, jede Minute) holt nach.
   Die Edge Function wird **nicht** von GitHub Actions ausgerollt: `POST /v1/projects/{ref}/functions/deploy?slug=push` (Management-API, `verify_jwt: false`).

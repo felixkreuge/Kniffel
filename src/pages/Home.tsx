@@ -122,7 +122,7 @@ export function Home() {
             {g.mode === 'async' && opp
               ? (n > 2 ? `Du ${filled(g, me)}/${fields(g)} · ${g.game_players.filter((p) => p.user_id !== me && filled(g, p.user_id) === fields(g)).length}/${n - 1} Gegner fertig` : `Du ${filled(g, me)}/${fields(g)} · ${opp.profiles.display_name} ${filled(g, opp.user_id)}/${fields(g)} · Punkte verdeckt`)
               : n > 2 ? `Runde ${Math.min(g.round, fields(g))}/${fields(g)} · ${g.game_players.map((p) => p.profiles.display_name).join(', ')}`
-              : `Runde ${Math.min(g.round, fields(g))}/${fields(g)}${secret && opp ? ' · Punkte geheim' : ` · ${mine?.total ?? 0}${opp ? ` : ${opp.total}` : ''} Punkte`}`}
+              : `Runde ${Math.min(g.round, fields(g))}/${fields(g)}${(secret || g.rules?.secret) && opp ? ' · Punkte geheim' : ` · ${mine?.total ?? 0}${opp ? ` : ${opp.total}` : ''} Punkte`}`}
           </div>
         </div>
         <div className={`shrink-0 max-w-14 text-center leading-tight text-xs font-black ${turn ? 'text-cyan' : 'text-muted'}`}>{turn ? 'DU BIST DRAN' : g.status === 'waiting' ? '' : 'wartet'}</div>

@@ -1,6 +1,7 @@
 // Alle offenen Zettel auf diesem Handy (auch ohne Netz) + Abgleich der geteilten mit dem Server.
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { liveOk, onLive } from './live'
+import { withSecret } from './secret'
 import { errText, rpcT, supabase } from './supabase'
 import { ZRow, Zettel, mergeRow, payload, upgrade } from './zettel'
 
@@ -176,6 +177,16 @@ export function useZettel(me: string, note?: Note) {
     return null
   }, [])
 
-  return { list: mine, synced, change, add, drop, finish, invite, modernize }
+  /** Punktestand für alle auf dem Zettel verstecken (nur der Ersteller) */
+  const secret = useCallback(async (z: Zettel, on: boolean): Promise<Err> => {
+    if (!z.shared) { set({ ...z, rules: withSecret(z.rules, on) }); return null }
+    if (await flush(z.id)) return 'Kein Netz – gleich nochmal versuchen'
+    const { data, error } = await rpcT<ZRow>('zettel_secret', { p_id: z.id, p_on: on })
+    if (error) return error.network ? 'Kein Netz – gleich nochmal versuchen' : errText(error)
+    take(data!)
+    return null
+  }, [])
+
+  return { list: mine, synced, change, add, drop, finish, invite, modernize, secret }
 }
 export type ZettelStore = ReturnType<typeof useZettel>

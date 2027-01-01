@@ -1,5 +1,6 @@
 // Zettel: am Tisch würfeln, am Handy eintragen. Reine Logik – Speichern und Teilen macht zettelStore.ts.
 import { Category, FIXED3, Rules, Scores, extraBase, extraPts, isComplete, kit, newRules, pointsFor } from './scoring'
+import { withSecret } from './secret'
 
 export interface ZPlayer { id: string; name: string; guest: boolean; scores: Scores; bonus: number }
 /** Eine Änderung. Immer mit fertigen Werten, damit doppeltes Anwenden nichts kaputt macht (Server: zettel_ops) */
@@ -13,8 +14,8 @@ export interface Zettel {
   shared?: boolean; fresh?: boolean; owner?: string; rev?: number; pending?: Op[]
 }
 
-export const newZettel = (six: boolean, extraBonus: boolean, players: Pick<ZPlayer, 'id' | 'name' | 'guest'>[], name = ''): Zettel => ({
-  id: crypto.randomUUID(), rules: newRules(six, extraBonus), startedAt: new Date().toISOString(),
+export const newZettel = (six: boolean, extraBonus: boolean, players: Pick<ZPlayer, 'id' | 'name' | 'guest'>[], name = '', secret = false): Zettel => ({
+  id: crypto.randomUUID(), rules: withSecret(newRules(six, extraBonus), secret), startedAt: new Date().toISOString(),
   players: players.map(({ id, name, guest }) => ({ id, name, guest, scores: {}, bonus: 0 })), cur: 0, undo: [], name: name.trim() || undefined,
   ...(players.filter((p) => !p.guest).length > 1 ? { shared: true, fresh: true, pending: [] } : {}),
 })
@@ -92,7 +93,7 @@ export const rename = (z: Zettel, id: string, name: string): Zettel => { const o
 /** Zettel mit den Regeln vom 30./31.12.2026 (v2, v3) und vom 01.01.2027 (v4) auf die aktuellen umrechnen. Gestrichen bleibt gestrichen. Server: zettel_upgrade */
 export const outdated = (z: Zettel) => z.rules.variant === 'six' && [2, 3, 4].includes(z.rules.v ?? 0)
 export const upgrade = (z: Zettel): Zettel => (!outdated(z) ? z : {
-  ...z, rules: newRules(true, z.rules.extraBonus), undo: [],
+  ...z, rules: withSecret(newRules(true, z.rules.extraBonus), !!z.rules.secret), undo: [],
   players: z.players.map((p) => ({ ...p, scores: Object.fromEntries((Object.entries(p.scores) as [Category, number][]).map(([c, v]) => [c, v > 0 ? FIXED3[c] ?? v : 0])) })),
 })
 export const canExtra = (z: Zettel, at = z.cur) => {

@@ -8,6 +8,8 @@ import { Sheet, Toggle, useToast } from '../../components/ui'
 import { Rules, newRules } from '../../lib/scoring'
 import { ExtraToggle, loadRules, loadSixExtra, saveRules, saveSixExtra } from './rulesStore'
 import { Mate, findPlayers, loadMates } from '../../lib/friends'
+import { SecretToggle } from '../../components/ZettelSettings'
+import { useSecret, withSecret } from '../../lib/secret'
 import { OnlineDot } from '../../components/Friends'
 import type { ZettelStart } from '../zettel/Setup'
 import { GAMES, GameKind } from './types'
@@ -81,7 +83,8 @@ export function NewKniffelSheet({ kind, friend, onClose }: { kind: KniffelKind |
   const [found, setFound] = useState<Mate[]>([])
   const [recent, setRecent] = useState<Mate[]>([])
   const [busy, setBusy] = useState(false)
-  const rules = six ? newRules(true, sixExtra) : classic
+  const secret = useSecret()
+  const rules = withSecret(six ? newRules(true, sixExtra) : classic, secret && mode !== 'solo')
 
   useEffect(() => {
     if (!kind) return
@@ -145,6 +148,7 @@ export function NewKniffelSheet({ kind, friend, onClose }: { kind: KniffelKind |
           <div className="glass rounded-2xl px-4 divide-y divide-white/10">
             <ExtraToggle six={six} on={six ? sixExtra : classic.extraBonus} onChange={(v) => (six ? setSixExtra(v) : setClassic({ ...classic, extraBonus: v }))} />
             {!six && <Toggle on={classic.joker} onChange={(v) => setClassic({ ...classic, joker: v })} label="Joker-Regel" hint="Weiterer Kniffel zählt als Full House / Straße" />}
+            {mode !== 'solo' && <SecretToggle />}
           </div>
         )}
         {six && (

@@ -72,6 +72,7 @@ describe('Zettel', () => {
     expect(n.rules).toEqual(SIX_RULES)
     expect(n.players[0].scores).toEqual({ smallStraight: 30, largeStraight: 0, fullHouse: 25, kniffel: 75, threeKind: 17, villa: 45 })
     expect(upgrade(n)).toBe(n)
+    expect(upgrade({ ...z, rules: { ...z.rules, secret: true } }).rules.secret).toBe(true) // geheim bleibt geheim
     expect(upgrade({ ...n, rules: { ...SIX_RULES, v: 3 } })).toEqual({ ...n, undo: [] })
     expect(upgrade({ ...n, rules: { ...newRules(true, true), v: 4 } }).rules).toEqual(newRules(true, true)) // +75 bleibt an
   })

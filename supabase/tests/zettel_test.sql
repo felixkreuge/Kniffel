@@ -151,3 +151,27 @@ select zettel_create(t_z('z4'), '', '{"variant":"six","v":3}', jsonb_build_array
 select zettel_upgrade(t_z('z4'));
 select t_assert((select rules->>'v' = '5' and players->0->'scores' = '{"fullHouse":25,"chance":20}' from zettel where id = t_z('z4')), 'v3 umgerechnet: nur der Bonus ändert sich');
 reset role;
+
+-- „Spannend bis zum Schluss“ für alle: nur der Ersteller schaltet, bleibt bei Revanche und Umrechnen
+reset role;
+insert into auth.users(id, email, raw_user_meta_data) values ('00000000-0000-0000-0000-00000000ee01', 'g1@x', '{"username":"GehA"}'), ('00000000-0000-0000-0000-00000000ee02', 'g2@x', '{"username":"GehB"}');
+select t_assert(kniffel_rules('{"variant":"six","v":5,"secret":true}')->'secret' = 'true' and kniffel_rules('{"xb":50,"secret":true}')->'secret' = 'true'
+  and not kniffel_rules('{"secret":false}') ? 'secret' and not kniffel_rules('{"secret":"x"}') ? 'secret', 'secret bleibt in den Regeln');
+do $$ declare a uuid := '00000000-0000-0000-0000-00000000ee01'; b uuid := '00000000-0000-0000-0000-00000000ee02'; g uuid; z uuid := gen_random_uuid(); n int; begin
+  perform set_config('request.jwt.claim.sub', a::text, false);
+  g := create_group_game('async', '{"variant":"six","v":5,"secret":true}', array[b]);
+  perform t_assert((select rules->'secret' = 'true' from games where id = g), 'beim Anlegen für alle');
+  perform t_assert(not (game_secret(g, false)).rules ? 'secret', 'aus');
+  update games set last_move = '{"type":"async_done"}' where id = g; select count(*) into n from push_queue;
+  perform t_assert((game_secret(g, true)).rules = '{"variant":"six","v":5,"extraBonus":false,"joker":false,"secret":true}', 'an, Rest unverändert');
+  perform t_assert((select count(*) from push_queue) = n, 'keine zweite Meldung');
+  perform zettel_create(z, '', '{"variant":"six","v":4,"secret":true}', jsonb_build_array(jsonb_build_object('id', a, 'scores', '{}'::jsonb), jsonb_build_object('id', b, 'scores', '{}'::jsonb)), 0);
+  perform t_assert((zettel_upgrade(z)).rules->'secret' = 'true', 'Umrechnen behält es');
+  perform t_assert(not (zettel_secret(z, false)).rules ? 'secret' and (zettel_secret(z, true)).rules->'secret' = 'true', 'Zettel schalten');
+  perform set_config('request.jwt.claim.sub', b::text, false);
+  perform t_expect_error(format('select game_secret(%L, false)', g), 'erstellt hat');
+  perform t_expect_error(format('select zettel_secret(%L, false)', z), 'angelegt hat');
+  update games set status = 'finished' where id = g;
+  g := rematch(g); -- eigene Anweisung, sonst sieht die Abfrage die neue Partie nicht
+  perform t_assert((select rules->'secret' = 'true' from games where id = g), 'Revanche behält es');
+end $$;

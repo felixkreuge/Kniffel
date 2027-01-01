@@ -14,6 +14,9 @@ import { useSecret } from '../lib/secret'
 import { fx } from '../lib/fx'
 import { Group, groupsOf } from '../pages/zettel/groups'
 import { ZettelTable } from '../pages/zettel/parts'
+import { inFilter } from '../lib/zettel'
+import { useGameFilter } from '../lib/gameFilter'
+import { GameFilter } from './GameMenu'
 import { useShake } from '../lib/useShake'
 
 export interface PlayerView {
@@ -202,7 +205,7 @@ export function GameView(p: Props) {
   }
 
   /** Punktestand bleibt geheim, bis alle fertig sind */
-  const secret = useSecret() && !p.over && p.players.length > 1
+  const secret = useSecret(p.rules) && !p.over && p.players.length > 1
   const t = totals(viewed.scores, viewed.bonus, p.rules)
   const compact = p.players.length > 2
   const showDice = p.rollNo > 0
@@ -211,6 +214,11 @@ export function GameView(p: Props) {
   /** Verdeckte Mitspieler (unabhängiges Duell) kommen nicht in die Tabelle */
   const shown = p.players.filter((x) => !x.hidden)
   const felt = FELTS[useGear('felt')]
+  /** 6er: nur offene Felder zeigen (⋯ oben rechts) */
+  const gameFilter = useGameFilter()
+  const filter = six ? gameFilter : 'all'
+  const fits = (c: Category) => inFilter(filter, viewed.scores[c] !== undefined)
+  const lower = lowerGroups.flatMap((g) => g.cats.filter(fits).map((c) => ({ c, g })))
   const openCount = k.cats.length - Object.keys(viewed.scores).length
   const anyHeld = showDice && p.held.some(Boolean)
 
@@ -234,7 +242,7 @@ export function GameView(p: Props) {
         )}
         {/* Oberer Teil */}
         {/* 5er: Reihen teilen sich den Platz, damit alles ohne Scrollen zu sehen ist. 6er scrollt */}
-        <div className={`grid grid-cols-3 gap-1.5 ${six ? '' : 'auto-rows-fr grow-[2] basis-[6px] min-h-[66px] short:min-h-[62px] max-h-[118px]'}`}>{UPPER.map((c) => tile(c, upperGroup))}</div>
+        <div className={`grid grid-cols-3 gap-1.5 ${six ? '' : 'auto-rows-fr grow-[2] basis-[6px] min-h-[66px] short:min-h-[62px] max-h-[118px]'}`}>{UPPER.filter(fits).map((c) => tile(c, upperGroup))}</div>
         <div className={`sticky top-0 z-10 flex items-center gap-2 ${six ? '' : 'short:h-6 short:my-0.5'} my-1.5 px-2 h-8 shrink-0 rounded-lg bg-night text-sm font-bold text-muted`}>
           <span className="font-mono text-white">{t.upper}<span className="text-muted">/{k.threshold}</span></span>
           <div className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden">
@@ -246,8 +254,9 @@ export function GameView(p: Props) {
         </div>
         {/* Unterer Teil: je Feldart eine Farbe */}
         <div className={`grid grid-cols-2 gap-1.5 ${six ? '' : 'auto-rows-fr grow-[4] basis-[18px] min-h-[138px] max-h-[242px] short:grid-cols-3 short:grow-[3] short:basis-[12px] short:min-h-[96px]'}`}>
-          {lowerGroups.flatMap((g) => g.cats.map((c) => tile(c, g, !six && c === 'kniffel')))}
+          {lower.map(({ c, g }, i) => tile(c, g, six ? lower.length % 2 === 1 && i === lower.length - 1 : c === 'kniffel'))}
         </div>
+        {filter === 'open' && openCount === 0 && <div className="py-10 text-center text-muted font-semibold">Nichts mehr offen 🎉</div>}
       </div>
 
       {/* Würfel und Knopf bleiben immer unten im Blick */}
@@ -416,7 +425,8 @@ export function GameView(p: Props) {
       {/* Alle nebeneinander; das eigene Feld lässt sich hier auch auswählen */}
       <Sheet open={table} onClose={() => setTable(false)} title="Tabelle">
         <div className="h-[72dvh] -mx-2 flex flex-col">
-          <ZettelTable z={{ rules: p.rules, players: shown }} turn={shown.findIndex((x) => x.id === current.id)} filter="all" secret={secret} flash={null} pots={{ [current.id]: pots }}
+          {six && <div className="px-2 pb-2 shrink-0"><GameFilter prefix="gt" /></div>}
+          <ZettelTable z={{ rules: p.rules, players: shown }} turn={shown.findIndex((x) => x.id === current.id)} filter={filter} secret={secret} flash={null} pots={{ [current.id]: pots }}
             onPick={(id) => { setViewId(id); setTable(false) }}
             onTap={(c, id) => { if (id !== current.id || !canScore || current.scores[c] !== undefined) return; setViewId(null); setSel(c); fx.hold(); setTable(false) }} />
         </div>

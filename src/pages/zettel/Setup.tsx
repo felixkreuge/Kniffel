@@ -6,6 +6,8 @@ import { supabase } from '../../lib/supabase'
 import { Page, TopBar } from '../../components/ui'
 import { ZPlayer, Zettel, newZettel } from '../../lib/zettel'
 import { ExtraToggle, loadRules, loadSixExtra } from '../match/rulesStore'
+import { SecretToggle } from '../../components/ZettelSettings'
+import { useSecret } from '../../lib/secret'
 import { findPlayers, loadMates } from '../../lib/friends'
 
 type Seat = Pick<ZPlayer, 'id' | 'name' | 'guest'>
@@ -21,6 +23,7 @@ export function Setup({ onStart }: { onStart: (z: Zettel) => void }) {
   const [extra, setExtra] = useState({ classic: loadRules().extraBonus, six: loadSixExtra() })
   const extraBonus = six ? extra.six : extra.classic
   const [seats, setSeats] = useState<Seat[]>([{ id: me, name: profile!.display_name, guest: false }, ...(start.seats ?? []).map(({ id, name }) => ({ id, name, guest: false }))])
+  const secret = useSecret()
   const [name, setName] = useState('')
   const [guest, setGuest] = useState('')
   const [q, setQ] = useState('')
@@ -47,7 +50,7 @@ export function Setup({ onStart }: { onStart: (z: Zettel) => void }) {
   /** Getippter, aber noch nicht mit „+ Gast“ bestätigter Name zählt mit; leere Namen bekommen „Gast“ */
   const begin = () => {
     const all = guest.trim() && !full ? [...seats, newGuest()] : seats
-    onStart(newZettel(six, extraBonus, all.map((s, i) => ({ ...s, name: s.name.trim() || `Gast ${i}` })), name))
+    onStart(newZettel(six, extraBonus, all.map((s, i) => ({ ...s, name: s.name.trim() || `Gast ${i}` })), name, secret && all.length > 1))
   }
   const up = (i: number) => setSeats((s) => s.map((x, j) => (j === i - 1 ? s[i] : j === i ? s[i - 1] : x)))
   const options = (q.trim().length >= 2 ? found : recent).filter((f) => !seats.some((s) => s.id === f.id))
@@ -64,7 +67,7 @@ export function Setup({ onStart }: { onStart: (z: Zettel) => void }) {
             </button>
           ))}
         </div>
-        <div className="glass rounded-2xl px-4"><ExtraToggle six={six} on={extraBonus} onChange={(v) => setExtra(six ? { ...extra, six: v } : { ...extra, classic: v })} /></div>
+        <div className="glass rounded-2xl px-4 divide-y divide-white/10"><ExtraToggle six={six} on={extraBonus} onChange={(v) => setExtra(six ? { ...extra, six: v } : { ...extra, classic: v })} /><SecretToggle /></div>
 
         <div className="glass rounded-2xl p-3 flex flex-col gap-2">
           <div className="text-base font-bold">Wer spielt mit?</div>

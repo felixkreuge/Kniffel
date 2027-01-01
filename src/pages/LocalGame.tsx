@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useAuth } from '../lib/auth'
+import { GameMenu } from '../components/GameMenu'
+import { SecretToggle } from '../components/ZettelSettings'
 import { GameView, PlayerView } from '../components/GameView'
 import { TopBar } from '../components/ui'
 import { DICE_PRESETS, resolveDice } from '../lib/cosmetics'
@@ -155,7 +157,8 @@ export function LocalGame() {
         onToggleHold={(i) => { fx.hold(); setHeld(held.map((x, j) => (j === i ? !x : x))) }}
         onRoll={() => doRoll(held)}
         onScore={doScore}
-        top={<TopBar back="/" title={<span className="text-base">{mode === 'bot' ? 'Gegen Kalle (Bot)' : 'Pass & Play'}{six ? ' · 6er' : ''}</span>} />}
+        top={<TopBar back="/" title={<span className="text-base">{mode === 'bot' ? 'Gegen Kalle (Bot)' : 'Pass & Play'}{six ? ' · 6er' : ''}</span>}
+          right={<GameMenu six={six}>{() => <div className="glass rounded-2xl px-4"><SecretToggle /></div>}</GameMenu>} />}
         waitingText={current?.bot ? 'Kalle überlegt…' : '…'}
       />
       <AnimatePresence>
