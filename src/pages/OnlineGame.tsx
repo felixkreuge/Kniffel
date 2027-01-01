@@ -9,6 +9,7 @@ import { useAuth } from '../lib/auth'
 import { errText, rpcT, supabase } from '../lib/supabase'
 import type { Game, GamePlayer, Profile } from '../lib/types'
 import { GameView, PlayerView } from '../components/GameView'
+import { RewardCard } from '../components/Reward'
 import { PhraseRow } from '../components/GameChat'
 import { Sheet, Spinner, TopBar, useToast } from '../components/ui'
 import { resolveDice } from '../lib/cosmetics'
@@ -525,8 +526,8 @@ function GameOver({ game, players, me, onRematch, onHome }: { game: Game; player
   const title = game.status === 'aborted' ? 'Abgebrochen' : game.mode === 'solo' ? 'Training vorbei' : draw ? 'Unentschieden!' : won ? 'SIEG! 🏆'
     : players.length > 2 && !mine?.forfeited ? `Platz ${rank} von ${players.length}` : 'Verloren 😤'
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/92 grid place-items-center px-6">
-      <motion.div initial={{ scale: 0.8, y: 30 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', damping: 15 }} className="w-full max-w-sm glass rounded-[28px] p-6 text-center">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/92 grid place-items-center px-6 overflow-y-auto">
+      <motion.div initial={{ scale: 0.8, y: 30 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', damping: 15 }} className="w-full max-w-sm glass rounded-[28px] p-6 my-6 text-center">
         <div className={`text-4xl font-black italic ${won ? 'text-gold' : ''}`} data-testid="result-title">{title}</div>
         {game.last_move?.type === 'forfeit' && <div className="text-sm text-muted mt-1">{game.last_move.by === me ? 'Du hast aufgegeben' : 'Gegner hat aufgegeben'}</div>}
         <div className="flex flex-col gap-2 mt-5">
@@ -542,13 +543,7 @@ function GameOver({ game, players, me, onRematch, onHome }: { game: Game; player
             )
           })}
         </div>
-        {mine?.reward && (
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} className="mt-4 rounded-2xl bg-white/5 p-3 flex justify-center gap-6" data-testid="reward">
-            <div><div className="text-2xl font-black text-gold">+{fmt(mine.reward.coins)}</div><div className="text-[11px] text-muted font-bold">COINS</div></div>
-            <div><div className="text-2xl font-black text-cyan">+{fmt(mine.reward.xp)}</div><div className="text-[11px] text-muted font-bold">XP</div></div>
-            {mine.reward.levelUp ? <div><div className="text-2xl font-black text-win">Lvl {mine.reward.levelUp}</div><div className="text-[11px] text-muted font-bold">+{mine.reward.levelBonus} BONUS</div></div> : null}
-          </motion.div>
-        )}
+        {mine?.reward && <RewardCard r={mine.reward} />}
         {mine?.reward?.note && <div className="text-xs text-muted mt-2">Keine Coins: {mine.reward.note}</div>}
         <div className="flex flex-col gap-2 mt-6">
           {game.status === 'finished' && (

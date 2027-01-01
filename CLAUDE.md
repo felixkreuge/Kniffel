@@ -65,6 +65,8 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
   Eine Woche unberührt = `cleanup_stale` (0029) löscht stündlich alle offenen Partien samt Zetteln, Einsätze zurück
 - Eigene Chat-Nachricht: `profiles.phrase` über `set_phrase` (Migration 0035), im Profil einstellbar, steht in `PhraseRow` (`components/GameChat.tsx`) immer vorne
 - 5er-Kniffel passt ohne Scrollen auf eine Seite (`GameView`: Reihen teilen sich den Platz; `short:` = niedriger als 700 px, dann unten 3 Spalten), der 6er scrollt
+- Coins fürs Kniffeln: `kniffel_reward` (Migration 0036), Beträge in `coin_rules()` = `src/lib/rewards.json` (run.sh vergleicht), Einzelposten in `reward.parts`, Anzeige `components/Reward.tsx`
+- Jackpot (0036): Start 1.000, Chance Einsatz/300.000, gefüllt vom Trigger `jackpot_feed` auf `coin_log` mit den Verlusten; pro Person und Tag wird vorheriges Plus gegengerechnet (`casino_day`), sonst entstünden Coins aus dem Nichts. Testaccounts zählen nicht
 - Kumpels: `src/lib/friends.ts`, `components/Friends.tsx`, Tabelle `friendships` + `friend_add`/`friend_remove`/`friends_list`
 - Spiel starten: `src/pages/match/NewKniffel.tsx` (Kacheln, Spielauswahl, Kniffel-Fenster), `NewMatch.tsx` (Saal-Spiele)
 - Spielesaal: `src/pages/match/` (`types.ts` = Spiel-Registry `GAMES`, `NewMatch.tsx`, `MatchPage.tsx`, je Spiel eine Komponente),

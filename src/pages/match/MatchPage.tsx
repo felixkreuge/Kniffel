@@ -6,6 +6,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import { useAuth } from '../../lib/auth'
 import { errText, supabase } from '../../lib/supabase'
 import { Sheet, Spinner, TopBar, useToast } from '../../components/ui'
+import { RewardCard } from '../../components/Reward'
 import { ChatPanel, useFlashChat } from '../../components/GameChat'
 import { CoinIcon } from '../../components/Coins'
 import { liveOk, onLive, soon } from '../../lib/live'
@@ -298,8 +299,8 @@ function Result({ m, players, me, onRematch, onHome }: { m: Match; players: Matc
   const mine = players.find((p) => p.user_id === me)
   const sorted = [...players].sort((a, b) => Number(!!m.winners?.includes(b.user_id)) - Number(!!m.winners?.includes(a.user_id)) || b.score - a.score)
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/92 grid place-items-center px-6">
-      <motion.div initial={{ scale: 0.8, y: 30 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', damping: 15 }} className="w-full max-w-sm glass rounded-[28px] p-6 text-center">
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/92 grid place-items-center px-6 overflow-y-auto">
+      <motion.div initial={{ scale: 0.8, y: 30 }} animate={{ scale: 1, y: 0 }} transition={{ type: 'spring', damping: 15 }} className="w-full max-w-sm glass rounded-[28px] p-6 my-6 text-center">
         <div className={`text-4xl font-black italic ${won ? 'text-gold' : ''}`} data-testid="result-title">
           {m.status === 'aborted' ? 'Abgebrochen' : won ? 'SIEG! 🏆' : m.winners?.length ? 'Verloren 😤' : 'Unentschieden'}
         </div>
@@ -313,12 +314,7 @@ function Result({ m, players, me, onRematch, onHome }: { m: Match; players: Matc
             </div>
           ))}
         </div>
-        {mine?.reward && (
-          <div className="mt-4 rounded-2xl bg-white/5 p-3 flex justify-center gap-6" data-testid="reward">
-            <div><div className="text-2xl font-black text-gold">+{fmt(mine.reward.coins + (mine.reward.pot ?? 0))}</div><div className="text-[11px] text-muted font-bold">COINS{mine.reward.pot ? ' (inkl. Pott)' : ''}</div></div>
-            <div><div className="text-2xl font-black text-cyan">+{fmt(mine.reward.xp)}</div><div className="text-[11px] text-muted font-bold">XP</div></div>
-          </div>
-        )}
+        {mine?.reward && <RewardCard r={mine.reward} parts={[{ k: m.winners?.includes(me) ? 'win' : 'play', n: mine.reward.coins }]} />}
         {mine?.reward?.note && <div className="text-xs text-muted mt-2">Keine Siegprämie: {mine.reward.note}</div>}
         <div className="flex flex-col gap-2 mt-6">
           {m.status === 'finished' && <motion.button whileTap={{ scale: 0.97 }} onClick={onRematch} data-testid="rematch" className="h-14 rounded-2xl btn-primary font-black text-lg">{m.rematch_id ? 'Zur Revanche ➜' : 'Revanche 🔁'}</motion.button>}

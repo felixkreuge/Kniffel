@@ -32,7 +32,7 @@ test('Unabhängiges Duell: jeder spielt für sich, Auflösung am Ende', async ({
   // Auflösung bei beiden
   await expect(B.page.getByTestId('result-title')).toBeVisible()
   await expect(A.page.getByTestId('result-title')).toBeVisible({ timeout: 20_000 })
-  await expect(B.page.getByTestId('reward')).toContainText('COINS')
+  await expect(B.page.getByTestId('reward')).toContainText('Mitgespielt')
   await expect(B.page.getByText(String(totalA)).first()).toBeVisible()
   expect([...A.errors, ...B.errors]).toEqual([])
 })

@@ -31,7 +31,7 @@ export interface MatchPlayer {
   seat: number
   score: number
   public: Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
-  reward: { coins: number; xp: number; levelUp?: number | null; note?: string; pot?: number } | null
+  reward: { coins: number; xp: number; levelUp?: number | null; levelBonus?: number; note?: string; pot?: number } | null
   forfeited: boolean
   is_bot?: boolean
   profiles?: Profile

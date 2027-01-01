@@ -50,7 +50,7 @@ export interface GamePlayer {
   held?: boolean[]
   roll_no?: number
   forfeited?: boolean
-  reward?: { coins: number; xp: number; levelUp?: number | null; levelBonus?: number; note?: string } | null
+  reward?: { coins: number; xp: number; levelUp?: number | null; levelBonus?: number; note?: string; parts?: { k: string; n: number; x?: number }[] } | null
   profiles?: Profile
 }
 

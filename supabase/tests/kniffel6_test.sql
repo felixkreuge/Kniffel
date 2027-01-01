@@ -52,7 +52,7 @@ select t_expect_error($$select async_roll((select v::uuid from t_ctx where k = '
 select t_as(:B);
 select forfeit_game((select v::uuid from t_ctx where k = 'as'));
 select t_assert((select winner = :A from games where id = (select v::uuid from t_ctx where k = 'as')), 'async: Aufgeben = Sieg für A');
-select t_assert((select (reward->>'xp')::int = 80 from game_players where game_id = (select v::uuid from t_ctx where k = 'as') and user_id = :A), 'nach halbem Spiel gibt es Belohnung');
+select t_assert((select (reward->>'xp')::int = 160 and reward->'parts'->0->>'k' = 'forfeit' from game_players where game_id = (select v::uuid from t_ctx where k = 'as') and user_id = :A), 'nach halbem Spiel gibt es Belohnung');
 select t_as(:A);
 select t_assert((player_stats()->'six'->>'games')::int = 2, '6er extra gezählt');
 select t_assert(player_stats()->>'games' = (select v from t_ctx where k = 'six0'), 'klassische Statistik unberührt');

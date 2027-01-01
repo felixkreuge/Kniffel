@@ -2,7 +2,7 @@ import { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Page, TopBar } from '../../components/ui'
-import { CoinPill } from '../../components/Coins'
+import { CoinInfoPill } from '../../components/Reward'
 import { useAuth } from '../../lib/auth'
 import { DailyWheelCard } from './DailyWheel'
 import { JackpotBar } from './Jackpot'
@@ -50,7 +50,7 @@ export function Casino() {
   let n = 0
   return (
     <Page>
-      <TopBar title="Casino" right={<CoinPill value={profile!.coins} />} />
+      <TopBar title="Casino" right={<CoinInfoPill value={profile!.coins} />} />
       <div className="px-4 flex flex-col gap-3">
         <JackpotBar />
         <DailyWheelCard />

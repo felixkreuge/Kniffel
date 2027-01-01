@@ -38,7 +38,7 @@ test('Zwei Handys spielen ein komplettes Live-Duell per Link', async ({ browser 
   const tB = await B.page.getByTestId('result-title').textContent()
   expect([tA, tB].sort().join('|')).toMatch(/SIEG.*\|Verloren|Unentschieden!\|Unentschieden!/)
   // Belohnung: beide bekommen Coins + XP, Level steigt
-  await expect(A.page.getByTestId('reward')).toContainText('COINS')
+  await expect(A.page.getByTestId('reward')).toContainText('Mitgespielt')
   await expect(B.page.getByTestId('reward')).toContainText('XP')
 
   // Statistik zeigt das Spiel

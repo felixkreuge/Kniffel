@@ -81,6 +81,10 @@ $P -f supabase/tests/testaccounts_test.sql >/dev/null
 echo "✓ Testaccounts-Reset bestanden"
 $P -f supabase/tests/name_test.sql >/dev/null
 echo "✓ Name ändern und Aufräumen bestanden"
+$P -f supabase/tests/coins_test.sql >/dev/null
+node -e 'console.log("do $t$ begin if coin_rules() <> $q$" + JSON.stringify(require("./src/lib/rewards.json")) + "$q$::jsonb then raise exception $e$rewards.json passt nicht zu coin_rules()$e$; end if; end $t$;")' > "$WORK/rewards.sql"
+$P -f "$WORK/rewards.sql"
+echo "✓ Jackpot und Coins bestanden"
 $P -f supabase/tests/live_test.sql >/dev/null
 echo "✓ Live-Kanal bestanden"
 $P -f supabase/tests/match_test.sql >/dev/null

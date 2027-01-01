@@ -32,7 +32,7 @@ export function JackpotBar() {
         <div className="flex-1">
           <div className="text-[11px] font-black tracking-[.25em] text-gold">JACKPOT-TOPF</div>
           <div className="flex items-center gap-1.5 text-3xl text-white"><CoinIcon size={26} />{pot !== null ? <CoinCount value={pot} /> : '…'}</div>
-          <div className="text-[10px] text-white/70">Jeder Einsatz füllt den Topf – jeder Dreh kann ihn knacken{last ? ` · zuletzt: ${last.name} (${last.amount.toLocaleString('de-DE')})` : ''}</div>
+          <div className="text-[10px] text-white/70">Eure Verluste füllen den Topf – jeder Einsatz kann ihn knacken{last ? ` · zuletzt: ${last.name} (${last.amount.toLocaleString('de-DE')})` : ''}</div>
         </div>
       </div>
     </div>

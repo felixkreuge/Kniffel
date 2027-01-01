@@ -1,0 +1,4 @@
+{
+  "classic": { "play": 25, "win": 50, "more": 20, "draw": 20, "upper": 15, "full": 25, "kniffel": 30, "kniffel5": 0, "forfeit": 40, "xpPlay": 50, "xpWin": 150 },
+  "six": { "play": 50, "win": 100, "more": 40, "draw": 40, "upper": 30, "full": 50, "kniffel": 75, "kniffel5": 25, "forfeit": 80, "xpPlay": 100, "xpWin": 300 }
+}

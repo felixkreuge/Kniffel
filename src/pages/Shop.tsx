@@ -7,7 +7,8 @@ import { useAuth } from '../lib/auth'
 import { Page, Sheet, TopBar, useToast } from '../components/ui'
 import { Cup } from '../components/Cup'
 import { Die } from '../components/Die'
-import { CoinIcon, CoinPill } from '../components/Coins'
+import { CoinIcon } from '../components/Coins'
+import { CoinInfoPill } from '../components/Reward'
 import { CARD_BACKS, PTABLES, DECKEL, DICE_PRESETS, FELTS, DiceFinish, DiceStyle, GEAR_SLOTS, PipStyle, TILES, gearOf, resolveDice, type GearSlot } from '../lib/cosmetics'
 import { errText, supabase } from '../lib/supabase'
 import { fx } from '../lib/fx'
@@ -171,7 +172,7 @@ export function Shop() {
 
   return (
     <Page>
-      <TopBar title="Shop" right={<CoinPill value={profile!.coins} />} />
+      <TopBar title="Shop" right={<CoinInfoPill value={profile!.coins} />} />
       <div className="px-4">
         <div className="glass rounded-3xl p-1 flex mb-4">
           {([['cup', 'Becher'], ['dice', 'Würfel'], ['bg', 'Look'], ['saal', 'Spiele'], ['soelden', '🏔️']] as const).map(([k, l]) => (

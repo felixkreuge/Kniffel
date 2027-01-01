@@ -78,7 +78,7 @@ test('Schiffe versenken: komplettes Live-Spiel mit Einsatz', async ({ browser })
   const tA = await A.page.getByTestId('result-title').textContent()
   const tB = await B.page.getByTestId('result-title').textContent()
   expect([tA, tB].sort().join('|')).toMatch(/SIEG.*\|Verloren/)
-  await expect((tA?.includes('SIEG') ? A : B).page.getByTestId('reward')).toContainText('inkl. Pott')
+  await expect((tA?.includes('SIEG') ? A : B).page.getByTestId('reward')).toContainText('Pott')
 
   // Pott korrekt: Gewinner +100 netto (+Siegprämie), Verlierer −100 (+Trostpreis)
   await A.page.goto('/#/'); await B.page.goto('/#/')
