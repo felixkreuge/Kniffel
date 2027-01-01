@@ -10,6 +10,7 @@ import { Mate, findPlayers, loadMates } from '../../lib/friends'
 import { OnlineDot } from '../../components/Friends'
 import { loadPick, savePick } from '../../lib/slfCats'
 import { SlfCats } from './SlfCats'
+import { CHAT_MAX, type FromChat } from './NewKniffel'
 import { GAMES, PlayMode, SaalGame } from './types'
 
 type Settings = Record<string, unknown>
@@ -26,7 +27,7 @@ const saveExtras = (on: boolean) => { try { localStorage.setItem(EXTRAS_KEY, on 
 const defaultsOf = (g: SaalGame): Settings => ({ ...DEFAULTS[g], ...(g === 'ships' ? { specials: loadExtras() } : {}), ...(g === 'slf' ? { cats: loadPick() ?? DEFAULTS.slf.cats } : {}), __game: g })
 const STAKES = [0, 50, 100, 250, 500, 1000]
 
-export function NewMatchSheet({ game, friend, onClose }: { game: SaalGame | null; friend?: Mate; onClose: () => void }) {
+export function NewMatchSheet({ game, friend, chat, onClose }: { game: SaalGame | null; friend?: Mate; chat?: FromChat; onClose: () => void }) {
   const { profile } = useAuth()
   const nav = useNavigate()
   const toast = useToast()
@@ -45,9 +46,9 @@ export function NewMatchSheet({ game, friend, onClose }: { game: SaalGame | null
 
   useEffect(() => {
     if (!game) return
-    setSettings(defaultsOf(game)); setBots(1); setNames([profile?.display_name ?? 'Spieler 1', 'Spieler 2']); setMode((md) => (GAMES[game].modes[md] && !(friend && (md === 'bot' || md === 'local')) ? md : 'live')); setPicked(friend ? [friend] : []); setQ(''); setMax(Math.min(GAMES[game].max, game === 'ships' ? 2 : 4))
-    loadMates().then(setRecent)
-  }, [game, friend])
+    setSettings(defaultsOf(game)); setBots(1); setNames([profile?.display_name ?? 'Spieler 1', 'Spieler 2']); setMode((md) => (GAMES[game].modes[md] && !((friend || chat) && (md === 'bot' || md === 'local')) ? md : 'live')); setPicked(friend ? [friend] : []); setQ(''); setMax(chat ? CHAT_MAX(chat.n, game === 'ships' ? 2 : GAMES[game].max) : Math.min(GAMES[game].max, game === 'ships' ? 2 : 4))
+    if (!chat) loadMates().then(setRecent)
+  }, [game, friend]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (q.trim().length < 2) { setFound([]); return }
     const t = setTimeout(async () => {
@@ -63,7 +64,7 @@ export function NewMatchSheet({ game, friend, onClose }: { game: SaalGame | null
   const sea = game === 'ships' && !!settings.multi
   const maxP = game === 'ships' && !sea ? 2 : info.max, minP = sea ? 3 : info.min
   const setSea = (on: boolean) => {
-    setSettings((s) => ({ ...s, multi: on })); setMax(on ? 4 : 2); setBots(on ? 3 : 1); setPicked((ps) => (on ? ps : ps.slice(0, 1)))
+    setSettings((s) => ({ ...s, multi: on })); setMax(on ? (chat ? CHAT_MAX(chat.n, 6, 3) : 4) : 2); setBots(on ? 3 : 1); setPicked((ps) => (on ? ps : ps.slice(0, 1)))
     if (on && mode === 'local') setMode('live')
   }
   const set = (k: string, v: unknown) => setSettings((s) => ({ ...s, [k]: v }))
@@ -80,6 +81,7 @@ export function NewMatchSheet({ game, friend, onClose }: { game: SaalGame | null
     })
     setBusy(false)
     if (error) { toast(errText(error), 'error'); return }
+    if (chat) { chat.done(data as string); return }
     onClose()
     nav(`/match/${data}`)
   }
@@ -117,7 +119,7 @@ export function NewMatchSheet({ game, friend, onClose }: { game: SaalGame | null
         )}
         {/* Modus */}
         <div className="grid grid-cols-2 gap-2">
-          {MODES.filter(([k]) => (!friend || k === 'live' || k === 'async') && !(sea && k === 'local')).map(([k, t, d]) => (
+          {MODES.filter(([k]) => ((!friend && !chat) || k === 'live' || k === 'async') && !(sea && k === 'local')).map(([k, t, d]) => (
             <button key={k} type="button" onClick={() => setMode(k)} data-testid={`saal-mode-${k}`} disabled={!info.modes[k]}
               className={`rounded-2xl p-3 text-left border-2 disabled:opacity-30 ${mode === k ? 'border-cyan bg-cyan/10' : 'border-white/10 bg-white/5'}`}>
               <div className="font-black">{t}</div><div className="text-[11px] text-muted">{sea && k === 'async' ? 'Runde um Runde, wann ihr wollt' : d}</div>
@@ -217,7 +219,7 @@ export function NewMatchSheet({ game, friend, onClose }: { game: SaalGame | null
         </div>
 
         {/* Kumpels direkt */}
-        <div className="glass rounded-2xl p-3 flex flex-col gap-2">
+        {!chat && <div className="glass rounded-2xl p-3 flex flex-col gap-2">
           <div className="text-sm font-bold">Kumpels direkt einladen {maxP > 2 ? `(${sea ? '2 ' : ''}bis ${maxP - 1})` : ''}</div>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name suchen…" data-testid="match-search" autoCapitalize="none"
             className="h-11 rounded-xl bg-white/10 px-3 font-semibold outline-none focus:ring-2 ring-cyan" />
@@ -234,11 +236,11 @@ export function NewMatchSheet({ game, friend, onClose }: { game: SaalGame | null
             className="h-12 rounded-xl btn-primary font-black disabled:opacity-40">
             {picked.length === 0 ? 'Kumpels auswählen' : picked.length < minP - 1 ? `Noch ${minP - 1 - picked.length} für die Seeschlacht` : `Los mit ${picked.map((p) => p.name).join(', ')}`}
           </motion.button>
-        </div>
+        </div>}
 
         {/* oder per Link */}
         {!friend && <div className="glass rounded-2xl p-3 flex flex-col gap-2">
-          <div className="text-sm font-bold">… oder per Link einladen</div>
+          <div className="text-sm font-bold">{!chat ? '… oder per Link einladen' : maxP > 2 ? 'Wie viele können mitspielen?' : 'Der Erste, der mitmacht, spielt gegen dich'}</div>
           {maxP > 2 && (
             <div className="flex gap-1.5">
               {Array.from({ length: maxP - minP + 1 }, (_, i) => i + minP).map((n) => (
@@ -247,7 +249,7 @@ export function NewMatchSheet({ game, friend, onClose }: { game: SaalGame | null
             </div>
           )}
           <motion.button whileTap={{ scale: 0.97 }} disabled={busy} onClick={() => create(false)} data-testid="match-code"
-            className="h-12 rounded-xl btn-white font-black">Link erstellen</motion.button>
+            className="h-12 rounded-xl btn-white font-black">{chat ? 'In den Chat stellen' : 'Link erstellen'}</motion.button>
         </div>}
         </>}
       </div>

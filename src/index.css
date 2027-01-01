@@ -38,7 +38,7 @@ body {
   user-select: none;
   -webkit-user-select: none;
 }
-input { user-select: text; -webkit-user-select: text; }
+input, textarea { user-select: text; -webkit-user-select: text; }
 
 /* Hertha-Hintergrund: Nachtblau, Lichtkegel, blau-weiße Diagonalstreifen */
 .app-bg {

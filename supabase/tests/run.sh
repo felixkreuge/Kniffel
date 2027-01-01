@@ -91,6 +91,8 @@ $P -f "$WORK/penalty.sql"
 echo "✓ Elfmeterschießen bestanden"
 $P -f supabase/tests/live_test.sql >/dev/null
 echo "✓ Live-Kanal bestanden"
+$P -f supabase/tests/chat_test.sql >/dev/null
+echo "✓ Gruppenchat bestanden"
 $P -f supabase/tests/match_test.sql >/dev/null
 echo "✓ Spielesaal-Tests bestanden"
 $P -f supabase/tests/ships_test.sql >/dev/null

@@ -58,6 +58,11 @@ export function GamePicker({ friend, disabled, onPick, onClose }: { friend: Mate
   )
 }
 
+/** Spiel aus einem Gruppenchat: n = Leute im Chat, done bekommt das angelegte Spiel und stellt die Karte rein */
+export interface FromChat { n: number; done: (id: string) => void }
+const CHAT_MAX = (n: number, max: number, min = 2) => Math.max(min, Math.min(max, n))
+export { CHAT_MAX }
+
 type KMode = 'duel' | 'async' | 'solo' | 'bot' | 'pass' | 'paper'
 const MODES: { k: KMode; t: string; d: string }[] = [
   { k: 'duel', t: '🔴 Live', d: 'Zug um Zug, ihr seht jeden Wurf' },
@@ -68,7 +73,7 @@ const MODES: { k: KMode; t: string; d: string }[] = [
   { k: 'paper', t: '📝 Zettel', d: 'Echte Würfel, Punkte in der App' },
 ]
 
-export function NewKniffelSheet({ kind, friend, onClose }: { kind: KniffelKind | null; friend?: Mate; onClose: () => void }) {
+export function NewKniffelSheet({ kind, friend, chat, onClose }: { kind: KniffelKind | null; friend?: Mate; chat?: FromChat; onClose: () => void }) {
   const { profile } = useAuth()
   const me = profile!.id
   const nav = useNavigate()
@@ -90,8 +95,8 @@ export function NewKniffelSheet({ kind, friend, onClose }: { kind: KniffelKind |
     if (!kind) return
     setPicked(friend ? [friend] : []); setQ('')
     try { setMode(localStorage.getItem('kniffel-duelmode') === 'async' ? 'async' : 'duel') } catch { setMode('duel') }
-    loadMates().then(setRecent)
-  }, [kind, friend])
+    if (chat) setMax(CHAT_MAX(chat.n, 6)); else loadMates().then(setRecent)
+  }, [kind, friend]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => saveRules(classic), [classic])
   useEffect(() => saveSixExtra(sixExtra), [sixExtra])
   useEffect(() => {
@@ -114,6 +119,7 @@ export function NewKniffelSheet({ kind, friend, onClose }: { kind: KniffelKind |
     const { data, error } = await supabase.rpc(fn, args)
     setBusy(false)
     if (error) { toast(errText(error), 'error'); return }
+    if (chat) { chat.done(data as string); return }
     onClose()
     nav(`/game/${data}`)
   }
@@ -126,7 +132,7 @@ export function NewKniffelSheet({ kind, friend, onClose }: { kind: KniffelKind |
     nav(`/local/${mode}${six ? '?v=six' : ''}`)
   }
 
-  const modes = MODES.filter((m) => (m.k === 'duel' || m.k === 'async' || !friend || m.k === 'paper'))
+  const modes = MODES.filter((m) => (m.k === 'duel' || m.k === 'async' || (!chat && (!friend || m.k === 'paper'))))
   const together = mode === 'duel' || mode === 'async'
   const list: Mate[] = q.trim().length >= 2 ? found : recent
   const title = kind ? `${KNIFFEL[kind].icon} ${KNIFFEL[kind].name}` : ''
@@ -172,7 +178,7 @@ export function NewKniffelSheet({ kind, friend, onClose }: { kind: KniffelKind |
           </motion.button>
         )}
 
-        {together && (
+        {together && !chat && (
           <div className="glass rounded-2xl p-3 flex flex-col gap-2">
             <div className="text-sm font-bold">Kumpels direkt einladen (bis 5)</div>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name suchen…" data-testid="search-user" autoCapitalize="none"
@@ -202,16 +208,16 @@ export function NewKniffelSheet({ kind, friend, onClose }: { kind: KniffelKind |
 
         {together && !friend && (
           <div className="glass rounded-2xl p-3 flex flex-col gap-2">
-            <div className="text-sm font-bold">… oder per Link einladen</div>
+            <div className="text-sm font-bold">{chat ? 'Wie viele können mitspielen?' : '… oder per Link einladen'}</div>
             <div className="flex gap-1.5">
               {[2, 3, 4, 5, 6].map((n) => (
                 <button key={n} type="button" onClick={() => setMax(n)} data-testid={`players-${n}`}
                   className={`flex-1 h-12 rounded-xl font-black ${max === n ? 'bg-gold text-night' : 'bg-white/10'}`}>{n}</button>
               ))}
             </div>
-            {max > 2 && <div className="text-[11px] text-muted">Du startest die Runde, sobald alle drin sind (oder früher).</div>}
+            {max > 2 && <div className="text-[11px] text-muted">{chat ? 'Sind alle dabei, geht’s von selbst los. Du kannst auch früher starten.' : 'Du startest die Runde, sobald alle drin sind (oder früher).'}</div>}
             <motion.button whileTap={{ scale: 0.97 }} disabled={busy} onClick={() => createGroup([])} data-testid="create-duel" className="h-14 rounded-2xl btn-white font-black text-lg">
-              Link erstellen
+              {chat ? 'In den Chat stellen' : 'Link erstellen'}
             </motion.button>
           </div>
         )}

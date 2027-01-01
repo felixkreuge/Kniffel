@@ -74,6 +74,8 @@ export const fx = {
     for (let i = 0; i < 9; i++) click(0.15 + i * 0.07 + Math.random() * 0.03, 900 + Math.random() * 1600, 0.3 - i * 0.025)
   },
   hold() { vibrate(12); click(0, 2600, 0.18, 0.03) },
+  /** Neue Nachricht im Gruppenchat */
+  pop() { vibrate(12); tone(0, 740, 0.07, 0.08); tone(0.07, 1110, 0.09, 0.08) },
   score() { vibrate(20); tone(0, 660); tone(0.08, 990) },
   // Poker
   card() { noise(0, 0.07, 5200, 1800, 0.16, 'bandpass') },

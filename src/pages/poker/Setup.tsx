@@ -1,4 +1,5 @@
 // Tisch aufmachen: wer, was, um wie viel. Alles Weitere steckt unter „Mehr Einstellungen“
+import { CHAT_MAX, type FromChat } from '../match/NewKniffel'
 import { FaceDot } from '../../components/Avatar'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -54,7 +55,7 @@ const Row = ({ label, hint, children }: { label: string; hint?: string; children
   <div className="py-3"><div className="font-semibold mb-1.5">{label}{hint && <span className="block text-xs text-muted font-normal">{hint}</span>}</div>{children}</div>
 )
 
-export function PokerSetup({ who: first, friend, onClose }: { who: Who | null; friend?: Mate; onClose: () => void }) {
+export function PokerSetup({ who: first, friend, chat, onClose }: { who: Who | null; friend?: Mate; chat?: FromChat; onClose: () => void }) {
   const { profile } = useAuth()
   const nav = useNavigate(), toast = useToast()
   const [who, setWho] = useState<Who>('friends')
@@ -69,7 +70,7 @@ export function PokerSetup({ who: first, friend, onClose }: { who: Who | null; f
   /** Blinds oder Stapel von Hand geändert: keine Vorlage mehr */
   const tune = (x: Partial<Form>) => set({ ...x, preset: null })
 
-  useEffect(() => { if (first) { setWho(first); setPicked(friend ? [friend] : []); setQ(''); loadMates().then(setMates) } }, [first, friend])
+  useEffect(() => { if (first) { setWho(first); setPicked(friend ? [friend] : []); setQ(''); if (chat) set({ max: CHAT_MAX(chat.n, 6) }); else loadMates().then(setMates) } }, [first, friend]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(f)) } catch { /* egal */ } }, [f])
   useEffect(() => {
     if (q.trim().length < 2) { setFound([]); return }
@@ -96,6 +97,7 @@ export function PokerSetup({ who: first, friend, onClose }: { who: Who | null; f
     })
     setBusy(false)
     if (error) { toast(errText(error), 'error'); return }
+    if (chat) { chat.done(data as string); return }
     onClose()
     nav(`/match/${data}`)
   }
@@ -103,7 +105,7 @@ export function PokerSetup({ who: first, friend, onClose }: { who: Who | null; f
   return (
     <Sheet open={!!first} onClose={onClose} title="Tisch aufmachen">
       <div className="flex flex-col gap-3 pb-2" data-testid="poker-setup">
-        <Choice id="poker-who" value={who} onPick={setWho} options={[['friends', '👥 Kumpels'], ['code', '🔗 Code'], ['bots', '🤖 Bots']] as const} />
+        {!chat && <Choice id="poker-who" value={who} onPick={setWho} options={[['friends', '👥 Kumpels'], ['code', '🔗 Code'], ['bots', '🤖 Bots']] as const} />}
 
         {who === 'friends' && (
           <div className="glass rounded-2xl p-3 flex flex-col gap-2">
@@ -197,7 +199,7 @@ export function PokerSetup({ who: first, friend, onClose }: { who: Who | null; f
 
         <div className="text-xs text-muted leading-snug px-1" data-testid="poker-summary">{describe({ ...cfg, bots: bots ? f.bots : fill }, stake).join(' · ')}</div>
         <motion.button whileTap={{ scale: 0.97 }} disabled={busy || tooPoor || (who === 'friends' && !picked.length)} onClick={go} data-testid="poker-go" className="h-14 rounded-2xl btn-gold font-black text-lg disabled:opacity-40">
-          {bots ? `Los gegen ${f.bots} ${f.bots === 1 ? 'Bot' : 'Bots'}` : who === 'code' ? 'Code erstellen' : picked.length ? `Los mit ${picked.map((p) => p.name).join(', ')}` : 'Kumpels auswählen'}
+          {bots ? `Los gegen ${f.bots} ${f.bots === 1 ? 'Bot' : 'Bots'}` : chat ? 'In den Chat stellen' : who === 'code' ? 'Code erstellen' : picked.length ? `Los mit ${picked.map((p) => p.name).join(', ')}` : 'Kumpels auswählen'}
         </motion.button>
       </div>
     </Sheet>

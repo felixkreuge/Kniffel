@@ -4,6 +4,8 @@ import { AuthProvider, useAuth } from './lib/auth'
 import { isBright } from './lib/cosmetics'
 import { BottomNav, Spinner, ToastProvider } from './components/ui'
 import { Presence } from './components/Presence'
+import { ChatWatcher } from './components/chat/Home'
+import { ChatPage } from './pages/Chat'
 import { Login } from './pages/Login'
 import { Home } from './pages/Home'
 import { OnlineGame } from './pages/OnlineGame'
@@ -60,6 +62,7 @@ export function App() {
         <JackpotWatcher />
         <Presence />
         <HashRouter>
+          <ChatWatcher />
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/" element={<Guard nav><Home /></Guard>} />
@@ -83,6 +86,7 @@ export function App() {
             <Route path="/casino/coinflip" element={<Guard><CoinFlip /></Guard>} />
             <Route path="/zettel" element={<Guard><ZettelPage /></Guard>} />
             <Route path="/zettel/:id" element={<Guard><ZettelPage /></Guard>} />
+            <Route path="/chat/:id" element={<Guard><ChatPage /></Guard>} />
             <Route path="/shop" element={<Guard nav><Shop /></Guard>} />
             <Route path="/stats" element={<Guard nav><Stats /></Guard>} />
             <Route path="/profil" element={<Guard nav><ProfilePage /></Guard>} />

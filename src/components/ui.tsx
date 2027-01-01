@@ -2,6 +2,7 @@ import { ReactNode, createContext, useCallback, useContext, useEffect, useRef, u
 import { AnimatePresence, animate, motion, useMotionValue } from 'framer-motion'
 import { createPortal } from 'react-dom'
 import { NavLink, useNavigate } from 'react-router-dom'
+import { useUnread } from '../lib/chats'
 
 export function TopBar({ title, back, right }: { title?: ReactNode; back?: string | boolean; right?: ReactNode }) {
   const nav = useNavigate()
@@ -158,6 +159,7 @@ const TABS = [
   { to: '/profil', label: 'Profil', icon: '👤' },
 ]
 export function BottomNav() {
+  const unread = useUnread()
   return (
     <nav className="fixed bottom-0 inset-x-0 z-30 pb-safe pt-2 px-4 bg-gradient-to-t from-night via-night/95 to-transparent">
       <div className="glass rounded-2xl flex mx-auto max-w-md">
@@ -171,7 +173,8 @@ export function BottomNav() {
           >
             {({ isActive }) => (
               <>
-                <span className={`text-xl transition-transform ${isActive ? 'scale-125' : 'grayscale opacity-70'}`}>{t.icon}</span>
+                <span className="relative"><span className={`block text-xl transition-transform ${isActive ? 'scale-125' : 'grayscale opacity-70'}`}>{t.icon}</span>
+                  {t.to === '/' && unread > 0 && <span data-testid="nav-unread" aria-label={`${unread} neue Nachrichten`} className="absolute -top-1 left-full ml-0.5 min-w-5 h-5 px-1 rounded-full bg-loss text-white text-[11px] font-black grid place-items-center">{unread > 99 ? '99+' : unread}</span>}</span>
                 {t.label}
                 {isActive && <motion.span layoutId="navdot" className="w-1 h-1 rounded-full bg-cyan mt-0.5" />}
               </>

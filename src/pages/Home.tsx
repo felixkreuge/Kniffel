@@ -17,6 +17,7 @@ import { GamePicker, GameTiles, NewKniffelSheet, SaalKind, isKniffelKind } from 
 import { GAMES, Match, nameOfGame } from './match/types'
 import { Mate, useFriends } from '../lib/friends'
 import { FriendsBar, FriendsSheet } from '../components/Friends'
+import { ChatCards } from '../components/chat/Home'
 import { useZettel } from '../lib/zettelStore'
 import { ZettelCard } from './zettel/ZettelPage'
 import { PushCard } from '../components/PushSettings'
@@ -213,7 +214,7 @@ export function Home() {
         <NewMatchSheet game={newGame && !isKniffelKind(newGame.kind) && newGame.kind !== 'poker' ? newGame.kind : null} friend={newGame?.friend} onClose={closeNew} />
 
         {/* Kumpels: ganz unten */}
-        {friends.rows && <FriendsBar rows={friends.rows} onOpen={() => setMates(true)} onPick={challenge} />}
+        {friends.rows && <div><FriendsBar rows={friends.rows} onOpen={() => setMates(true)} onPick={challenge} /><ChatCards friends={friends.rows.filter((f) => f.status === 'friend')} /></div>}
         <FriendsSheet open={mates} me={me} rows={friends.rows ?? []} reload={friends.reload} onClose={closeMates} onPick={challenge} />
       </div>
     </Page>

@@ -1,5 +1,6 @@
 // Abrechnung: Platzierung im Turnier, Gewinn und Verlust im Cash Game
 import { motion } from 'framer-motion'
+import { ShareResult } from '../../components/chat/parts'
 import { fmt as coins } from '../../lib/levels'
 import type { Match, MatchPlayer } from '../match/types'
 import type { PState } from './logic'
@@ -41,6 +42,7 @@ export function PokerResult({ m, players, me, onRematch, onHome }: { m: Match; p
         <div className="mt-4"><Recap id={m.id} /></div>
         <div className="flex flex-col gap-2 mt-5">
           <motion.button whileTap={{ scale: 0.97 }} onClick={onRematch} data-testid="rematch" className="h-14 rounded-2xl btn-primary font-black text-lg">{m.rematch_id ? 'Zum neuen Tisch ➜' : 'Nochmal, gleicher Tisch'}</motion.button>
+          <ShareResult src="match" id={m.id} />
           <button type="button" onClick={onHome} data-testid="poker-home" className="h-12 rounded-2xl bg-white/10 font-bold">Zum Poker</button>
         </div>
       </motion.div>

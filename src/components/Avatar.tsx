@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth'
 import { saveAvatar, useAvatar } from '../lib/avatars'
 import { MAX_ZOOM, View, cover, fit, source, zoomAt } from '../lib/crop'
 import { fx } from '../lib/fx'
+import { openPhoto } from '../lib/photo'
 import { Sheet, useToast } from './ui'
 
 /** Inhalt eines runden Spieler-Kreises: Profilbild oder Anfangsbuchstabe. Der Kreis selbst braucht `relative` */
@@ -17,19 +18,6 @@ export const FaceDot = ({ id, name, className = 'w-8 h-8 text-sm' }: { id: strin
 
 const BOX = 280, OUT = 256
 
-/** Foto laden und auf handliche Größe bringen (dabei fallen auch Ort und Aufnahmedaten weg) */
-async function openPhoto(f: File): Promise<HTMLCanvasElement> {
-  const url = URL.createObjectURL(f)
-  try {
-    const i = new Image(); i.src = url; await i.decode()
-    const k = Math.min(1, 1400 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas')
-    c.width = Math.max(1, Math.round(i.naturalWidth * k)); c.height = Math.max(1, Math.round(i.naturalHeight * k))
-    const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'
-    g.fillStyle = '#004d9e'; g.fillRect(0, 0, c.width, c.height) // durchsichtige PNGs
-    g.drawImage(i, 0, 0, c.width, c.height)
-    return c
-  } finally { URL.revokeObjectURL(url) }
-}
 function cut(src: HTMLCanvasElement, v: View): string {
   const { sx, sy, size } = source(v, src.width, src.height, BOX), c = document.createElement('canvas')
   c.width = c.height = OUT

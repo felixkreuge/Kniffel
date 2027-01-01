@@ -6,7 +6,8 @@ import { Friend, Mate, findPlayers, lastOpponents, seenText } from '../lib/frien
 import { Sheet, useToast } from './ui'
 
 const GRAD = ['from-hertha-light to-hertha', 'from-[#ff4d6d] to-[#a4133c]', 'from-[#ffc83d] to-[#c77d00]', 'from-[#39ff88] to-[#0a8f45]', 'from-[#b07cff] to-[#4a1fa0]']
-const gradOf = (id: string) => GRAD[parseInt(id.slice(-2), 16) % GRAD.length]
+/** Jeder hat seine eigene Farbe */
+export const gradOf = (id: string) => GRAD[parseInt(id.slice(-2), 16) % GRAD.length]
 
 export const OnlineDot = ({ on, className = '' }: { on?: boolean; className?: string }) =>
   <span className={`w-3 h-3 rounded-full border-2 border-night ${on ? 'bg-win' : 'bg-white/30'} ${className}`} aria-hidden />

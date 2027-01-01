@@ -7,6 +7,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import { useAuth } from '../../lib/auth'
 import { errText, supabase } from '../../lib/supabase'
 import { Sheet, Spinner, TopBar, useToast } from '../../components/ui'
+import { ShareResult } from '../../components/chat/parts'
 import { RewardCard } from '../../components/Reward'
 import { ChatPanel, useFlashChat } from '../../components/GameChat'
 import { CoinIcon } from '../../components/Coins'
@@ -330,6 +331,7 @@ function Result({ m, players, me, onRematch, onHome, onBoard }: { m: Match; play
           {m.status === 'finished' && <motion.button whileTap={{ scale: 0.97 }} onClick={onRematch} data-testid="rematch" className="h-14 rounded-2xl btn-primary font-black text-lg">{m.rematch_id ? 'Zur Revanche ➜' : 'Revanche 🔁'}</motion.button>}
           {m.game === 'slf' && !!m.state.history?.length && <button onClick={() => setRounds(true)} data-testid="slf-rounds-open" className="h-12 rounded-2xl bg-white/10 font-bold">Alle Runden ansehen 📊</button>}
           {onBoard && <button onClick={onBoard} data-testid="ships-board" className="h-12 rounded-2xl bg-white/10 font-bold">Flotten nochmal ansehen 👀</button>}
+          {m.status === 'finished' && <ShareResult src="match" id={m.id} />}
           <button onClick={onHome} className="h-12 rounded-2xl bg-white/10 font-bold">Startseite</button>
         </div>
       </motion.div>

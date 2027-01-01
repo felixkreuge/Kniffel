@@ -1,3 +1,4 @@
+import { ShareResult } from '../components/chat/parts'
 import { Portrait } from '../components/Avatar'
 import { QuitButton, QuitInfo, QuitSheet, quitGame } from '../components/Quit'
 import { liveOk, onLive } from '../lib/live'
@@ -581,6 +582,7 @@ function GameOver({ game, players, me, onRematch, onHome }: { game: Game; player
               {game.rematch_id ? 'Zur Revanche ➜' : game.mode === 'solo' && !kalle ? 'Nochmal' : 'Revanche 🔁'}
             </motion.button>
           )}
+          {game.status === 'finished' && <ShareResult src="game" id={game.id} />}
           <button onClick={onHome} className="h-12 rounded-2xl bg-white/10 font-bold">Startseite</button>
         </div>
       </motion.div>

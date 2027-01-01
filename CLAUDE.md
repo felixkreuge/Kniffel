@@ -73,6 +73,10 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
 - **Spiele gegen Bots bringen Coins** (Migration 0045). Kniffel gegen Kalle: `kniffel_bot_create` / `kniffel_bot_step`, läuft auf dem Server als `mode = 'solo'` mit Bot am Tisch (Statistik wie Solo), in `OnlineGame.tsx` gespielt;
   Beträge `botPlay`/`botWin` in `coin_rules()`. Saal gegen Bots: Sieg 20, verloren 5 (`match_finish`), mit Einsatz nur der Pott. Ohne Coins bleibt nur, was allein auf dem Handy läuft (Pass & Play, `LocalGame`), das steht dort dran
 - Jackpot (0036, 0041): Start 0, höchstens 5.000 (Rest behält die Bank), pro Person einmal am Tag, Chance Einsatz/300.000, gefüllt vom Trigger `jackpot_feed` auf `coin_log` mit den Verlusten; pro Person und Tag wird vorheriges Plus gegengerechnet (`casino_day`), sonst entstünden Coins aus dem Nichts. Testaccounts zählen nicht
+- **Gruppenchat** (Startseite bei den Kumpels, `/chat/:id`): Server Migration 0047, Seite `src/pages/Chat.tsx`, Bausteine `components/chat/` (`Home` Karten, Start-Fenster, Einblendung; `parts` Spiel-/Ergebniskarte, Foto, `ShareResult`),
+  Speicher `lib/chats.ts` (senden mit `nonce`, gelesen, Live), reine Logik `lib/chatText.ts`. Regeln: nur eigene Kumpels reinholen, Nachzügler sehen alles, nur der Ersteller wirft raus/beendet (geht er, rückt der Nächste nach).
+  Lebt, solange ein Mitglied online ist, plus 1 Stunde (`chat_cleanup`, pg_cron jede Minute, `user_seen.seen_at`). Push nur beim Reinholen und bei @Name/@alle. In Partien keine Einblendung (`quietPath`), nur der Zähler.
+  Spiele aus dem Chat: normales Spiel mit Code + Karte (`chat_game`), die Karte zählt per Trigger `chat_card_touch` selbst mit. Start-Fenster bekommen dafür `chat={FromChat}`. Neues Saal-Spiel: Punkte in `chat_result` prüfen
 - Kumpels: `src/lib/friends.ts`, `components/Friends.tsx`, Tabelle `friendships` + `friend_add`/`friend_remove`/`friends_list`
 - Spiel starten: `src/pages/match/NewKniffel.tsx` (Kacheln, Spielauswahl, Kniffel-Fenster), `NewMatch.tsx` (Saal-Spiele)
 - Spielesaal: `src/pages/match/` (`types.ts` = Spiel-Registry `GAMES`, `NewMatch.tsx`, `MatchPage.tsx`, je Spiel eine Komponente),
