@@ -54,7 +54,7 @@ interface Props {
   onChat?: () => void
 }
 
-/** Festwerte als Erinnerung in offenen Feldern */
+/** Festwerte als Erinnerung in offenen Feldern (nicht beim Würfeln, sonst sehen sie aus wie gewürfelt) */
 const GHOST: Partial<Record<Category, string>> = { fullHouse: '25', smallStraight: '30', largeStraight: '40', kniffel: '50' }
 const GHOST_SIX: Partial<Record<Category, string>> = { smallStraight: '15', largeStraight: '20', fullStraight: '21', under10: '40', over33: '40', kniffel5: '50', kniffel: '100+' }
 const GHOST_SIX2: Partial<Record<Category, string>> = { ...GHOST_SIX, threePairs: '35', tower: '40', villa: '45' }
@@ -194,7 +194,7 @@ export function GameView(p: Props) {
           : pot !== undefined ? (
             <motion.span key={`${p.rollKey}-${pot}`} initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
               className={`font-mono text-xl font-black ${isSel ? '' : pot > 0 ? 'text-white text-glow' : 'text-white/35'}`}>{pot}</motion.span>
-          ) : <span className="font-mono text-base font-bold text-white/50">{ghost[c] ?? ''}</span>}
+          ) : <span className="font-mono text-base font-bold text-white/50">{p.rolling ? '' : ghost[c] ?? ''}</span>}
       </motion.button>
     )
   }
