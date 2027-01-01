@@ -1,6 +1,6 @@
 // ♠️ Poker am Tisch: Texas Hold'em. Regeln laufen auf dem Server (0028_poker.sql), hier wird gezeigt und gedrückt
 import { useNavigate } from 'react-router-dom'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Sheet, Toggle } from '../../components/ui'
 import { fx } from '../../lib/fx'
@@ -10,6 +10,9 @@ import { FlipCard, PCard, RankingSheet, fmt } from './parts'
 import { STREETS, actionText, cfgOf, loadHelp, options, resultLines, saveHelp, useChances, useStage, type PState } from './logic'
 import { RecapSheet } from './Recap'
 import { Table, TimeBar } from './Table'
+
+/** Alle Knöpfe unten gleich hoch */
+const BTN = 'h-16 rounded-2xl font-black'
 
 export function Poker({ m, players, me, priv, act, rpc, top }: GameProps) {
   const st = { ...(m.state as unknown as PState), turnOf: m.turn }
@@ -81,6 +84,15 @@ export function Poker({ m, players, me, priv, act, rpc, top }: GameProps) {
     return () => clearTimeout(t)
   }, [pre, st.nr, myTurn]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!myTurn) setRaise(null) }, [myTurn])
+  // Vorauswahl und echte Knöpfe liegen an derselben Stelle: kurz nach dem Wechsel noch nichts annehmen, sonst vertippt man sich
+  const [fresh, setFresh] = useState(false)
+  useLayoutEffect(() => {
+    if (!myTurn) { setFresh(false); return }
+    setFresh(true)
+    const t = setTimeout(() => setFresh(false), 400)
+    return () => clearTimeout(t)
+  }, [myTurn])
+  const dim = busy ? 'opacity-50' : ''
 
   const lines = settled && st.result && st.phase !== 'over' ? resultLines(st.result, name, me) : []
   const canRebuy = !!p && !watching && m.status === 'playing' && (tour ? st.phase === 'show' && p.stack === 0 && p.buys <= cfg.rebuys && st.level < cfg.rebuyLevels
@@ -113,7 +125,7 @@ export function Poker({ m, players, me, priv, act, rpc, top }: GameProps) {
       <Table st={st} players={players} me={me} shown={shown} settled={settled} hot={hot} odds={odds} deadline={m.deadline} secs={cfg.secs} />
 
       {/* Ich */}
-      <div className="relative px-3 flex items-end justify-between h-[112px] z-[14] -mt-3">
+      <div className="relative px-3 flex items-end justify-between h-[112px] shrink-0 z-[14] -mt-3">
         <div className={`relative w-[106px] rounded-2xl px-2 py-1.5 border overflow-hidden ${myTurn ? 'bg-[#06335f] border-cyan' : wonMe ? 'bg-[#4a3300] border-gold' : 'bg-[#061427] border-white/20'}`} data-testid="poker-me">
           <div className="text-xs font-bold leading-tight truncate">{watching ? 'Zuschauer' : seatNow || 'Du'}</div>
           <div className="font-mono text-lg font-black text-gold leading-tight" data-testid="my-stack" data-stack={p?.stack ?? 0}>{myStack === 0 && p?.allin && !settled ? 'ALL-IN' : fmt(myStack)}</div>
@@ -134,7 +146,7 @@ export function Poker({ m, players, me, priv, act, rpc, top }: GameProps) {
       </div>
 
       {/* Aktionen */}
-      <div className="relative px-3 pt-2 pb-safe min-h-[142px] z-20">
+      <div className="relative px-3 pt-2 pb-safe shrink-0 z-20">
         <AnimatePresence>
           {raise !== null && o && myTurn && (
             <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }} transition={{ duration: 0.16 }} data-testid="raise-panel"
@@ -162,57 +174,51 @@ export function Poker({ m, players, me, priv, act, rpc, top }: GameProps) {
           )}
         </AnimatePresence>
 
-        {p?.away && !watching ? (
-          <button type="button" onClick={() => call('poker_back')} data-testid="poker-back" className="w-full h-14 rounded-2xl btn-primary font-black text-lg">Ich bin wieder da 👋</button>
-        ) : st.phase === 'show' && m.status === 'playing' ? (
-          <div className="flex flex-col gap-2">
-            <div className="min-h-[52px] flex flex-col justify-center text-center" data-testid="poker-result">
-              {lines.length ? lines.slice(0, 3).map((l, i) => <div key={i} className="leading-tight"><span className={`font-black ${l.mine ? 'text-gold' : ''} ${lines.length > 1 ? 'text-sm' : 'text-lg'}`}>{l.text}</span>{l.sub && <span className={`text-muted font-semibold ${lines.length > 1 ? 'text-xs ml-1.5' : 'block text-sm'}`}>{l.sub}</span>}</div>)
-                : <div className="font-black text-lg text-cyan">{run ? 'All-in! Karten auf den Tisch' : 'Showdown'}</div>}
-            </div>
-            {settled && (canRebuy && p.stack === 0 ? (
-              <div className="flex gap-2">
-                <button type="button" onClick={() => call('poker_rebuy')} data-testid="poker-rebuy" className="flex-1 h-14 rounded-2xl btn-gold font-black">Nachkaufen{cost ? ` · ${fmt(cost)} Coins` : ''}</button>
-                <button type="button" onClick={() => call('poker_next')} className="h-14 px-4 rounded-2xl bg-white/12 font-black">{tour ? 'Raus' : 'Aussetzen'}{secs ? ` (${secs})` : ''}</button>
+        {/* Immer gleich hoch: eine Textzeile (52) + eine Knopfreihe (64). Fold, Call, Raise haben feste Spalten, auch zum Vorauswählen */}
+        <div className="h-[52px] overflow-hidden flex flex-col justify-center text-center" data-testid={st.phase === 'show' && m.status === 'playing' ? 'poker-result' : 'poker-status'}>
+          {st.phase === 'show' && m.status === 'playing' ? (
+            lines.length ? lines.slice(0, 3).map((l, i) => <div key={i} className="leading-tight truncate"><span className={`font-black ${l.mine ? 'text-gold' : ''} ${lines.length > 1 ? 'text-sm' : 'text-lg'}`}>{l.text}</span>{l.sub && <span className={`text-muted font-semibold ${lines.length > 1 ? 'text-xs ml-1.5' : 'block text-sm truncate'}`}>{l.sub}</span>}</div>)
+              : <div className="font-black text-lg text-cyan">{run ? 'All-in! Karten auf den Tisch' : 'Showdown'}</div>
+          ) : p?.away && !watching ? <div className="font-bold text-muted">Du bist gerade weg, der Tisch spielt ohne dich</div>
+            : myTurn && o ? (
+              <div className="flex items-center justify-center gap-3 font-black text-cyan">
+                <span>{o.toCall > 0 ? `${fmt(o.toCall)} zum Mitgehen` : 'Du bist dran'}{secs !== null && cfg.secs > 0 && secs <= 10 ? <span className="text-loss"> · {secs}s</span> : null}</span>
+                {m.deadline && cfg.secs > 0 && (p.time ?? 0) > 0 && <button type="button" onClick={() => call('poker_time')} data-testid="poker-time" className="h-12 px-3 rounded-xl bg-white/12 text-white text-sm">⏱ +30 s</button>}
               </div>
-            ) : (
-              <div className="flex gap-2">
-                {p?.dealt && !p.cards && hand.length > 0 && <button type="button" onClick={() => call('poker_show')} data-testid="poker-show" className="flex-1 h-14 rounded-2xl bg-white/12 font-black">Karten zeigen</button>}
-                {canRebuy && !tour && <button type="button" onClick={() => call('poker_rebuy')} data-testid="poker-topup" className="flex-1 h-14 rounded-2xl bg-white/12 font-black text-sm leading-tight">Auffüllen{cost ? <span className="block text-xs text-gold">{fmt(cost)} Coins</span> : null}</button>}
-                {!watching && <motion.button whileTap={{ scale: 0.97 }} onClick={() => call('poker_next')} disabled={busy || p?.ready} data-testid="poker-next" className="flex-1 h-14 rounded-2xl btn-primary font-black disabled:opacity-60">{p?.ready ? 'Warte …' : 'Weiter'}{secs ? ` (${secs})` : ''}</motion.button>}
-              </div>
-            ))}
-          </div>
-        ) : myTurn && o ? (
-          <div className="flex flex-col gap-2">
-            <div className="h-12 flex items-center justify-center gap-3 font-black text-cyan" data-testid="poker-status">
-              <span>{o.toCall > 0 ? `${fmt(o.toCall)} zum Mitgehen` : 'Du bist dran'}{secs !== null && cfg.secs > 0 && secs <= 10 ? <span className="text-loss"> · {secs}s</span> : null}</span>
-              {m.deadline && cfg.secs > 0 && (p.time ?? 0) > 0 && <button type="button" onClick={() => call('poker_time')} data-testid="poker-time" className="h-12 px-3 rounded-xl bg-white/12 text-white text-sm">⏱ +30 s</button>}
+            ) : <div className="font-bold text-muted">{m.status !== 'playing' ? '' : watching ? (p?.out ? `Du bist ${p.place}. geworden und schaust zu` : 'Du bist aufgestanden') : p && !p.dealt ? 'Du setzt diese Hand aus' : p?.folded ? 'Karten weg, nächste Hand bist du dabei' : m.turn ? `${name(m.turn)} ist dran …` : ''}</div>}
+        </div>
+        <div className="h-16 mt-2" data-testid="poker-buttons">
+          {p?.away && !watching ? (
+            <button type="button" onClick={() => call('poker_back')} data-testid="poker-back" className={`w-full ${BTN} btn-primary text-lg`}>Ich bin wieder da 👋</button>
+          ) : st.phase === 'show' && m.status === 'playing' ? (settled && (canRebuy && p.stack === 0 ? (
+            <div className="flex gap-2">
+              <button type="button" onClick={() => call('poker_rebuy')} data-testid="poker-rebuy" className={`flex-1 ${BTN} btn-gold`}>Nachkaufen{cost ? ` · ${fmt(cost)} Coins` : ''}</button>
+              <button type="button" onClick={() => call('poker_next')} className={`px-4 ${BTN} bg-white/12`}>{tour ? 'Raus' : 'Aussetzen'}{secs ? ` (${secs})` : ''}</button>
             </div>
+          ) : (
+            <div className="flex gap-2">
+              {p?.dealt && !p.cards && hand.length > 0 && <button type="button" onClick={() => call('poker_show')} data-testid="poker-show" className={`flex-1 ${BTN} bg-white/12`}>Karten zeigen</button>}
+              {canRebuy && !tour && <button type="button" onClick={() => call('poker_rebuy')} data-testid="poker-topup" className={`flex-1 ${BTN} bg-white/12 text-sm leading-tight`}>Auffüllen{cost ? <span className="block text-xs text-gold">{fmt(cost)} Coins</span> : null}</button>}
+              {!watching && <motion.button whileTap={{ scale: 0.97 }} onClick={() => call('poker_next')} disabled={busy || p?.ready} data-testid="poker-next" className={`flex-1 ${BTN} btn-primary disabled:opacity-60`}>{p?.ready ? 'Warte …' : 'Weiter'}{secs ? ` (${secs})` : ''}</motion.button>}
+            </div>
+          ))) : myTurn && o ? (
             <div className="grid grid-cols-3 gap-2">
-              <motion.button whileTap={{ scale: 0.95 }} disabled={busy} onClick={() => go('fold')} data-testid="poker-fold" className="h-16 rounded-2xl bg-loss/85 text-white font-black text-lg disabled:opacity-50">Fold</motion.button>
+              <motion.button whileTap={{ scale: 0.95 }} disabled={busy || fresh} onClick={() => go('fold')} data-testid="poker-fold" className={`${BTN} bg-loss/85 text-white text-lg ${dim}`}>Fold</motion.button>
               {o.toCall > 0
-                ? <motion.button whileTap={{ scale: 0.95 }} disabled={busy} onClick={() => go('call')} data-testid="poker-call" className="h-16 rounded-2xl btn-primary font-black text-lg leading-tight disabled:opacity-50">{o.callAllin ? 'All-in' : 'Call'}<span className="block font-mono text-sm">{fmt(o.toCall)}</span></motion.button>
-                : <motion.button whileTap={{ scale: 0.95 }} disabled={busy} onClick={() => go('check')} data-testid="poker-check" className="h-16 rounded-2xl btn-primary font-black text-lg disabled:opacity-50">Check</motion.button>}
-              <motion.button whileTap={{ scale: 0.95 }} disabled={busy || !o.canRaise} onClick={() => { fx.tick(); setRaise(o.minTo) }} data-testid="poker-raise" className="h-16 rounded-2xl btn-gold font-black text-lg disabled:opacity-30">{st.cur ? 'Raise' : 'Bet'}</motion.button>
+                ? <motion.button whileTap={{ scale: 0.95 }} disabled={busy || fresh} onClick={() => go('call')} data-testid="poker-call" className={`${BTN} btn-primary text-lg leading-tight ${dim}`}>{o.callAllin ? 'All-in' : 'Call'}<span className="block font-mono text-sm">{fmt(o.toCall)}</span></motion.button>
+                : <motion.button whileTap={{ scale: 0.95 }} disabled={busy || fresh} onClick={() => go('check')} data-testid="poker-check" className={`${BTN} btn-primary text-lg ${dim}`}>Check</motion.button>}
+              <motion.button whileTap={{ scale: 0.95 }} disabled={busy || !o.canRaise} onClick={() => { fx.tick(); setRaise(o.minTo) }} data-testid="poker-raise" className={`${BTN} btn-gold text-lg disabled:opacity-30`}>{st.cur ? 'Raise' : 'Bet'}</motion.button>
             </div>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-2">
-            <div className="h-12 grid place-items-center font-bold text-muted text-center" data-testid="poker-status">
-              {m.status !== 'playing' ? '' : watching ? (p?.out ? `Du bist ${p.place}. geworden und schaust zu` : 'Du bist aufgestanden') : p && !p.dealt ? 'Du setzt diese Hand aus' : p?.folded ? 'Karten weg, nächste Hand bist du dabei' : m.turn ? `${name(m.turn)} ist dran …` : ''}
+          ) : inHand && !p.allin && st.phase === 'bet' && m.turn !== me && o ? (
+            <div className="grid grid-cols-3 gap-2">
+              {([['cf', o.toCall > 0 ? 'Fold' : 'Check / Fold'], ['call', o.toCall > 0 ? `Call ${fmt(o.toCall)}` : 'Check']] as const).map(([k, l]) => (
+                <button key={k} type="button" onClick={() => setPre(pre?.k === k ? null : { k, cur: st.cur, hand: st.hand })} aria-pressed={pre?.k === k} data-testid={`pre-${k}`}
+                  className={`h-16 rounded-2xl border-2 font-bold text-sm leading-tight ${pre?.k === k ? 'border-cyan bg-cyan/15' : 'border-white/12 bg-white/5 text-muted'}`}>{pre?.k === k ? '✓ ' : ''}{l}<span className="block text-[11px] font-semibold">automatisch</span></button>
+              ))}
+              <div aria-hidden className={`${BTN} grid place-items-center border-2 border-white/12 bg-white/5 text-sm text-muted opacity-40`}>{st.cur ? 'Raise' : 'Bet'}</div>
             </div>
-            {inHand && !p.allin && st.phase === 'bet' && m.turn !== me && o && (
-              <div className="grid grid-cols-2 gap-2">
-                {([['cf', o.toCall > 0 ? 'Fold' : 'Check / Fold'], ['call', o.toCall > 0 ? `Call ${fmt(o.toCall)}` : 'Check']] as const).map(([k, l]) => (
-                  <button key={k} type="button" onClick={() => setPre(pre?.k === k ? null : { k, cur: st.cur, hand: st.hand })} aria-pressed={pre?.k === k} data-testid={`pre-${k}`}
-                    className={`h-14 rounded-2xl border-2 font-bold text-sm ${pre?.k === k ? 'border-cyan bg-cyan/15' : 'border-white/12 bg-white/5 text-muted'}`}>{pre?.k === k ? '✓ ' : ''}{l}<span className="block text-[11px] font-semibold">automatisch</span></button>
-                ))}
-              </div>
-            )}
-            {canRebuy && !tour && !p?.dealt && <button type="button" onClick={() => call('poker_rebuy')} data-testid="poker-topup" className="h-14 rounded-2xl btn-gold font-black">Nachkaufen{cost ? ` · ${fmt(cost)} Coins` : ''}</button>}
-          </div>
-        )}
+          ) : canRebuy && !tour && !p?.dealt ? <button type="button" onClick={() => call('poker_rebuy')} data-testid="poker-topup" className={`w-full ${BTN} btn-gold`}>Nachkaufen{cost ? ` · ${fmt(cost)} Coins` : ''}</button> : null}
+        </div>
       </div>
 
       <RecapSheet id={m.id} open={recap} title={tour ? `${p?.place ?? ''}. Platz` : 'Aufgestanden'} onClose={() => setRecap(false)} onHome={() => nav('/casino/poker')} />

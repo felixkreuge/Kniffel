@@ -22,7 +22,7 @@ export function Table({ st, players, me, shown, settled, hot, odds, deadline, se
   const n = st.order.length, mi = Math.max(0, st.order.indexOf(me))
   const others = Array.from({ length: n - 1 }, (_, i) => st.order[(mi + 1 + i) % n])
   const spot = (u: string): [number, number] => (u === me ? [50, 98] : SPOTS[n - 1][others.indexOf(u)])
-  const betAt = (u: string): [number, number] => (u === me ? [50, 80] : toMid(spot(u), spot(u)[0] === 50 ? 0.44 : 0.4))
+  const betAt = (u: string): [number, number] => (u === me ? [50, 80] : spot(u)[0] === 50 ? [33, 21] : toMid(spot(u), 0.4)) // oben in der Mitte daneben, sonst liegt er auf der Blase
   const btnAt = (u: string): [number, number] => {
     if (u === me) return [30, 88]
     const [x, y] = spot(u)
@@ -35,7 +35,7 @@ export function Table({ st, players, me, shown, settled, hot, odds, deadline, se
   const pct = ([x, y]: [number, number]) => ({ left: `${x}%`, top: `${y}%` })
 
   return (
-    <div className="relative flex-1 min-h-[330px]" data-testid="poker-table">
+    <div className="relative flex-1 min-h-[300px]" data-testid="poker-table">
       {/* Rand und Filz */}
       <div className="absolute inset-x-1 top-[7%] bottom-[1%] rounded-[46%/34%] shadow-[0_18px_40px_-10px_#000c]" style={{ background: t.rail }} />
       <div className="absolute inset-x-[15px] top-[calc(7%+11px)] bottom-[calc(1%+11px)] rounded-[45%/33%] shadow-[inset_0_6px_24px_#0008]" style={{ background: t.felt }} />
@@ -85,10 +85,11 @@ export function Table({ st, players, me, shown, settled, hot, odds, deadline, se
               <div className="font-mono text-[13px] font-black leading-tight text-gold" data-testid={`stack-${i}`}>{p.left ? 'weg' : p.out ? `${p.place}. Platz` : stackOf(u) === 0 && p.allin && !settled ? 'ALL-IN' : fmt(stackOf(u))}</div>
               {turn && deadline && secs > 0 && <TimeBar deadline={deadline} secs={p.away ? 4 : secs} />}
             </div>
-            {won > 0 ? <Tag cls="bg-gold text-night">+{fmt(won)}</Tag>
+            {/* fester Platz, sonst hüpft der Sitz, wenn die Blase kommt und geht */}
+            <div className="h-[22px] shrink-0">{won > 0 ? <Tag cls="bg-gold text-night">+{fmt(won)}</Tag>
               : odds?.[u] !== undefined ? <Tag cls="bg-white text-navy">{Math.round(odds[u] * 100)} %</Tag>
               : act && !settled && !gone ? <Tag cls={act.startsWith('All') ? 'bg-loss text-white' : act === 'Fold' ? 'bg-black/70 text-white/70' : 'bg-white text-navy'}>{act}</Tag>
-              : turn ? <Tag cls="bg-cyan text-night">überlegt …</Tag> : null}
+              : turn ? <Tag cls="bg-cyan text-night">überlegt …</Tag> : null}</div>
           </div>
         )
       })}

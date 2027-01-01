@@ -6,12 +6,14 @@ import { phone, playTurn, login, tester } from './helpers'
 const strike = async (p: Page, c: string) => { await p.getByTestId(`z-${c}`).dblclick(); await p.getByTestId('z-strike-yes').click() }
 /** Feste Punktzahl: ein Tipp, dann warten bis der Eintrag steht und der Nächste dran ist */
 const fixed = async (p: Page, c: string) => { await p.getByTestId(`z-${c}`).click(); await expect(p.getByTestId(`z-${c}`)).toHaveAttribute('data-flash', '1'); await ready(p) }
+/** Zettel gibt es nur noch als Auswahl bei Kniffel und 6er-Kniffel */
+const newZettel = async (p: Page, kind: 'kniffel' | 'kniffel6' = 'kniffel') => { await p.getByTestId(`saal-${kind}`).click(); await p.getByTestId('duelmode-paper').click(); await p.getByTestId('kniffel-start').click() }
 const ready = (p: Page) => expect(p.getByTestId('zettel')).toHaveAttribute('data-locked', '0')
 
 test('Zettel: feste Punkte mit einem Tipp, Rest mit zwei, Stand übersteht Neuladen', async ({ browser }) => {
   const A = await phone(browser)
   await login(A.page, tester())
-  await A.page.getByTestId('nav-Zettel').click()
+  await newZettel(A.page)
   // Gast erst ohne Namen dazu, dann umbenennen; zweiter Name nur getippt, ohne „+ Gast“
   await A.page.getByTestId('zettel-add-guest').click()
   await A.page.getByTestId('zettel-guest-name').fill('Oma')
@@ -40,7 +42,8 @@ test('Zettel: feste Punkte mit einem Tipp, Rest mit zwei, Stand übersteht Neula
 test('Saal: jedes Spiel wählbar, 6er gegen Bot startet mit 6 Würfeln', async ({ browser }) => {
   const A = await phone(browser)
   await login(A.page, tester())
-  for (const g of ['kniffel', 'ships', 'schocken', 'maumau', 'slf', 'zettel']) await expect(A.page.getByTestId(`saal-${g}`)).toBeVisible()
+  for (const g of ['kniffel', 'ships', 'schocken', 'maumau', 'slf']) await expect(A.page.getByTestId(`saal-${g}`)).toBeVisible()
+  for (const x of ['saal-zettel', 'nav-Zettel']) await expect(A.page.getByTestId(x)).toHaveCount(0)
   await A.page.getByTestId('saal-maumau').click()
   await expect(A.page.getByTestId('match-search')).toBeVisible()
   await A.page.getByTestId('sheet-close').click()
@@ -91,7 +94,7 @@ test('Zettel mit Account: abschicken, Mitspieler bestätigt, zählt in der Stati
   const [A, B] = [await phone(browser), await phone(browser)]
   const [nA, nB] = [tester(), tester()]
   await login(A.page, nA); await login(B.page, nB)
-  await A.page.getByTestId('nav-Zettel').click()
+  await newZettel(A.page)
   await A.page.getByTestId('zettel-search').fill(nB)
   await A.page.getByTestId(`zettel-pick-${nB}`).click()
   await A.page.getByTestId('zettel-guest').fill('Oma')
@@ -127,8 +130,7 @@ test('6er-Zettel: neue Felder, Tastenfeld, Filter, Tabelle, mehrere Zettel', asy
   await expect(p.getByTestId('zettel-input-lower-keypad')).toHaveAttribute('aria-pressed', 'true')
   await expect(p.getByTestId('zettel-input-upper-buttons')).toHaveAttribute('aria-pressed', 'true')
   await p.getByTestId('nav-Spielen').click()
-  await p.getByTestId('saal-zettel').click()
-  await p.getByTestId('zettel-six').click()
+  await newZettel(p, 'kniffel6')
   await p.getByTestId('zettel-guest').fill('Oma')
   await p.getByTestId('zettel-add-guest').click()
   await p.getByTestId('zettel-name').fill('Stammtisch')
@@ -251,7 +253,7 @@ test('Geteilter Zettel: beide sehen denselben Stand, offline geht nichts verlore
   const [A, B] = [await phone(browser), await phone(browser)]
   const [nA, nB] = [tester(), tester()]
   await login(A.page, nA); await login(B.page, nB)
-  await A.page.getByTestId('saal-zettel').click()
+  await newZettel(A.page)
   await A.page.getByTestId('zettel-search').fill(nB)
   await A.page.getByTestId(`zettel-pick-${nB}`).click()
   await A.page.getByTestId('zettel-guest').fill('Oma')
@@ -302,7 +304,7 @@ test('Laufender Zettel: Kumpel aus der Freundesliste übernimmt den Gast', async
   await B.page.getByTestId(`accept-${nA}`).click()
   await expect(B.page.getByTestId(`mate-${nA}`)).toBeVisible()
   await A.page.getByTestId('sheet-close').click(); await B.page.getByTestId('sheet-close').click()
-  await A.page.getByTestId('saal-zettel').click()
+  await newZettel(A.page)
   await A.page.getByTestId('zettel-guest').fill('Gast')
   await A.page.getByTestId('zettel-add-guest').click()
   await A.page.getByTestId('zettel-start').click()

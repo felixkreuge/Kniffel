@@ -13,13 +13,12 @@ import { CoinPill } from '../components/Coins'
 import { levelProgress, fmt } from '../lib/levels'
 import { berlinToday } from './casino/DailyWheel'
 import { NewMatchSheet } from './match/NewMatch'
-import { GamePicker, GameTiles, NewKniffelSheet, SaalKind, TileKind, isKniffelKind } from './match/NewKniffel'
+import { GamePicker, GameTiles, NewKniffelSheet, SaalKind, isKniffelKind } from './match/NewKniffel'
 import { GAMES, Match } from './match/types'
 import { Mate, useFriends } from '../lib/friends'
 import { FriendsBar, FriendsSheet } from '../components/Friends'
 import { useZettel } from '../lib/zettelStore'
 import { ZettelCard } from './zettel/ZettelPage'
-import type { ZettelStart } from './zettel/Setup'
 import { PushCard } from '../components/PushSettings'
 import { GameRowCard, QuitInfo, QuitSheet, quitGame, quitMatch } from '../components/Quit'
 
@@ -55,10 +54,9 @@ export function Home() {
   const challenge = (friend: Mate) => { setMates(false); setPick(friend) }
   // aus einer Push-Nachricht (Kumpel-Anfrage)
   useEffect(() => { if (params.has('kumpels')) { setMates(true); setParams({}, { replace: true }) } }, [params, setParams])
-  /** Spiel gewählt: Zettel hat eine eigene Seite, alles andere ein Fenster */
-  const choose = (kind: TileKind, friend?: Mate) => {
-    if (kind === 'zettel') nav('/zettel/neu', { state: { seats: friend ? [friend] : [] } satisfies ZettelStart })
-    else if (kind === 'poker') nav('/casino/poker', { state: { who: 'friends', friend } })
+  /** Spiel gewählt: Poker hat eine eigene Seite, alles andere ein Fenster */
+  const choose = (kind: SaalKind, friend?: Mate) => {
+    if (kind === 'poker') nav('/casino/poker', { state: { who: 'friends', friend } })
     else setNewGame({ kind, friend })
   }
   const load = useCallback(async () => {

@@ -46,7 +46,7 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
   Full House 25, 6er-Kniffel 75; Migration 0024), `3` = nur 31.12.2026 (gleich, aber Bonus +100; Punkte SQL `kniffel6_score3`, 0022, Vektoren `lib/vectors6v3.json`, gelten auch für v4), `2` = nur 30./31.12.2026 (Straßen 15/20/21, 0020),
   ohne `v` = noch älter (23 Felder, ab 84, `kniffel6_score`). Offene v2/v3-Zettel: Knopf „umrechnen“ (`upgrade` / `zettel_upgrade`).
   Alte Regeln nie ändern oder löschen, gespeicherte Spiele brauchen sie. Neue Regeländerung = neue Version.
-- Zettel (am Tisch würfeln, am Handy eintragen): `src/pages/zettel/` (`ZettelPage` Übersicht, `Setup`, `Board` Eintragen, `parts` Filter/Tastenfeld/Tabelle, in der Tabelle kann man direkt eintragen),
+- Zettel (am Tisch würfeln, am Handy eintragen; nur als Auswahl im Kniffel- und 6er-Fenster, kein eigener Menüpunkt, offene stehen auf der Startseite): `src/pages/zettel/` (`ZettelPage` Übersicht, `Setup`, `Board` Eintragen, `parts` Filter/Tastenfeld/Tabelle, in der Tabelle kann man direkt eintragen),
   Logik `lib/zettel.ts`, Speicher + Abgleich `lib/zettelStore.ts`. Mehrere gleichzeitig. Nur mit Gästen: bleibt auf dem Handy, Wertung per `paper_submit`.
   Mit Accounts: geteilt über Tabelle `zettel` (Migration 0021), Änderungen feldweise per `zettel_ops` (`applyOp` = Spiegel in TS), offline gesammelt in `pending`,
   Abschluss per `zettel_finish`, bestätigt wird wie immer mit `paper_answer`
@@ -72,6 +72,8 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
 - Poker (Texas Hold'em, im Casino): `src/pages/poker/` (`PokerLobby`, `Setup` Einstellungen, `Poker` Tisch + Knöpfe, `Table` Filz/Plätze, `logic` Zustand lesen, `Recap`, `Board` Rangliste), Regeln `src/games/poker/rules.ts`
   (Vektoren `vectors.json`), Server `0028_poker.sql`, läuft als `matches.game = 'poker'`. Handkarten nur in `match_private`, Board in `match_hidden`. Einsatz höchstens 1.000, auch gegen Bots: das Haus zahlt für sie ein, sie spielen dann
   immer Stufe 3 (`poker_pro`). Unter 5 Händen keine Coins/XP. Steckbrief: `docs/spiele/poker.md`
+  Poker-Tisch darf nicht wackeln: Textzeile (52) + Knopfreihe (64) in `Poker.tsx` sind in jedem Zustand gleich hoch, Fold/Call/Raise feste Spalten
+- Mau-Mau: Dicke der Stapel kommt aus `state.pile`/`state.stock` (Trigger `mm_pile`, Migration 0031)
 - Casino: `src/pages/casino/`, Shop: `src/pages/Shop.tsx` + Tabelle `shop_items`, Statistik: `src/pages/Stats.tsx`
 - Pläne: `PLAN.md`, `docs/PLAN-neue-spiele.md`, `docs/VORSCHLAG-turniermodus.md` (zurückgestellt, 31.12.2026), Steckbriefe neuer Spiele in `docs/spiele/`
 

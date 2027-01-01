@@ -223,6 +223,7 @@ begin
     exit when (select status from matches where id = g) <> 'playing';
     i := i + 1; if i > 6000 then raise exception 'Endlosschleife'; end if;
     perform t_assert(t_mm_cards(g) = 32, 'immer 32 Karten, Zug ' || i);
+    perform t_assert((select (st->>'pile')::int = jsonb_array_length(data->'discard') and (st->>'stock')::int = jsonb_array_length(data->'deck') from match_hidden where match_id = g), 'Stapeldicke stimmt, Zug ' || i);
     select data->'hand' into hand from match_private where match_id = g and user_id = cur;
     top := (st->>'top')::int; played := false;
     for c in select x::text::int from jsonb_array_elements(hand) x loop

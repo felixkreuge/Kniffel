@@ -28,6 +28,24 @@ export function MMCard({ c, w = 62, back, dim, glow }: { c?: number; w?: number;
   )
 }
 
+/** Karten unter der obersten: je mehr, desto dicker. Ablage liegt unordentlich, Nachziehstapel bündig */
+const STEP = 1.5
+const mess = (i: number) => ((i * 37) % 11) - 5
+function Under({ n, w, back, messy, seen = [] }: { n: number; w: number; back?: boolean; messy?: boolean; seen?: number[] }) {
+  return (
+    <>{Array.from({ length: n }, (_, i) => {
+      const c = seen[seen.length - (n - i)] // die letzten abgelegten Karten sind bekannt, darunter reicht ein Rand
+      const style = { transform: `translate(${messy ? mess(i + 3) * 0.5 : 0}px, ${-i * STEP}px) rotate(${messy ? mess(i) * 0.9 : 0}deg)` }
+      return (
+        <div key={i} className="absolute inset-0" style={style}>
+          {messy && n - i <= 4 && c !== undefined ? <MMCard c={c} w={w} />
+            : <div className="rounded-lg border border-black/35" style={{ width: w, height: w * 1.45, background: back && i === n - 1 ? undefined : i % 2 ? '#e9edf3' : '#fff' }} />}
+        </div>
+      )
+    })}</>
+  )
+}
+
 export function MauMau({ m, players, me, priv, act, top }: GameProps) {
   const toast = useToast()
   const st = m.state
@@ -41,6 +59,11 @@ export function MauMau({ m, players, me, priv, act, top }: GameProps) {
   const [wishFor, setWishFor] = useState<number | null>(null)
   const [mau, setMau] = useState(false)
   const [left, setLeft] = useState(0)
+  const pile = Math.min(st.pile ?? 0, 31), under = Math.max(0, Math.min((st.stock ?? 1) - 1, 31))
+  // Gesehene Karten auf der Ablage; wird sie neu eingemischt oder neu gegeben, fangen wir von vorn an
+  const seenRef = useRef<number[]>([])
+  if (seenRef.current[seenRef.current.length - 1] !== topCard) seenRef.current = pile === 0 ? [topCard] : [...seenRef.current, topCard].slice(-6)
+  const seen = seenRef.current.slice(0, -1)
   const [roundBanner, setRoundBanner] = useState<string | null>(null)
   const nameOf = (id: string) => (id === me ? 'Du' : players.find((p) => p.user_id === id)?.profiles?.display_name ?? '?')
 
@@ -106,15 +129,17 @@ export function MauMau({ m, players, me, priv, act, top }: GameProps) {
         </div>
 
         {/* Tisch */}
-        <div className="relative glass rounded-[28px] py-6 flex items-center justify-center gap-6 bg-[radial-gradient(ellipse_at_50%_40%,rgba(10,143,69,.45),transparent_70%)]">
+        <div className="relative glass rounded-[28px] pt-12 pb-9 flex items-center justify-center gap-8 bg-[radial-gradient(ellipse_at_50%_40%,rgba(10,143,69,.45),transparent_70%)]">
           <button type="button" onClick={myTurn && !busy && (!st.drew || pending7 > 0) ? draw : undefined} data-testid="mm-draw-pile" className="relative">
-            <MMCard back w={64} /><div className="absolute -bottom-5 left-0 right-0 text-center text-[10px] text-muted font-bold">Stapel</div>
+            <Under n={under} w={64} back />
+            <div className="relative" style={{ transform: `translateY(${-under * STEP}px)` }}>{st.stock === 0 ? <div className="rounded-lg border-2 border-dashed border-white/25" style={{ width: 64, height: 64 * 1.45 }} /> : <MMCard back w={64} />}</div><div className="absolute -bottom-5 left-0 right-0 text-center text-[10px] text-muted font-bold">Stapel</div>
           </button>
-          <AnimatePresence mode="popLayout">
-            <motion.div key={topCard} initial={{ y: 120, rotate: -20, opacity: 0 }} animate={{ y: 0, rotate: (topCard % 5) - 2, opacity: 1 }} transition={{ type: 'spring', stiffness: 240, damping: 20 }} data-testid="mm-top">
+          <div className="relative" data-testid="mm-pile" data-n={pile}>
+            <Under n={pile} w={78} messy seen={seen} />
+            <motion.div key={topCard} className="relative" initial={{ y: 120, rotate: -20, opacity: 0 }} animate={{ y: -pile * STEP, rotate: (topCard % 5) - 2, opacity: 1 }} transition={{ type: 'spring', stiffness: 240, damping: 20 }} data-testid="mm-top">
               <MMCard c={topCard} w={78} />
             </motion.div>
-          </AnimatePresence>
+          </div>
           <div className="absolute top-2 right-3 flex flex-col items-end gap-1">
             {wish !== null && <span className={`text-xs font-black rounded-full px-2 py-1 bg-white ${red(wish) ? 'text-[#d62839]' : 'text-night'}`} data-testid="mm-wish">Wunsch: {SUITS[wish]} {SUIT_NAMES[wish]}</span>}
             {pending7 > 0 && <motion.span animate={{ scale: [1, 1.15, 1] }} transition={{ repeat: Infinity, duration: 0.8 }} className="text-xs font-black rounded-full px-2 py-1 bg-loss">+{pending7} ziehen!</motion.span>}

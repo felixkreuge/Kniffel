@@ -25,12 +25,12 @@ export function ZettelPage() {
 
   if (z) return <Board key={z.id} z={z} store={store} />
   if (id && !isNew) return <div className="h-dvh grid place-items-center"><Spinner /></div>
-  if (isNew) return <><Setup back={list.length > 0} onStart={(n) => { store.add(n); nav(`/zettel/${n.id}`, { replace: true }) }} /><BottomNav /></>
-  if (!list.length) return synced ? <Navigate to="/zettel/neu" replace /> : <div className="h-dvh grid place-items-center"><Spinner /></div>
+  if (isNew) return <><Setup onStart={(n) => { store.add(n); nav(`/zettel/${n.id}`, { replace: true }) }} /><BottomNav /></>
+  if (!list.length) return synced ? <Navigate to="/" replace /> : <div className="h-dvh grid place-items-center"><Spinner /></div>
   return (
     <>
       <Page>
-        <TopBar title="📝 Deine Zettel" />
+        <TopBar back="/" title="📝 Deine Zettel" />
         <div className="px-4"><ZettelList list={list} me={profile!.id} onPick={(x) => nav(`/zettel/${x.id}`)} onNew={() => nav('/zettel/neu')} /></div>
       </Page>
       <BottomNav />

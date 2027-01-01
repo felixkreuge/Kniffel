@@ -12,8 +12,6 @@ import { GAMES, GameKind, isNewGame } from './types'
 
 export type KniffelKind = 'kniffel' | 'kniffel6'
 export type SaalKind = KniffelKind | GameKind
-/** Zettel = mit echten Würfeln spielen, Punkte in der App eintragen */
-export type TileKind = SaalKind | 'zettel'
 
 export const isKniffelKind = (k: SaalKind): k is KniffelKind => k === 'kniffel' || k === 'kniffel6'
 
@@ -22,8 +20,7 @@ const KNIFFEL: Record<KniffelKind, TileInfo> = {
   kniffel: { name: 'Kniffel', icon: '🎲', grad: 'from-[#2b8cff] to-[#005ca9]', sub: 'Der Klassiker mit 5 Würfeln', min: 1, max: 6, added: '2026-01-01' },
   kniffel6: { name: '6er-Kniffel', icon: '🎲', grad: 'from-[#ffb020] to-[#8a4b00]', sub: '6 Würfel, 22 Felder', min: 1, max: 6, added: '2026-12-25' },
 }
-const ZETTEL: TileInfo = { name: 'Zettel', icon: '📝', grad: 'from-[#34e39a] to-[#0a5f45]', sub: 'Echte Würfel, Punkte in der App', min: 1, max: 8, added: '2026-12-30' }
-const infoOf = (k: TileKind): TileInfo => (k === 'zettel' ? ZETTEL : isKniffelKind(k) ? KNIFFEL[k] : GAMES[k])
+const infoOf = (k: SaalKind): TileInfo => (isKniffelKind(k) ? KNIFFEL[k] : GAMES[k])
 
 const RULES_KEY = 'kniffel-rules'
 export function loadRules(): Rules {
@@ -31,8 +28,8 @@ export function loadRules(): Rules {
 }
 
 /** Alle Spiele als Kacheln – für Saal und Spielauswahl */
-export function GameTiles({ disabled, friend, onPick, prefix }: { disabled: Set<string>; friend?: boolean; onPick: (k: TileKind) => void; prefix: string }) {
-  const kinds: TileKind[] = ['kniffel', 'kniffel6', 'zettel', ...(Object.keys(GAMES) as GameKind[]).filter((k) => !disabled.has(k) && (k !== 'poker' || prefix !== 'saal'))] // Poker wohnt im Casino, herausfordern geht überall
+export function GameTiles({ disabled, friend, onPick, prefix }: { disabled: Set<string>; friend?: boolean; onPick: (k: SaalKind) => void; prefix: string }) {
+  const kinds: SaalKind[] = ['kniffel', 'kniffel6', ...(Object.keys(GAMES) as GameKind[]).filter((k) => !disabled.has(k) && (k !== 'poker' || prefix !== 'saal'))] // Poker wohnt im Casino, herausfordern geht überall
   return (
     <div className="grid grid-cols-2 gap-2">
       {kinds.map((k) => {
@@ -44,7 +41,7 @@ export function GameTiles({ disabled, friend, onPick, prefix }: { disabled: Set<
             {isNewGame(g) && <span className="absolute left-2 top-2 text-[10px] font-black rounded-full bg-gold text-night px-1.5 py-0.5" data-testid={prefix === 'saal' ? `new-${k}` : undefined}>NEU</span>}
             <div className="absolute bottom-2 left-3 right-2">
               <div className="font-black leading-tight">{g.name}</div>
-              <div className="text-[10px] text-white/75 leading-tight">{k === 'zettel' ? 'Echte Würfel · Punkte hier' : g.min === g.max ? `${g.min} Spieler` : `${friend ? Math.max(2, g.min) : g.min}–${g.max} Spieler`}</div>
+              <div className="text-[10px] text-white/75 leading-tight">{g.min === g.max ? `${g.min} Spieler` : `${friend ? Math.max(2, g.min) : g.min}–${g.max} Spieler`}</div>
             </div>
           </motion.button>
         )
@@ -54,7 +51,7 @@ export function GameTiles({ disabled, friend, onPick, prefix }: { disabled: Set<
 }
 
 /** Kumpel angetippt: Was wollt ihr zocken? */
-export function GamePicker({ friend, disabled, onPick, onClose }: { friend: Mate | null; disabled: Set<string>; onPick: (k: TileKind) => void; onClose: () => void }) {
+export function GamePicker({ friend, disabled, onPick, onClose }: { friend: Mate | null; disabled: Set<string>; onPick: (k: SaalKind) => void; onClose: () => void }) {
   return (
     <Sheet open={!!friend} onClose={onClose} title={friend ? `⚔️ Gegen ${friend.name}` : ''}>
       <p className="text-sm text-muted mb-3">Was wollt ihr zocken?</p>

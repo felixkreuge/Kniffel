@@ -109,7 +109,7 @@ export function LocalMatch() {
               <span className="text-xs font-black rounded-full bg-cyan text-night px-3 py-1 shadow-lg" data-testid="local-turn">{nameOf(actor)} ist dran</span>
             </div>
           )}
-          <Game key={`${actor ?? 'x'}-${secret}`} m={ctx.m} players={ctx.players} me={actor ?? ctx.players[0].user_id} priv={ctx.priv[actor ?? 'p0'] ?? {}} act={act} rpc={rpc} top={top} local />
+          <Game key={`${actor ?? 'x'}-${secret}`} m={setup.game === 'maumau' ? { ...ctx.m, state: { ...ctx.m.state, pile: ctx.hidden.discard?.length ?? 0, stock: ctx.hidden.deck?.length ?? 0 } } : ctx.m} players={ctx.players} me={actor ?? ctx.players[0].user_id} priv={ctx.priv[actor ?? 'p0'] ?? {}} act={act} rpc={rpc} top={top} local />
         </>
       )}
       <RulesSheet open={rules} onClose={() => setRules(false)} m={ctx.m} />

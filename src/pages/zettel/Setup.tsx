@@ -12,7 +12,7 @@ type Seat = Pick<ZPlayer, 'id' | 'name' | 'guest'>
 /** Kommt man vom Herausfordern oder aus dem Saal, sind Spiel und Kumpel schon gewählt */
 export interface ZettelStart { six?: boolean; extraBonus?: boolean; seats?: { id: string; name: string }[] }
 
-export function Setup({ onStart, back }: { onStart: (z: Zettel) => void; back?: boolean }) {
+export function Setup({ onStart }: { onStart: (z: Zettel) => void }) {
   const start = (useLocation().state ?? {}) as ZettelStart
   const { profile } = useAuth()
   const me = profile!.id
@@ -52,7 +52,7 @@ export function Setup({ onStart, back }: { onStart: (z: Zettel) => void; back?: 
 
   return (
     <Page>
-      <TopBar back={back ? '/zettel' : undefined} title="📝 Neuer Zettel" />
+      <TopBar back title="📝 Neuer Zettel" />
       <div className="px-4 flex flex-col gap-3" data-testid="zettel-setup">
         <div className="grid grid-cols-2 gap-2">
           {[{ v: false, t: 'Kniffel', d: '5 Würfel · 13 Felder' }, { v: true, t: '6er-Kniffel', d: '6 Würfel · 22 Felder' }].map((o) => (
