@@ -60,8 +60,8 @@ type KMode = 'duel' | 'async' | 'solo' | 'bot' | 'pass' | 'paper'
 const MODES: { k: KMode; t: string; d: string }[] = [
   { k: 'duel', t: '🔴 Live', d: 'Zug um Zug, ihr seht jeden Wurf' },
   { k: 'async', t: '⏳ Unabhängig', d: 'Jeder spielt, wann er will – Auflösung am Ende' },
-  { k: 'bot', t: '🤖 Gegen Bot', d: 'Üben gegen Kalle' },
-  { k: 'pass', t: '📱 Pass & Play', d: 'Ein Handy für alle' },
+  { k: 'bot', t: '🤖 Gegen Bot', d: 'Jeder Sieg bringt Coins' },
+  { k: 'pass', t: '📱 Pass & Play', d: 'Ein Handy für alle, ohne Coins' },
   { k: 'solo', t: '🎯 Solo', d: 'Allein auf Punktejagd, zählt in Stats' },
   { k: 'paper', t: '📝 Zettel', d: 'Echte Würfel, Punkte in der App' },
 ]
@@ -117,6 +117,7 @@ export function NewKniffelSheet({ kind, friend, onClose }: { kind: KniffelKind |
   const createGroup = (opponents: string[]) => call('create_group_game', { p_mode: mode, p_rules: rules, p_opponents: opponents.length ? opponents : null, p_max: opponents.length ? 6 : max })
   const start = () => {
     if (mode === 'solo') return call('create_game', { p_mode: 'solo', p_rules: rules, p_opponent: null })
+    if (mode === 'bot') return call('kniffel_bot_create', { p_rules: rules })
     onClose()
     if (mode === 'paper') return nav('/zettel/neu', { state: { six, seats: picked } satisfies ZettelStart })
     nav(`/local/${mode}${six ? '?v=six' : ''}`)

@@ -99,7 +99,7 @@ export function NewMatchSheet({ game, friend, onClose }: { game: SaalGame | null
     nav(`/play/${game}`)
   }
   const MODES: [PlayMode, string, string][] = [['live', '🔴 Live', 'Alle gleichzeitig'], ['async', '⏳ Nebenbei', 'Zug um Zug, wann du willst'],
-    ['bot', '🤖 Gegen Bot', 'Üben ohne Coins'], ['local', '📱 Pass & Play', 'Ein Handy für alle']]
+    ['bot', '🤖 Gegen Bot', 'Sieg +20 Coins'], ['local', '📱 Pass & Play', 'Ein Handy, ohne Coins']]
 
   const list: Mate[] = q.trim().length >= 2 ? found : recent
   return (
@@ -174,7 +174,7 @@ export function NewMatchSheet({ game, friend, onClose }: { game: SaalGame | null
 
         {mode === 'bot' && (
           <div className="glass rounded-2xl p-3 flex flex-col gap-2">
-            <div className="text-sm font-bold">Wie viele Bots? <span className="text-[11px] text-muted font-normal">· keine Coins, halbe XP</span></div>
+            <div className="text-sm font-bold">Wie viele Bots? <span className="text-[11px] text-muted font-normal">· Sieg +20 Coins, verloren +5</span></div>
             {maxP > 2 && (
               <div className="flex gap-1.5">
                 {Array.from({ length: maxP - minP + 1 }, (_, i) => i + minP - 1).map((n) => (

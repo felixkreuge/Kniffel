@@ -65,9 +65,9 @@ begin
   end loop;
 end $$;
 select t_assert((select status from matches where id = (select v::uuid from t_f where k = 'b')) = 'finished', 'Bot-Partie beendet');
-select t_assert((select (reward->>'coins')::int = 0 and (reward->>'xp')::int in (20, 60) from match_players
-  where match_id = (select v::uuid from t_f where k = 'b') and user_id = '00000000-0000-0000-0000-0000000000e1'), 'gegen Bot: keine Coins, halbe XP');
-select t_assert((select coins from profiles where id = '00000000-0000-0000-0000-0000000000e1') = 1000, 'Coins unverändert');
+select t_assert((select ((reward->>'coins')::int, (reward->>'xp')::int) in ((5, 20), (20, 60)) from match_players
+  where match_id = (select v::uuid from t_f where k = 'b') and user_id = '00000000-0000-0000-0000-0000000000e1'), 'gegen Bot: halbe Coins, halbe XP');
+select t_assert((select coins from profiles where id = '00000000-0000-0000-0000-0000000000e1') = 1000 + (select (reward->>'coins')::int from match_players where match_id = (select v::uuid from t_f where k = 'b') and user_id = '00000000-0000-0000-0000-0000000000e1'), 'Coins gutgeschrieben');
 select t_assert((select count(*) from match_moves where match_id = (select v::uuid from t_f where k = 'b') and type = 'shot') >= 34, 'Schüsse protokolliert');
 
 -- Statistik der Bot-Partie

@@ -49,6 +49,7 @@ export function CoinInfoPill({ value }: { value: number }) {
 const a = R.classic, b = R.six
 const ROWS: [string, string | number, string | number][] = [
   ['Mitgespielt', a.play, b.play], ['Je 10 Punkte', 1, 1], ['Sieg', a.win, b.win], ['Sieg: je Gegner ab dem 2.', a.more, b.more], ['Unentschieden', a.draw, b.draw],
+  ['Gegen Kalle 🤖: mitgespielt', a.botPlay, b.botPlay], ['Gegen Kalle 🤖: Sieg', a.botWin, b.botWin],
   ['Kniffel (jeder zählt)', a.kniffel, '–'], ['6er-Kniffel', '–', b.kniffel], ['5 Gleiche', '–', b.kniffel5], ['Bonus oben geschafft', a.upper, b.upper], ['Nichts gestrichen', a.full, b.full],
 ]
 export function CoinInfo({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -61,9 +62,9 @@ export function CoinInfo({ open, onClose }: { open: boolean; onClose: () => void
           ...[x, y].map((v, i) => <span key={l + i} className="py-1 border-t border-white/10 font-mono font-black text-right">{typeof v === 'number' ? `+${v}` : v}</span>),
         ])}
       </div>
-      <div className="text-xs text-muted mt-2 text-left">Solo zählen nur Punkte und Boni, ohne „Mitgespielt“ und Sieg. Gegen Kalle (Bot) und beim Weitergeben am Handy gibt’s keine Coins.</div>
+      <div className="text-xs text-muted mt-2 text-left">Solo zählen nur Punkte und Boni, ohne „Mitgespielt“ und Sieg. Beim Weitergeben am Handy (Pass & Play) gibt’s keine Coins.</div>
       <div className="flex flex-col gap-2 mt-4 text-sm text-left">
-        <div><b>🃏 Spielesaal</b><div className="text-muted">Sieg +40, je Gegner ab dem 2. noch +15. Verloren +10. Gegen Bots nur XP. Der Pott geht extra an den Sieger.</div></div>
+        <div><b>🃏 Spielesaal</b><div className="text-muted">Sieg +40, je Gegner ab dem 2. noch +15. Verloren +10. Gegen Bots: Sieg +20, verloren +5 (Poker um Einsatz: nur der Pott). Der Pott geht extra an den Sieger.</div></div>
         <div><b>⭐ Neues Level</b><div className="text-muted">100 × Level, also Level 5 = +500.</div></div>
         <div><b>🎡 Tagesrad</b><div className="text-muted">Einmal am Tag gratis drehen, im Casino.</div></div>
         <div><b>🏆 Jackpot</b><div className="text-muted">Startet bei 0 und wächst mit dem, was alle im Casino verlieren, bis höchstens 5.000. Jeder Einsatz kann ihn knacken, mehr Einsatz = mehr Chance. Jeder kann ihn höchstens einmal am Tag gewinnen.</div></div>

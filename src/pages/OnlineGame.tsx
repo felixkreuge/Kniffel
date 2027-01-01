@@ -73,12 +73,13 @@ export function OnlineGame() {
     // Eigener Wurf kommt auch per Realtime – die RPC-Antwort ist dann maßgeblich
     if (fromRealtime && busy.current && g.last_move?.by === me) return
     const prev = gameRef.current
-    if (prev && fromRealtime && new Date(g.updated_at) < new Date(prev.updated_at)) return
+    if (prev && fromRealtime && new Date(g.updated_at) <= new Date(prev.updated_at)) return
     gameRef.current = g
     const isNewRoll = prev && g.roll_no > 0 && (g.roll_no !== prev.roll_no || g.current_player !== prev.current_player) && g.last_move?.type === 'roll'
     if (fromRealtime && isNewRoll && g.last_move?.by !== me) {
       // Gegner hat gewürfelt → erst einsammeln + schütteln, dann auskippen
       setRolling(true)
+      if (g.roll_no > 1) setHeld(g.held) // Gehaltene bleiben liegen, während der Rest in den Becher wandert
       fx.shake()
       setTimeout(() => {
         fx.roll()
@@ -90,7 +91,7 @@ export function OnlineGame() {
       return
     }
     if (prev && prev.current_player !== g.current_player) {
-      if (g.current_player === me && g.status === 'playing' && g.mode === 'duel') fx.turn()
+      if (g.current_player === me && g.status === 'playing' && g.mode !== 'async') fx.turn()
       if (g.last_move?.type === 'score' && g.last_move.by !== me) {
         const pl = playersRef.current.find((p) => p.user_id === g.last_move!.by)
         showBanner(`${pl?.profiles?.display_name ?? 'Gegner'}: ${kit(g.rules).labels[g.last_move.cat as Category]} → ${g.last_move.points}${g.last_move.bonus ? ` +${g.last_move.bonus}` : ''}`)
@@ -203,6 +204,27 @@ export function OnlineGame() {
   const fields = kit(game?.rules).cats.length
   const myFilled = Object.keys(mine?.scores ?? {}).length
   const myTurn = game?.status === 'playing' && (isAsync ? myFilled < fields : game.current_player === me)
+
+  // Gegen Kalle: er zieht auf dem Server, das Handy stößt jeden Schritt im Takt der Würfel an
+  const kalle = game?.mode === 'solo' && game.status === 'playing' && game.current_player !== me
+  const rollNo = game?.roll_no ?? 0, stamp = game?.updated_at
+  useEffect(() => {
+    if (!kalle) return
+    let stop = false, t: ReturnType<typeof setTimeout>
+    const step = async () => {
+      if (document.visibilityState !== 'visible') { t = setTimeout(step, 1000); return }
+      const { data } = await supabase.rpc('kniffel_bot_step', { p_game: id })
+      if (stop) return
+      if (data !== 'wait') {
+        const { data: g } = await supabase.from('games').select('*').eq('id', id!).maybeSingle()
+        if (stop) return
+        if (g) { apply(g as Game, true); if ((g as Game).last_move?.type === 'score') loadPlayers() }
+      }
+      t = setTimeout(step, data === 'wait' ? 400 : 2500)
+    }
+    t = setTimeout(step, rollNo ? 1700 : 1200)
+    return () => { stop = true; clearTimeout(t) }
+  }, [kalle, rollNo, stamp, id, apply, loadPlayers])
 
   /** Stand komplett neu vom Server holen (nach Netzproblem) */
   const resync = async () => {
@@ -330,7 +352,7 @@ export function OnlineGame() {
   const top = (
     <TopBar
       back="/"
-      title={<span className="text-base">{game.mode === 'solo' ? `Solo${game.rules.variant === 'six' ? ' · 6er-Kniffel' : '-Training'}` : `${game.rules.variant === 'six' ? '6er · ' : ''}${isAsync ? '⏳' : '🔴'} ${group ? `${players.length}er-Runde` : `vs ${opp?.profiles?.display_name ?? '…'}`}`}</span>}
+      title={<span className="text-base">{game.mode === 'solo' ? opp ? `${game.rules.variant === 'six' ? '6er · ' : ''}vs ${opp.profiles?.display_name}` : `Solo${game.rules.variant === 'six' ? ' · 6er-Kniffel' : '-Training'}` : `${game.rules.variant === 'six' ? '6er · ' : ''}${isAsync ? '⏳' : '🔴'} ${group ? `${players.length}er-Runde` : `vs ${opp?.profiles?.display_name ?? '…'}`}`}</span>}
       right={
         <div className="flex gap-1.5">
           {game.status === 'playing' && !mine?.forfeited && <QuitButton onClick={() => setQuit(quitGame(game, players, me))} />}
@@ -433,7 +455,7 @@ export function OnlineGame() {
         )}
         {game.status === 'playing' && (
           <button onClick={forfeit} data-testid="forfeit" className="w-full h-12 rounded-2xl border border-loss/50 text-loss font-bold">
-            {game.mode === 'solo' ? 'Training abbrechen' : 'Aufgeben 🏳️'}
+            {game.mode === 'solo' ? 'Partie abbrechen' : 'Aufgeben 🏳️'}
           </button>
         )}
       </Sheet>
@@ -523,9 +545,10 @@ function GameOver({ game, players, me, onRematch, onHome }: { game: Game; player
   const sorted = [...players].sort((a, b) => b.total - a.total)
   const won = game.winner === me
   const mine = players.find((p) => p.user_id === me)
-  const draw = game.mode === 'duel' && game.status === 'finished' && !game.winner
+  const kalle = game.mode === 'solo' && players.length > 1 // gegen den Bot
+  const draw = (game.mode === 'duel' || kalle) && game.status === 'finished' && !game.winner
   const rank = sorted.findIndex((p) => p.user_id === me) + 1
-  const title = game.status === 'aborted' ? 'Abgebrochen' : game.mode === 'solo' ? 'Training vorbei' : draw ? 'Unentschieden!' : won ? 'SIEG! 🏆'
+  const title = game.status === 'aborted' ? 'Abgebrochen' : game.mode === 'solo' && !kalle ? 'Training vorbei' : draw ? 'Unentschieden!' : won ? 'SIEG! 🏆'
     : players.length > 2 && !mine?.forfeited ? `Platz ${rank} von ${players.length}` : 'Verloren 😤'
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="fixed inset-0 z-50 bg-night/92 grid place-items-center px-6 overflow-y-auto">
@@ -550,7 +573,7 @@ function GameOver({ game, players, me, onRematch, onHome }: { game: Game; player
         <div className="flex flex-col gap-2 mt-6">
           {game.status === 'finished' && (
             <motion.button whileTap={{ scale: 0.97 }} onClick={onRematch} data-testid="rematch" className="h-14 rounded-2xl btn-primary font-black text-lg">
-              {game.rematch_id ? 'Zur Revanche ➜' : game.mode === 'solo' ? 'Nochmal' : 'Revanche 🔁'}
+              {game.rematch_id ? 'Zur Revanche ➜' : game.mode === 'solo' && !kalle ? 'Nochmal' : 'Revanche 🔁'}
             </motion.button>
           )}
           <button onClick={onHome} className="h-12 rounded-2xl bg-white/10 font-bold">Startseite</button>

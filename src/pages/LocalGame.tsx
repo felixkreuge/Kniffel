@@ -186,7 +186,8 @@ export function LocalGame() {
                   </div>
                 ))}
               </div>
-              <button onClick={() => window.location.reload()} className="w-full h-14 mt-6 rounded-2xl btn-primary font-black text-lg">Nochmal</button>
+              <div className="text-sm text-muted mt-4 leading-snug" data-testid="local-no-coins">{mode === 'bot' ? 'Gegen den Bot' : 'Pass & Play'} ist zum Üben: keine Coins, keine Statistik. Coins gibt’s online gegen Kumpels und im Solo.</div>
+              <button onClick={() => window.location.reload()} className="w-full h-14 mt-4 rounded-2xl btn-primary font-black text-lg">Nochmal</button>
               <button onClick={() => nav('/')} className="w-full h-12 mt-2 rounded-2xl bg-white/10 font-bold">Startseite</button>
             </div>
           </motion.div>

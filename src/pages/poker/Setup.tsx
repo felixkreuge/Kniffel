@@ -127,7 +127,7 @@ export function PokerSetup({ who: first, friend, onClose }: { who: Who | null; f
         )}
         {bots && (
           <div className="glass rounded-2xl p-3 flex flex-col gap-2">
-            <div className="text-sm font-bold">Wie viele Bots? <span className="text-xs text-muted font-normal">· {stake ? 'um Coins spielen sie immer stark' : 'halbe XP'}</span></div>
+            <div className="text-sm font-bold">Wie viele Bots? <span className="text-xs text-muted font-normal">· {stake ? 'um Coins spielen sie immer stark' : 'Sieg +20 Coins, ab 5 Händen'}</span></div>
             <Choice id="poker-bots" value={f.bots} onPick={(n) => set({ bots: n })} options={[1, 2, 3, 4, 5].map((n) => [n, String(n)] as const)} />
             {!stake && <Choice id="poker-level" value={f.botLevel} onPick={(botLevel) => set({ botLevel })} options={[[1, 'Leicht'], [2, 'Normal'], [3, 'Stark']] as const} />}
           </div>

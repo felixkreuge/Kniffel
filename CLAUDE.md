@@ -68,6 +68,8 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
   Spieler-Kreise immer mit `Portrait`/`FaceDot` aus `components/Avatar.tsx` statt Anfangsbuchstabe
 - 5er-Kniffel passt ohne Scrollen auf eine Seite (`GameView`: Reihen teilen sich den Platz; `short:` = niedriger als 700 px, dann unten 3 Spalten), der 6er scrollt
 - Coins fürs Kniffeln: `kniffel_reward` (Migration 0036), Beträge in `coin_rules()` (zuletzt 0037) = `src/lib/rewards.json` (run.sh vergleicht), Einzelposten in `reward.parts`, Anzeige `components/Reward.tsx`
+- **Spiele gegen Bots bringen Coins** (Migration 0045). Kniffel gegen Kalle: `kniffel_bot_create` / `kniffel_bot_step`, läuft auf dem Server als `mode = 'solo'` mit Bot am Tisch (Statistik wie Solo), in `OnlineGame.tsx` gespielt;
+  Beträge `botPlay`/`botWin` in `coin_rules()`. Saal gegen Bots: Sieg 20, verloren 5 (`match_finish`), mit Einsatz nur der Pott. Ohne Coins bleibt nur, was allein auf dem Handy läuft (Pass & Play, `LocalGame`), das steht dort dran
 - Jackpot (0036, 0041): Start 0, höchstens 5.000 (Rest behält die Bank), pro Person einmal am Tag, Chance Einsatz/300.000, gefüllt vom Trigger `jackpot_feed` auf `coin_log` mit den Verlusten; pro Person und Tag wird vorheriges Plus gegengerechnet (`casino_day`), sonst entstünden Coins aus dem Nichts. Testaccounts zählen nicht
 - Kumpels: `src/lib/friends.ts`, `components/Friends.tsx`, Tabelle `friendships` + `friend_add`/`friend_remove`/`friends_list`
 - Spiel starten: `src/pages/match/NewKniffel.tsx` (Kacheln, Spielauswahl, Kniffel-Fenster), `NewMatch.tsx` (Saal-Spiele)

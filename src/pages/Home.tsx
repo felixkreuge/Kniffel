@@ -111,12 +111,12 @@ export function Home() {
     return (
       <GameRowCard key={g.id} id={g.id} turn={turn} onOpen={() => nav(`/game/${g.id}`)} onQuit={() => setQuit(quitGame(g, g.game_players, me))}>
         <div className="w-11 h-11 rounded-xl bg-hertha/40 grid place-items-center text-xl">
-          {g.mode === 'solo' ? '🎯' : g.status === 'waiting' ? '⏳' : g.mode === 'async' ? '🕐' : '⚔️'}
+          {g.mode === 'solo' ? (opp ? '🤖' : '🎯') : g.status === 'waiting' ? '⏳' : g.mode === 'async' ? '🕐' : '⚔️'}
         </div>
         <div className="flex-1 min-w-0">
           <div className="font-bold truncate">
             {g.rules?.variant === 'six' && <span className="text-gold">6er · </span>}
-            {g.mode === 'solo' ? 'Solo-Training' : g.status === 'waiting' ? `Wartet auf ${g.max_players > 2 ? 'Mitspieler' : 'Kumpel'}` : `${g.mode === 'async' ? 'Unabhängig' : 'Live'} ${n > 2 ? `· ${n}er-Runde` : `vs ${opp?.profiles.display_name ?? '?'}`}`}
+            {g.mode === 'solo' ? (opp ? `Gegen ${opp.profiles.display_name}` : 'Solo-Training') : g.status === 'waiting' ? `Wartet auf ${g.max_players > 2 ? 'Mitspieler' : 'Kumpel'}` : `${g.mode === 'async' ? 'Unabhängig' : 'Live'} ${n > 2 ? `· ${n}er-Runde` : `vs ${opp?.profiles.display_name ?? '?'}`}`}
           </div>
           <div className="text-xs text-muted">
             {g.mode === 'async' && opp
