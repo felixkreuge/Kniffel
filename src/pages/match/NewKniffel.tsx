@@ -150,7 +150,7 @@ export function NewKniffelSheet({ kind, friend, onClose }: { kind: KniffelKind |
             <div className="font-black mb-1">So läuft’s mit 6 Würfeln</div>
             <ul className="text-sm text-muted leading-snug list-disc pl-4 flex flex-col gap-1">
               <li>22 Felder, 3 Würfe pro Zug.</li>
-              <li>Kleine Straße 30, Große Straße 40, Autobahn 50.</li>
+              <li>Kleine Straße (4 in Folge) 30, Große Straße (5) 40, Autobahn (alle 6) 50.</li>
               <li>Full House 25, Großes Full House (4 + 2) 40, Zwei Drillinge 45, Drei Paare 35.</li>
               <li>Kniffel (5 Gleiche) 50, 6er-Kniffel 75.</li>
               <li>„10 oder weniger“ und „33 oder mehr“: je 40.</li>

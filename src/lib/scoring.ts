@@ -33,14 +33,15 @@ export interface Rules {
   joker: boolean
   /** 'six' = 6er-Kniffel mit 6 Würfeln, sonst klassisch */
   variant?: 'six'
-  /** Regel-Version vom 6er: 4 = aktuell (22 Felder, Straßen 30/40/50, Full House 25, 6er-Kniffel 75, Bonus 45). 3 = nur 31.12.2026 (Bonus 100),
+  /** Regel-Version vom 6er: 5 = aktuell (22 Felder, Straßen 30/40/50 aus 4/5/6 in Folge, Full House 25, 6er-Kniffel 75, Bonus 45).
+   *  4 = bis 01.01.2027 (Straßen nur 1–5 und 2–6), 3 = nur 31.12.2026 (dazu Bonus 100),
    *  2 = nur 30./31.12.2026, ohne = davor.
    *  Alte Partien laufen mit ihren Regeln weiter */
-  v?: 2 | 3 | 4
+  v?: 2 | 3 | 4 | 5
 }
 export type RuleKind = Pick<Rules, 'variant' | 'v'>
 export const DEFAULT_RULES: Rules = { extraBonus: true, joker: true, xb: 50 }
-export const SIX_RULES: Rules = { extraBonus: false, joker: false, variant: 'six', v: 4 }
+export const SIX_RULES: Rules = { extraBonus: false, joker: false, variant: 'six', v: 5 }
 /** Regeln für eine neue Partie */
 export const newRules = (six: boolean, extraBonus: boolean, joker = true): Rules =>
   six ? (extraBonus ? { ...SIX_RULES, extraBonus, xb: 75 } : SIX_RULES) : { ...DEFAULT_RULES, extraBonus, joker }
@@ -109,8 +110,9 @@ const SIX: Kit = {
 const SIX3: Kit = { ...SIX, hints: { ...SIX.hints, smallStraight: '1-2-3-4-5 · 30', largeStraight: '2-3-4-5-6 · 40', fullStraight: '1-2-3-4-5-6 · 50',
   fullHouse: '3 + 2 · 25', kniffel: '6 gleiche · 75' } }
 const SIX4: Kit = { ...SIX3, bonus: 45 }
+const SIX5: Kit = { ...SIX4, hints: { ...SIX4.hints, smallStraight: '4 in Folge · 30', largeStraight: '5 in Folge · 40', fullStraight: '6 in Folge · 50' } }
 /** Alles, was sich zwischen klassischem und 6er-Kniffel unterscheidet */
-export const kit = (r?: RuleKind | null): Kit => (r?.variant !== 'six' ? CLASSIC : r.v === 4 ? SIX4 : r.v === 3 ? SIX3 : r.v === 2 ? SIX : SIX_OLD)
+export const kit = (r?: RuleKind | null): Kit => (r?.variant !== 'six' ? CLASSIC : r.v === 5 ? SIX5 : r.v === 4 ? SIX4 : r.v === 3 ? SIX3 : r.v === 2 ? SIX : SIX_OLD)
 export const noHold = (r?: RuleKind | null): boolean[] => Array(kit(r).dice).fill(false)
 export const noDice = (r?: RuleKind | null): number[] => Array(kit(r).dice).fill(0)
 
@@ -177,6 +179,12 @@ export function scoreForSix3(dice: number[], cat: Category): number {
   return v2 > 0 ? FIXED3[cat] ?? v2 : 0
 }
 
+/** Punkte im 6er-Kniffel (v = 5): Kleine Straße 4, Große Straße 5 in Folge. Wird 1:1 in SQL (kniffel6_score5) gespiegelt. */
+export function scoreForSix5(dice: number[], cat: Category): number {
+  if (cat !== 'smallStraight' && cat !== 'largeStraight') return scoreForSix3(dice, cat)
+  return dice.length === 6 && dice.every((v) => v >= 1 && v <= 6) && hasRun(dice, cat === 'smallStraight' ? 4 : 5) ? FIXED3[cat]! : 0
+}
+
 /** Joker aktiv? = Kniffel gewürfelt, Kniffel-Feld schon belegt, Joker-Regel an */
 export function jokerActive(dice: number[], scores: Scores, rules: Rules) {
   return rules.joker && isKniffel(dice) && scores.kniffel !== undefined
@@ -208,7 +216,7 @@ export function extraBonusFor(dice: number[], scores: Scores, rules: Rules) {
 
 /** Punkte nach den Regeln der Partie (klassisch oder 6er) */
 export const pointsFor = (dice: number[], cat: Category, rules: Rules, joker = false) =>
-  rules.variant !== 'six' ? scoreFor(dice, cat, joker) : (rules.v ?? 0) >= 3 ? scoreForSix3(dice, cat) : rules.v === 2 ? scoreForSix2(dice, cat) : scoreForSix(dice, cat)
+  rules.variant !== 'six' ? scoreFor(dice, cat, joker) : rules.v === 5 ? scoreForSix5(dice, cat) : (rules.v ?? 0) >= 3 ? scoreForSix3(dice, cat) : rules.v === 2 ? scoreForSix2(dice, cat) : scoreForSix(dice, cat)
 
 export function potentials(dice: number[], scores: Scores, rules: Rules): Partial<Record<Category, number>> {
   const j = jokerActive(dice, scores, rules)

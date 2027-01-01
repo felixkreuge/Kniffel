@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import vectors from './vectors6.json'
 import vectors2 from './vectors6v2.json'
 import vectors3 from './vectors6v3.json'
+import vectors5 from './vectors6v5.json'
 import { botHold, botPick, botShouldStop } from './bot'
-import { Category, Scores, SIX_RULES, DEFAULT_RULES, isComplete, kit, potentials, scoreForSix, scoreForSix2, scoreForSix3, totals, Rules } from './scoring'
+import { Category, Scores, SIX_RULES, DEFAULT_RULES, isComplete, kit, newRules, potentials, scoreForSix, scoreForSix2, scoreForSix3, scoreForSix5, totals, Rules } from './scoring'
 import { ZRow, Zettel, allDone, applyOp, canExtra, enter, extra, inFilter, mergeRow, newZettel, possible, rangeText, undo, rename, upgrade } from './zettel'
 import { groupsOf } from '../pages/zettel/groups'
 import { readStore } from './zettelStore'
@@ -14,7 +15,17 @@ const span = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) 
 describe('6er-Kniffel', () => {
   for (const v of vectors) it(`${v.dice.join('')} → ${v.cat} = ${v.expected}`, () => expect(scoreForSix(v.dice, v.cat as Category)).toBe(v.expected))
   for (const v of vectors3) it(`v3 ${v.dice.join('')} → ${v.cat} = ${v.expected}`, () => expect(scoreForSix3(v.dice, v.cat as Category)).toBe(v.expected))
+  for (const v of vectors5) it(`v5 ${v.dice.join('')} → ${v.cat} = ${v.expected}`, () => expect(scoreForSix5(v.dice, v.cat as Category)).toBe(v.expected))
   for (const v of vectors2) it(`v2 ${v.dice.join('')} → ${v.cat} = ${v.expected}`, () => expect(scoreForSix2(v.dice, v.cat as Category)).toBe(v.expected))
+  it('v5: Kleine Straße schon aus vier Würfeln, Große aus fünf, alte Partien bleiben', () => {
+    const p = (d: number[], r: Rules = SIX_RULES) => { const x = potentials(d, {}, r); return [x.smallStraight, x.largeStraight, x.fullStraight] }
+    expect(p([1, 2, 3, 4, 4, 6])).toEqual([30, 0, 0])
+    expect(p([3, 4, 5, 6, 6, 6])).toEqual([30, 0, 0])
+    expect(p([1, 2, 3, 5, 6, 6])).toEqual([0, 0, 0])
+    expect(p([1, 2, 3, 4, 5, 5])).toEqual([30, 40, 0])
+    expect(p([6, 5, 4, 3, 2, 1])).toEqual([30, 40, 50])
+    expect(p([1, 2, 3, 4, 4, 6], { ...SIX_RULES, v: 4 })).toEqual([0, 0, 0])
+  })
   it('alte Partien: 23 Felder, Bonus 100 ab 84', () => {
     expect(kit(OLD_SIX).cats).toHaveLength(23)
     const s: Scores = { ones: 4, twos: 8, threes: 12, fours: 16, fives: 20, sixes: 24 }
@@ -62,6 +73,7 @@ describe('Zettel', () => {
     expect(n.players[0].scores).toEqual({ smallStraight: 30, largeStraight: 0, fullHouse: 25, kniffel: 75, threeKind: 17, villa: 45 })
     expect(upgrade(n)).toBe(n)
     expect(upgrade({ ...n, rules: { ...SIX_RULES, v: 3 } })).toEqual({ ...n, undo: [] })
+    expect(upgrade({ ...n, rules: { ...newRules(true, true), v: 4 } }).rules).toEqual(newRules(true, true)) // +75 bleibt an
   })
   it('Gast umbenennen geht, Account nicht, Dran-Sein bleibt', () => {
     const z = { ...newZettel(false, false, [{ id: 'a', name: 'A', guest: false }, { id: 'g1', name: 'Gast 1', guest: true }]), shared: true, pending: [] }

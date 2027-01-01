@@ -58,10 +58,12 @@ const PAR2: Partial<Record<Category, number>> = {
   ...PAR, twoPairs: 24, threePairs: 18, threeKind: 24, fourKind: 17, tower: 16, villa: 16, superChance: 48, under10: 10, over33: 10,
 }
 const PAR3: typeof PAR2 = { ...PAR2, smallStraight: 18, largeStraight: 24, fullStraight: 19, fullHouse: 21, kniffel: 5 }
+/** v5: Straßen schon ab 4 bzw. 5 in Folge, also viel leichter */
+const PAR5: typeof PAR2 = { ...PAR3, smallStraight: 26, largeStraight: 29 }
 function sixBest(dice: number[], scores: Scores, rules: Rules): { cat: Category; val: number } {
   let best: { cat: Category; val: number } | null = null
   for (const [cat, pts] of Object.entries(potentials(dice, scores, rules)) as [Category, number][]) {
-    const val = pts - (((rules.v ?? 0) >= 3 ? PAR3 : rules.v === 2 ? PAR2 : PAR)[cat] ?? 0)
+    const val = pts - ((rules.v === 5 ? PAR5 : (rules.v ?? 0) >= 3 ? PAR3 : rules.v === 2 ? PAR2 : PAR)[cat] ?? 0)
     if (!best || val > best.val) best = { cat, val }
   }
   return best!

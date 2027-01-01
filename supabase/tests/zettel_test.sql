@@ -54,6 +54,12 @@ select t_assert(t_vals('six3', 'fullHouse') = '{25}' and t_vals('six3', 'kniffel
 select t_assert(t_vals('six3', c) = t_vals('six2', c), 'v3 wie v2: ' || c) from unnest(kniffel_cats('{"variant":"six","v":3}')) c where kniffel6_fixed3(c) is null;
 select t_assert(t_vals('six2', 'smallStraight') = '{15}', 'v2 unberührt');
 select t_assert(kniffel_sum('{"variant":"six","v":3}', '{"ones":3,"twos":10,"sixes":30,"fives":30}', 0) = 173, 'v3 Bonus ab 73');
+-- v5: Kleine Straße 4, Große 5 in Folge, sonst wie v4
+select t_assert(kniffel_cats('{"variant":"six","v":5}') = kniffel_cats('{"variant":"six","v":4}') and kniffel_variant('{"variant":"six","v":5}') = 'six3'
+  and kniffel_sum('{"variant":"six","v":5}', '{"ones":3,"twos":10,"sixes":30,"fives":30}', 0) = 118
+  and kniffel_rules('{"variant":"six","v":5,"extraBonus":true}') = '{"variant":"six","extraBonus":true,"joker":false,"v":5,"xb":75}', 'v5 = Felder, Bonus und Schalter von v4');
+select t_assert(kniffel_points('{"variant":"six","v":5}', '{1,2,3,4,4,6}', 'smallStraight', false) = 30 and kniffel_points('{"variant":"six","v":4}', '{1,2,3,4,4,6}', 'smallStraight', false) = 0
+  and kniffel_points('{"variant":"six","v":5}', '{1,2,3,4,5,5}', 'largeStraight', false) = 40, 'v5 Straßen, v4 unberührt');
 -- v4: wie v3, Bonus 45
 select t_assert(kniffel_rules('{"variant":"six","v":4}')->>'v' = '4' and kniffel_cats('{"variant":"six","v":4}') = kniffel_cats('{"variant":"six","v":3}') and kniffel_variant('{"variant":"six","v":4}') = 'six3', 'v4 = Felder und Punkte von v3');
 select t_assert(kniffel_sum('{"variant":"six","v":4}', '{"ones":3,"twos":10,"sixes":30,"fives":30}', 0) = 118, 'v4 Bonus 45 ab 73');
@@ -76,7 +82,7 @@ select t_assert((select status = 'finished' from games where id = t_z('g')), 'v2
 insert into t_ctx values ('old', create_group_game('duel', '{"variant":"six"}', array[:B]::uuid[]));
 select forfeit_game(t_z('old'));
 insert into t_ctx values ('rm', rematch(t_z('old')));
-select t_assert((select rules->>'v' = '4' from games where id = t_z('rm')), 'Revanche nach aktuellen Regeln');
+select t_assert((select rules->>'v' = '5' from games where id = t_z('rm')), 'Revanche nach aktuellen Regeln');
 
 -- ── Geteilter Zettel ──
 insert into t_ctx values ('z', gen_random_uuid()::text), ('z2', gen_random_uuid()::text);
@@ -132,16 +138,16 @@ select zettel_drop(t_z('z2'));
 select t_assert((select status = 'aborted' from zettel where id = t_z('z2')), 'weggeworfen');
 select t_expect_error($$select zettel_create(gen_random_uuid(), '', '{}', '[{"id":"g1","guest":true,"scores":{}}]', 0)$$, 'selbst mitspielen');
 select t_expect_error(format($$select zettel_create(gen_random_uuid(), '', '{}', '[{"id":"%s","guest":false,"scores":{"chance":99}}]', 0)$$, :B), 'Unmögliche');
--- Gast umbenennen, Account nicht; Umrechnen auf v4
+-- Gast umbenennen, Account nicht; Umrechnen auf v5
 insert into t_ctx values ('z3', gen_random_uuid()::text);
 select zettel_create(t_z('z3'), '', '{"variant":"six","v":2}', jsonb_build_array(pg_temp.pl(:B, false, '{"smallStraight":15,"largeStraight":0,"fullHouse":19,"kniffel":118,"threeKind":17,"villa":45}'), pg_temp.pl('g1', true), pg_temp.pl(:A, false)), 1);
 select zettel_ops(t_z('z3'), jsonb_build_array(jsonb_build_object('p', 'g1', 'n', '  Oma Erna mit dem langen Namen'), jsonb_build_object('p', :B, 'n', 'Hacker')));
 select t_assert((select players->1->>'name' = 'Oma Erna mit d' and players->0->>'name' <> 'Hacker' and cur = 1 from zettel where id = t_z('z3')), 'Gast umbenannt, Account nicht');
 select t_as(:C); select t_expect_error($$select zettel_upgrade(t_z('z3'))$$, 'nicht gefunden');
 select t_as(:A); select zettel_upgrade(t_z('z3')); select zettel_upgrade(t_z('z3'));
-select t_assert((select rules->>'v' = '4' and cur = 1 and players->0->'scores' = '{"smallStraight":30,"largeStraight":0,"fullHouse":25,"kniffel":75,"threeKind":17,"villa":45}' and players->1->'scores' = '{}' from zettel where id = t_z('z3')), 'umgerechnet, gestrichen bleibt');
+select t_assert((select rules->>'v' = '5' and cur = 1 and players->0->'scores' = '{"smallStraight":30,"largeStraight":0,"fullHouse":25,"kniffel":75,"threeKind":17,"villa":45}' and players->1->'scores' = '{}' from zettel where id = t_z('z3')), 'umgerechnet, gestrichen bleibt');
 insert into t_ctx values ('z4', gen_random_uuid()::text);
 select zettel_create(t_z('z4'), '', '{"variant":"six","v":3}', jsonb_build_array(pg_temp.pl(:A, false, '{"fullHouse":25,"chance":20}'), pg_temp.pl(:B, false)), 0);
 select zettel_upgrade(t_z('z4'));
-select t_assert((select rules->>'v' = '4' and players->0->'scores' = '{"fullHouse":25,"chance":20}' from zettel where id = t_z('z4')), 'v3 umgerechnet: nur der Bonus ändert sich');
+select t_assert((select rules->>'v' = '5' and players->0->'scores' = '{"fullHouse":25,"chance":20}' from zettel where id = t_z('z4')), 'v3 umgerechnet: nur der Bonus ändert sich');
 reset role;

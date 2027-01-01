@@ -65,6 +65,7 @@ const ICON_SIX: Partial<Record<Category, string>> = {
   under10: '<10', over33: '>33', kniffel5: '5×', superChance: 'Σ×2',
 }
 const ICON_SIX2: Partial<Record<Category, string>> = { ...ICON_SIX, under10: '≤10', over33: '≥33' }
+const ICON_SIX5: Partial<Record<Category, string>> = { ...ICON_SIX2, smallStraight: '4er', largeStraight: '5er', fullStraight: '6er' }
 const AVATAR_BG = ['from-hertha-light to-hertha', 'from-[#ff4d6d] to-[#a4133c]', 'from-[#ffc83d] to-[#c77d00]', 'from-[#39ff88] to-[#0a8f45]']
 
 /** Eigene Symbole für die unteren Felder */
@@ -110,7 +111,7 @@ export function GameView(p: Props) {
   const six = p.rules.variant === 'six'
   const v2 = six && !!p.rules.v
   const ghost = six && (p.rules.v ?? 0) >= 3 ? GHOST_SIX3 : v2 ? GHOST_SIX2 : six ? GHOST_SIX : GHOST
-  const icons = v2 ? ICON_SIX2 : six ? ICON_SIX : undefined
+  const icons = six && p.rules.v === 5 ? ICON_SIX5 : v2 ? ICON_SIX2 : six ? ICON_SIX : undefined
   const current = p.players.find((x) => x.id === p.currentId) ?? p.players[0]
   const [viewId, setViewId] = useState<string | null>(null)
   const viewed = p.players.find((x) => x.id === viewId) ?? current

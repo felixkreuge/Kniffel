@@ -1,5 +1,5 @@
 // Zettel: am Tisch würfeln, am Handy eintragen. Reine Logik – Speichern und Teilen macht zettelStore.ts.
-import { Category, FIXED3, Rules, Scores, SIX_RULES, extraBase, extraPts, isComplete, kit, newRules, pointsFor } from './scoring'
+import { Category, FIXED3, Rules, Scores, extraBase, extraPts, isComplete, kit, newRules, pointsFor } from './scoring'
 
 export interface ZPlayer { id: string; name: string; guest: boolean; scores: Scores; bonus: number }
 /** Eine Änderung. Immer mit fertigen Werten, damit doppeltes Anwenden nichts kaputt macht (Server: zettel_ops) */
@@ -89,10 +89,10 @@ const push = (z: Zettel, op: Op): Zettel => (z.shared ? { ...z, pending: [...(z.
 /** Feld von Spieler `at` eintragen (pts = null leert es) */
 export const enter = (z: Zettel, c: Category, pts: number | null, at = z.cur): Zettel => act(z, { p: z.players[at].id, c, v: pts })
 export const rename = (z: Zettel, id: string, name: string): Zettel => { const op: Op = { p: id, n: name }; return push(applyOp(z, op), op) }
-/** Zettel mit den Regeln vom 30./31.12.2026 (v2, v3) auf die aktuellen umrechnen. Gestrichen bleibt gestrichen. Server: zettel_upgrade */
-export const outdated = (z: Zettel) => z.rules.variant === 'six' && (z.rules.v === 2 || z.rules.v === 3)
+/** Zettel mit den Regeln vom 30./31.12.2026 (v2, v3) und vom 01.01.2027 (v4) auf die aktuellen umrechnen. Gestrichen bleibt gestrichen. Server: zettel_upgrade */
+export const outdated = (z: Zettel) => z.rules.variant === 'six' && [2, 3, 4].includes(z.rules.v ?? 0)
 export const upgrade = (z: Zettel): Zettel => (!outdated(z) ? z : {
-  ...z, rules: SIX_RULES, undo: [],
+  ...z, rules: newRules(true, z.rules.extraBonus), undo: [],
   players: z.players.map((p) => ({ ...p, scores: Object.fromEntries((Object.entries(p.scores) as [Category, number][]).map(([c, v]) => [c, v > 0 ? FIXED3[c] ?? v : 0])) })),
 })
 export const canExtra = (z: Zettel, at = z.cur) => {
