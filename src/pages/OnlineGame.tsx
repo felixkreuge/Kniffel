@@ -13,6 +13,7 @@ import { useAuth } from '../lib/auth'
 import { errText, rpcT, supabase } from '../lib/supabase'
 import type { Game, GamePlayer, Profile } from '../lib/types'
 import { GameView, PlayerView } from '../components/GameView'
+import { hasSoelden } from '../lib/song'
 import { RewardCard } from '../components/Reward'
 import { PhraseRow } from '../components/GameChat'
 import { Sheet, Spinner, TopBar, useToast } from '../components/ui'
@@ -347,6 +348,7 @@ export function OnlineGame() {
     bonus: p.kniffel_bonus,
     dice: resolveDice(p.profiles?.dice),
     cup: p.profiles?.cup ?? 'hertha',
+    soelden: hasSoelden(p.profiles),
     level: levelFor(p.profiles?.xp ?? 0),
     online: p.user_id !== me && game.mode !== 'solo' ? online.has(p.user_id) : undefined,
     hidden: isAsync && p.user_id !== me && game.status === 'playing' && myFilled < fields,

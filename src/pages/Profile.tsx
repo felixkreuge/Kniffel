@@ -27,7 +27,7 @@ export function ProfilePage() {
         <PhraseEdit />
         <div className="glass rounded-2xl px-4 divide-y divide-white/10">
           <PushSettings />
-          <Toggle on={sound} onChange={(v) => { setSoundOn(v); setSound(v); if (!v) stopSong(); if (v) fx.score() }} label="Sound & Vibration" hint="Würfelklackern, Kniffel-Song" />
+          <Toggle on={sound} onChange={(v) => { setSoundOn(v); setSound(v); if (!v) stopSong(); if (v) fx.score() }} label="Sound & Vibration" hint="Würfelklackern, Kniffel-Fanfare" />
           <SongSettings />
           <Toggle
             on={shake}

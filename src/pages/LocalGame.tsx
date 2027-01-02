@@ -10,6 +10,7 @@ import { DICE_PRESETS, resolveDice } from '../lib/cosmetics'
 import { loadRules, loadSixExtra } from './match/rulesStore'
 import { Category, Rules, Scores, extraBonusFor, isComplete, jokerActive, newRules, noDice, noHold, pointsFor, totals } from '../lib/scoring'
 import { fx } from '../lib/fx'
+import { hasSoelden } from '../lib/song'
 import { botHold, botPick, botShouldStop } from '../lib/bot'
 
 interface LP { id: string; name: string; scores: Scores; bonus: number; bot?: boolean; preset: string; cup: string }
@@ -141,7 +142,7 @@ export function LocalGame() {
   }
 
   const views: PlayerView[] = players.map((p) => ({
-    id: p.id, name: p.name, scores: p.scores, bonus: p.bonus, cup: p.cup,
+    id: p.id, name: p.name, scores: p.scores, bonus: p.bonus, cup: p.cup, soelden: p.preset === 'mine' && hasSoelden(profile),
     dice: p.preset === 'mine' ? resolveDice(profile!.dice) : { preset: p.preset, ...DICE_PRESETS[p.preset].style },
   }))
   const sorted = [...players].sort((a, b) => totals(b.scores, b.bonus, rules).total - totals(a.scores, a.bonus, rules).total)

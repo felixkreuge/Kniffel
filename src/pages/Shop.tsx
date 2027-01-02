@@ -14,6 +14,7 @@ import { CoinInfoPill } from '../components/Reward'
 import { CARD_BACKS, PTABLES, DECKEL, DICE_PRESETS, FELTS, DiceFinish, DiceStyle, GEAR_SLOTS, PipStyle, TILES, gearOf, resolveDice, type GearSlot } from '../lib/cosmetics'
 import { errText, supabase } from '../lib/supabase'
 import { fx } from '../lib/fx'
+import { revealSong } from '../lib/song'
 import { fmt, levelFor } from '../lib/levels'
 import type { ShopItem } from '../lib/types'
 
@@ -121,6 +122,7 @@ export function Shop() {
       if (kind === 'dice') { await updateProfile({ dice: { preset: id } }); setStyle(resolveDice({ preset: id })) }
       if (GEAR_SLOTS.some((g) => g.slot === kind)) await updateProfile({ gear: { ...(profile!.gear ?? {}), [kind]: id } })
       fx.hold()
+      if (id === 'soelden' && ['cup', 'dice', 'bg', 'felt'].includes(kind)) revealSong().then((neu) => { if (neu) toast('🤫 Geheimnis entdeckt! Das läuft ab jetzt bei deinem Kniffel', 'good') })
     } catch (e) { toast(errText(e), 'error') }
   }
   const buy = async () => {

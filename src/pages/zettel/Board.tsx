@@ -12,7 +12,7 @@ import { OnlineDot } from '../../components/Friends'
 import { InputSettings, RoundSecret } from '../../components/ZettelSettings'
 import { useSecret } from '../../lib/secret'
 import { fx } from '../../lib/fx'
-import { kniffelParty, prepareSong } from '../../lib/song'
+import { hasSoelden, kniffelParty, prepareSong } from '../../lib/song'
 import { useLongPress } from '../../lib/press'
 import { Group, groupsOf } from './groups'
 import { FilterBar, Keypad, ZettelTable } from './parts'
@@ -26,6 +26,7 @@ const VIEW_KEY = 'kniffel-zettel-ansicht'
 
 export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
   const { profile } = useAuth()
+  const tirol = hasSoelden(profile)
   const me = profile!.id
   const nav = useNavigate()
   const toast = useToast()
@@ -82,7 +83,7 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
     if (news.length === 1 && news[0].p === old.z.players[old.cur]?.id) hold(news[0].p, news[0].c)
   })
 
-  useEffect(() => { prepareSong() }, [])
+  useEffect(() => { prepareSong(tirol) }, [tirol])
   const put = (c: Category, pts: number | null, id: string) => {
     const i = at(id)
     if (lock.current || i === null) return
@@ -92,7 +93,7 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
     store.change(z.id, (x) => { const j = x.players.findIndex((y) => y.id === id); return j < 0 ? x : enter(x, c, pts, j) })
     setOpen(null); setAsk(null)
     if (pts === null) { setLook(id); fx.hold(); return }
-    if (c === 'kniffel' && pts > 0) kniffelParty(z.rules.variant === 'six')
+    if (c === 'kniffel' && pts > 0) kniffelParty(z.rules.variant === 'six', tirol)
     else if (c === 'kniffel5' && pts > 0) fx.kniffel()
     else if (pts > 0) fx.score()
     else fx.zero()
@@ -248,7 +249,7 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
       </div>}
 
       {/* Daumenzone */}
-      {canExtra(z, cur) && <div className="shrink-0 px-3 pt-2"><button type="button" onClick={() => { if (!lock.current) { store.change(z.id, (x) => extra(x, cur)); kniffelParty(z.rules.variant === 'six') } }} data-testid="z-extra" className="w-full h-12 rounded-xl border-2 border-gold/60 text-gold font-black">
+      {canExtra(z, cur) && <div className="shrink-0 px-3 pt-2"><button type="button" onClick={() => { if (!lock.current) { store.change(z.id, (x) => extra(x, cur)); kniffelParty(z.rules.variant === 'six', tirol) } }} data-testid="z-extra" className="w-full h-12 rounded-xl border-2 border-gold/60 text-gold font-black">
             {p.name}: noch ein {k.labels.kniffel} +{extraPts(z.rules)}{p.bonus ? ` (schon +${p.bonus})` : ''}
           </button></div>}
       <div className="shrink-0 px-3 pt-2 pb-safe flex gap-2">

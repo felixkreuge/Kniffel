@@ -1,15 +1,27 @@
 // Der Kniffel-Song: 12 Sekunden Party, wenn ein Kniffel fällt.
-// Für alle: „Oh Oh Tirol“ (scripts/kniffel-song). Eigener Song = Datei, die nur auf diesem Handy liegt (IndexedDB).
+// „Oh Oh Tirol“ (scripts/kniffel-song) ist ein verstecktes Extra: läuft für den ganzen Tisch, wenn der Kniffel jemandem gelingt, der etwas aus der Sölden-Edition ausgerüstet hat. Eigener Song = Datei, die nur auf diesem Handy liegt (IndexedDB).
 import { useSyncExternalStore } from 'react'
 import { audio, fx, soundOn } from './fx'
-import five from '../assets/song/kracher.mp3'
-import sixes from '../assets/song/kracher6.mp3'
+import type { Profile } from './types'
+import tirol from '../assets/song/tirol.mp3'
 
 export const SONG_SEC = 12
 export type SongMode = 'party' | 'own' | 'short'
 const KEY = 'kniffel-song'
 export const songMode = (): SongMode => { try { const m = localStorage.getItem(KEY); return m === 'own' || m === 'short' ? m : 'party' } catch { return 'party' } }
 export const setSongMode = (m: SongMode) => { try { localStorage.setItem(KEY, m) } catch { /* egal */ } }
+
+// ── Versteckt ──
+/** Hat die Person gerade etwas aus der Sölden-Edition ausgerüstet, das man beim Kniffeln sieht? (Besitz prüft der Server beim Ausrüsten) */
+export const hasSoelden = (p?: Pick<Profile, 'cup' | 'dice' | 'background' | 'gear'> | null) =>
+  !!p && (p.cup === 'soelden' || p.dice?.preset === 'soelden' || p.background === 'soelden' || p.gear?.felt === 'soelden')
+/** Zum ersten Mal etwas davon ausgerüstet: das Geheimnis einmal vorspielen */
+export async function revealSong(): Promise<boolean> {
+  try { if (localStorage.getItem('kniffel-song-found')) return false; localStorage.setItem('kniffel-song-found', '1') } catch { return false }
+  await prepareSong(true)
+  if (party && soundOn()) { start({ buf: party, bass: false }, 'Oh Oh Tirol!', true); fx.kniffel(true) }
+  return true
+}
 
 // ── Eigener Song ──
 export interface OwnSong { name: string; file: Blob; start: number; bass: boolean; length: number; rate: number; cut: Float32Array[] }
@@ -42,17 +54,17 @@ export function cutSong(ch: Float32Array[], rate: number, start: number): Float3
 
 // ── Abspielen ──
 type Src = { buf: AudioBuffer; bass: boolean }
-const party: Partial<Record<string, AudioBuffer>> = {}
+let party: AudioBuffer | null = null
 let own: Src | null = null
 const toBuffer = (a: BaseAudioContext, cut: Float32Array[], rate: number) => {
   const b = a.createBuffer(cut.length, Math.max(1, cut[0].length), rate)
   cut.forEach((c, i) => b.getChannelData(i).set(c)); return b
 }
 /** Beim Öffnen einer Partie laden, damit der Song beim Kniffel ohne Verzögerung losgeht */
-export async function prepareSong() {
-  const a = audio(); if (!a || songMode() === 'short') return
+export async function prepareSong(tirolToo: boolean) {
+  const a = audio(); if (!a) return
   if (songMode() === 'own' && !own) { const o = await loadOwn(); if (o) own = { buf: toBuffer(a, o.cut, o.rate), bass: o.bass } }
-  await Promise.all([five, sixes].map(async (u) => { try { party[u] ??= await a.decodeAudioData(await (await fetch(u)).arrayBuffer()) } catch { /* kein Netz: dann die kurze Fanfare */ } }))
+  if (tirolToo && !party && songMode() !== 'short') try { party = await a.decodeAudioData(await (await fetch(tirol)).arrayBuffer()) } catch { /* kein Netz: dann die kurze Fanfare */ }
 }
 
 /** Superbass: Tiefen hoch und dazu Obertöne, damit er auch aus kleinen Handy-Boxen drückt. Am Ende ein Begrenzer gegen Kratzen */
@@ -73,18 +85,18 @@ export function bassChain(a: BaseAudioContext, input: AudioNode, bass: boolean):
   return out
 }
 
-export interface Playing { id: number; six: boolean; test: boolean }
+export interface Playing { id: number; title: string; test: boolean }
 let now: Playing | null = null, halt: (() => void) | null = null, ids = 0
 const subs = new Set<() => void>()
 const set = (p: Playing | null) => { now = p; subs.forEach((f) => f()) }
 export const useSong = () => useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f) } }, () => now)
 export function stopSong() { halt?.(); halt = null; if (now) set(null) }
 
-function start({ buf, bass }: Src, six: boolean, ready: boolean, test = false): boolean {
+function start({ buf, bass }: Src, title: string, ready: boolean, test = false): boolean {
   const a = audio(); if (!a) return false
   stopSong()
   const src = a.createBufferSource(); src.buffer = buf
-  const vol = a.createGain(); vol.gain.value = 0.95
+  const vol = a.createGain(); vol.gain.value = 0.9
   ;(ready ? src : bassChain(a, src, bass)).connect(vol).connect(a.destination)
   const id = ++ids
   let over = false
@@ -94,18 +106,18 @@ function start({ buf, bass }: Src, six: boolean, ready: boolean, test = false): 
   // Wer die App noch nicht berührt hat, darf vom Browser aus keinen Ton hören. Dann lieber gar nicht als irgendwann später
   if (a.state === 'running') go()
   else { const t = Date.now(); a.resume().then(() => { if (Date.now() - t < 1500) go(); else if (now?.id === id) stopSong() }).catch(() => {}); setTimeout(() => { if (a.state !== 'running' && now?.id === id) stopSong() }, 1500) }
-  set({ id, six, test })
+  set({ id, title, test })
   return true
 }
-/** Ein Kniffel ist gefallen. six = Sechs Gleiche im 6er-Kniffel */
-export function kniffelParty(six: boolean) {
-  const mode = songMode(), p = party[six ? sixes : five]
-  const s = !soundOn() || mode === 'short' ? null : mode === 'own' && own ? own : p ? { buf: p, bass: false } : null
-  fx.kniffel(!!s && start(s, six, s !== own))
+/** Ein Kniffel ist gefallen. six = Sechs Gleiche im 6er-Kniffel, soelden = wer gewürfelt hat, trägt Sölden */
+export function kniffelParty(six: boolean, soelden: boolean) {
+  const mode = songMode()
+  const s = !soundOn() || mode === 'short' ? null : mode === 'own' && own ? own : soelden && party ? { buf: party, bass: false } : null
+  fx.kniffel(!!s && start(s, six ? '6er-Kniffel!' : 'Kniffel!', s !== own))
 }
 /** Probehören in den Einstellungen */
-export async function testParty(six: boolean) { await prepareSong(); const p = party[six ? sixes : five]; return !!p && start({ buf: p, bass: false }, six, true, true) }
-export function testOwn(cut: Float32Array[], rate: number, bass: boolean) { const a = audio(); return !!a && start({ buf: toBuffer(a, cut, rate), bass }, false, false, true) }
+export async function testParty() { await prepareSong(true); return !!party && start({ buf: party, bass: false }, '', true, true) }
+export function testOwn(cut: Float32Array[], rate: number, bass: boolean) { const a = audio(); return !!a && start({ buf: toBuffer(a, cut, rate), bass }, '', false, true) }
 
 /** Einmal beim Start: Ton beim ersten Tippen freischalten, damit auch Zuschauer den Song hören; weg vom Bildschirm = aus */
 export function startSong() {

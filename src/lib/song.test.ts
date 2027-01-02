@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cutSong, SONG_SEC } from './song'
+import { cutSong, hasSoelden, SONG_SEC } from './song'
 
 const rate = 1000
 const tone = (sec: number, vol: number) => Float32Array.from({ length: sec * rate }, (_, i) => vol * Math.sin(i * 0.5))
@@ -23,5 +23,14 @@ describe('eigener Kniffel-Song', () => {
     expect(out.length).toBe(2); expect(out[0].length).toBe(2 * rate)
     expect(out[0][0]).toBeCloseTo(0); expect(Math.abs(out[0][out[0].length - 1])).toBeLessThan(0.01)
     expect(c).toEqual(before)
+  })
+})
+
+describe('verstecktes Extra', () => {
+  const p = { cup: 'hertha', dice: { preset: 'hertha' }, background: 'hertha', gear: {} }
+  it('zählt nur, was ausgerüstet und beim Kniffeln zu sehen ist', () => {
+    for (const x of [{ cup: 'soelden' }, { dice: { preset: 'soelden' } }, { background: 'soelden' }, { gear: { felt: 'soelden' } }]) expect(hasSoelden({ ...p, ...x })).toBe(true)
+    expect(hasSoelden(p)).toBe(false); expect(hasSoelden(null)).toBe(false)
+    expect(hasSoelden({ ...p, gear: { cards: 'soelden', fleet: 'soelden', jubel: 'soelden' } })).toBe(false)
   })
 })

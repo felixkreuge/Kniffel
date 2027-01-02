@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import confetti from 'canvas-confetti'
+import { useAuth } from '../lib/auth'
 import { audio, fx, soundOn } from '../lib/fx'
-import { cutSong, dropOwn, loadOwn, prepareSong, saveOwn, setSongMode, SongMode, songMode, SONG_SEC, stopSong, testOwn, testParty, useSong } from '../lib/song'
+import { cutSong, hasSoelden, dropOwn, loadOwn, prepareSong, saveOwn, setSongMode, SongMode, songMode, SONG_SEC, stopSong, testOwn, testParty, useSong } from '../lib/song'
 import { Sheet, Spinner, Toggle, useToast } from './ui'
 
-/** Takt des Songs: 140 BPM, erster Schlag bei 0,24 s */
-const BEAT = 60 / 140, FIRST = 0.24
+/** Takt des Songs: 140 BPM, erster Schlag bei 0,07 s */
+const BEAT = 60 / 140, FIRST = 0.07
 const COLORS = ['#005ca9', '#ffffff', '#3fd0ff', '#ffc83d']
 const Bars = () => <span className="flex items-end gap-[3px] h-5" aria-hidden>{[0, 1, 2, 3].map((i) => <i key={i} className="song-bar w-1 h-5 rounded-full bg-gold origin-bottom" style={{ animationDelay: `${FIRST - BEAT * (1 + i * 0.3)}s` }} />)}</span>
 
@@ -17,7 +18,7 @@ export function SongParty() {
   useEffect(() => {
     if (!song || song.test) return
     const shots = [8, 16, 25].map((n) => setTimeout(() => {
-      for (const x of [0, 1]) confetti({ particleCount: song.six ? 110 : 70, angle: x ? 120 : 60, spread: 75, startVelocity: 55, origin: { x, y: 0.75 }, colors: COLORS, disableForReducedMotion: true })
+      for (const x of [0, 1]) confetti({ particleCount: 90, angle: x ? 120 : 60, spread: 75, startVelocity: 55, origin: { x, y: 0.75 }, colors: COLORS, disableForReducedMotion: true })
     }, (FIRST + n * BEAT) * 1000))
     return () => shots.forEach(clearTimeout)
   }, [song])
@@ -28,7 +29,7 @@ export function SongParty() {
           <div className="song-lights absolute inset-0" aria-hidden>{[0, 1, 2, 3].map((i) => <i key={i} className={`song-beam song-beam-${i}`} />)}</div>
           <div className="absolute inset-x-0 top-0 pt-safe flex justify-center">
             <motion.button type="button" initial={{ y: -60 }} animate={{ y: 0 }} onClick={stopSong} data-testid="song-stop" aria-label="Song ausmachen"
-              className="pointer-events-auto h-12 px-4 rounded-full bg-navy border-2 border-gold flex items-center gap-3 font-black shadow-xl"><Bars />{song.six ? '6er-Kniffel!' : 'Kniffel!'}<span className="text-xl">🔇</span></motion.button>
+              className="pointer-events-auto h-12 px-4 rounded-full bg-navy border-2 border-gold flex items-center gap-3 font-black shadow-xl"><Bars />{song.title}<span className="text-xl">🔇</span></motion.button>
           </div>
         </motion.div>
       )}
@@ -45,27 +46,30 @@ async function decode(file: Blob, name: string): Promise<Loaded> {
 }
 
 const MODES: { id: SongMode; icon: string; t: string; d: string }[] = [
-  { id: 'party', icon: '🍻', t: 'Oh Oh Tirol', d: 'De Bouwers, 12 Sekunden Après-Ski. Beim 6er-Kniffel mit noch mehr Bass' },
+  { id: 'party', icon: '🍻', t: 'Oh Oh Tirol', d: 'Dein Geheimnis: läuft, solange du Sölden trägst, für alle am Tisch' },
   { id: 'own', icon: '🎵', t: 'Eigener Song', d: 'Musikdatei von deinem Handy, mit Superbass' },
-  { id: 'short', icon: '🔔', t: 'Nur kurze Fanfare', d: 'Ohne Song' },
+  { id: 'short', icon: '🔔', t: 'Immer nur Fanfare', d: 'Nie ein Song, egal wer würfelt' },
 ]
+/** Ohne Sölden: nichts verraten */
+const NORMAL: (typeof MODES)[number] = { id: 'party', icon: '🎲', t: 'Standard', d: 'Kurze Fanfare' }
 /** Zeile im Profil + Fenster: was läuft beim Kniffel? */
 export function SongSettings() {
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState(songMode)
+  const soelden = hasSoelden(useAuth().profile)
   const close = () => { stopSong(); setOpen(false); setMode(songMode()) }
   return (
     <>
-      <button type="button" onClick={() => { fx.hold(); setOpen(true) }} data-testid="song-open" className="w-full flex items-center gap-3 py-3 text-left">
-        <div className="flex-1"><div className="font-semibold">Kniffel-Song</div><div className="text-xs text-muted">{MODES.find((m) => m.id === mode)!.t}, läuft bei jedem Kniffel am Tisch</div></div>
+      <button type="button" onClick={() => { fx.hold(); setMode(songMode()); setOpen(true) }} data-testid="song-open" className="w-full flex items-center gap-3 py-3 text-left">
+        <div className="flex-1"><div className="font-semibold">Kniffel-Song</div><div className="text-xs text-muted">{(!soelden && mode === 'party' ? NORMAL : MODES.find((m) => m.id === mode)!).t}, bei jedem Kniffel am Tisch</div></div>
         <span className="text-muted text-xl">›</span>
       </button>
-      <Sheet open={open} onClose={close} title="Kniffel-Song 🎶">{open && <Pick mode={mode} setMode={setMode} />}</Sheet>
+      <Sheet open={open} onClose={close} title="Kniffel-Song 🎶">{open && <Pick mode={mode} setMode={setMode} soelden={soelden} />}</Sheet>
     </>
   )
 }
 
-function Pick({ mode, setMode }: { mode: SongMode; setMode: (m: SongMode) => void }) {
+function Pick({ mode, setMode, soelden }: { soelden: boolean; mode: SongMode; setMode: (m: SongMode) => void }) {
   const toast = useToast()
   const nav = useNavigate()
   const song = useSong()
@@ -86,7 +90,7 @@ function Pick({ mode, setMode }: { mode: SongMode; setMode: (m: SongMode) => voi
     return () => { alive.current = false }
   }, [])
   const last = src ? Math.max(0, src.length - SONG_SEC) : 0
-  const choose = (m: SongMode) => { stopSong(); fx.hold(); setMode(m); if (m !== 'own' || saved) { setSongMode(m); prepareSong() } }
+  const choose = (m: SongMode) => { stopSong(); fx.hold(); setMode(m); if (m !== 'own' || saved) { setSongMode(m); prepareSong(false) } }
   const change = (f: () => void) => { stopSong(); f(); setSaved(false) }
   const open = async (f?: File) => {
     if (!f) return
@@ -96,13 +100,13 @@ function Pick({ mode, setMode }: { mode: SongMode; setMode: (m: SongMode) => voi
     setBusy(false)
   }
   const listen = () => { if (song) stopSong(); else if (!soundOn()) toast('Schalte erst „Sound & Vibration“ ein'); else if (src) testOwn(cutSong(src.ch, src.rate, start), src.rate, bass) }
-  const party = (six: boolean) => { if (song && song.six === six) stopSong(); else if (!soundOn()) toast('Schalte erst „Sound & Vibration“ ein'); else testParty(six).then((ok) => { if (!ok) toast('Song lädt gerade nicht, nochmal versuchen', 'error') }) }
+  const party = () => { if (song) stopSong(); else if (!soundOn()) toast('Schalte erst „Sound & Vibration“ ein'); else testParty().then((ok) => { if (!ok) toast('Song lädt gerade nicht, nochmal versuchen', 'error') }) }
   const save = async () => {
     if (!src) return
     setBusy(true)
     try {
       await saveOwn({ name: src.name, file: src.file, start, bass, length: src.length, rate: src.rate, cut: cutSong(src.ch, src.rate, start) })
-      setSongMode('own'); setSaved(true); await prepareSong(); toast('Läuft ab jetzt bei jedem Kniffel 🎶', 'good')
+      setSongMode('own'); setSaved(true); await prepareSong(false); toast('Läuft ab jetzt bei jedem Kniffel 🎶', 'good')
     } catch { toast('Auf dem Handy ist kein Platz dafür', 'error') }
     setBusy(false)
   }
@@ -110,18 +114,16 @@ function Pick({ mode, setMode }: { mode: SongMode; setMode: (m: SongMode) => voi
 
   return (
     <div className="flex flex-col gap-2 pb-2">
-      {MODES.map((m) => (
+      {MODES.map((m) => (m.id === 'party' && !soelden ? NORMAL : m)).map((m) => (
         <button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => choose(m.id)} data-testid={`song-${m.id}`}
           className={`flex items-center gap-3 text-left rounded-2xl px-4 py-3 border-2 ${mode === m.id ? 'border-cyan bg-cyan/10' : 'border-white/10 bg-white/5'}`}>
           <span className="text-2xl">{m.icon}</span><span className="flex-1"><b className="block">{m.t}</b><span className="text-xs text-muted">{m.d}</span></span>
         </button>
       ))}
-      {mode === 'party' && (
-        <div className="grid grid-cols-2 gap-2 mt-1">
-          {[false, true].map((six) => <button key={String(six)} type="button" onClick={() => party(six)} data-testid={six ? 'song-test6' : 'song-test'} className="h-14 rounded-2xl btn-gold font-black">{song && song.six === six ? '■ Stopp' : six ? '▶ 6er-Kniffel' : '▶ Kniffel'}</button>)}
-        </div>
+      {mode === 'party' && soelden && (
+        <button type="button" onClick={party} data-testid="song-test" className="mt-1 h-14 rounded-2xl btn-gold font-black">{song ? '■ Stopp' : '▶ Anhören'}</button>
       )}
-      {mode !== 'short' && (
+      {((mode === 'party' && soelden) || (mode === 'own' && saved)) && (
         <div className="order-last mt-1 flex flex-col gap-2">
           <div className="text-sm"><b>Im Spiel testen</b> <span className="text-muted">Gegen den Bot, jeder deiner Würfe ist ein Kniffel. Ohne Coins und Statistik.</span></div>
           <div className="grid grid-cols-2 gap-2">

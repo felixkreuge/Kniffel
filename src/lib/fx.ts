@@ -95,7 +95,7 @@ export const fx = {
   turn() { vibrate([10, 60, 10]); tone(0, 880, 0.08); tone(0.1, 1320, 0.1) },
   /** song = der Kniffel-Song läuft schon (lib/song.ts), dann ohne Fanfare */
   kniffel(song = false) {
-    vibrate(song ? [60, 40, 60, 40, 200, 270, 90, 339, 90, 339, 90, 339, 90, 339, 200] : [60, 40, 60, 40, 200])
+    vibrate(song ? [60, 40, 60, 40, 200, 100, 90, 339, 90, 339, 90, 339, 90, 339, 200] : [60, 40, 60, 40, 200])
     if (!song) [523, 659, 784, 1047, 1319].forEach((f, i) => tone(i * 0.09, f, 0.25, 0.14))
     const colors = ['#005ca9', '#ffffff', '#3fd0ff', '#ffc83d']
     confetti({ particleCount: 160, spread: 100, origin: { y: 0.65 }, colors, disableForReducedMotion: true })

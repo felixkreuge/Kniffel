@@ -29,6 +29,8 @@ export interface PlayerView {
   cup: string
   level?: number
   online?: boolean
+  /** Trägt etwas aus der Sölden-Edition (verstecktes Extra beim Kniffel) */
+  soelden?: boolean
   /** Unabhängiges Duell: Punkte verdeckt, nur Fortschritt */
   hidden?: boolean
   forfeited?: boolean
@@ -130,14 +132,15 @@ export function GameView(p: Props) {
   useEffect(() => setSel(null), [p.rollKey, p.currentId])
   useEffect(() => setViewId(null), [p.currentId]) // Ansicht folgt dem aktiven Spieler
 
-  useEffect(() => { prepareSong() }, [])
+  const tirol = p.players.some((x) => x.soelden)
+  useEffect(() => { prepareSong(tirol) }, [tirol])
   useEffect(() => {
     // rollKey 0 = gerade erst geöffnet, der Kniffel lag schon da
     if (!p.rolling && p.rollNo > 0 && p.rollKey > 0 && (isKniffel(p.dice) || !!potentials(p.dice, current.scores, p.rules).kniffel5) && lastCelebrated.current !== p.rollKey) {
       lastCelebrated.current = p.rollKey
       // 6er: der Song gehört dem 6er-Kniffel, fünf Gleiche bekommen die kurze Fanfare
       const real = isKniffel(p.dice)
-      if (real) kniffelParty(six); else fx.kniffel()
+      if (real) kniffelParty(six, !!current.soelden); else fx.kniffel()
       setBigKniffel(real && six ? '6ER-KNIFFEL!' : 'KNIFFEL!')
       // Timer bewusst NICHT im Cleanup löschen – sonst bleibt das Overlay bei Re-Render hängen
       clearTimeout(kniffelTimer.current)
