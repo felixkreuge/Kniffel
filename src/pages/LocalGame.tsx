@@ -42,6 +42,9 @@ export function LocalGame() {
   const [rollKey, setRollKey] = useState(0)
   const [rolling, setRolling] = useState(false)
   const [handover, setHandover] = useState<string | null>(null)
+  // Testspiel aus „Kniffel-Song“ (?test=3): die ersten eigenen Würfe sind ein Kniffel. Läuft nur hier auf dem Handy, zählt nirgends
+  const gift = useRef(mode === 'bot' ? Math.min(3, Number(params.get('test')) || 0) : 0)
+  const [gifts, setGifts] = useState(gift.current)
   const state = useRef({ dice, held, rollNo, players, cur })
   state.current = { dice, held, rollNo, players, cur }
 
@@ -55,7 +58,13 @@ export function LocalGame() {
     setRolling(true)
     fx.shake()
     setTimeout(() => {
-      setDice(s.dice.map((v, i) => (hh[i] ? v : rnd())))
+      if (gift.current > 0 && !s.players[s.cur].bot) {
+        setGifts(--gift.current)
+        const kept = hh.indexOf(true) // gehaltene Würfel bleiben, wie sie sind
+        let n = kept >= 0 ? s.dice[kept] : rnd()
+        while (kept < 0 && n === s.dice[0]) n = rnd()
+        setDice(s.dice.map((v, i) => (hh[i] ? v : n)))
+      } else setDice(s.dice.map((v, i) => (hh[i] ? v : rnd())))
       setHeld(hh)
       setRollNo(s.rollNo + 1)
       setRollKey((k) => k + 1)
@@ -157,7 +166,7 @@ export function LocalGame() {
         onToggleHold={(i) => { fx.hold(); setHeld(held.map((x, j) => (j === i ? !x : x))) }}
         onRoll={() => doRoll(held)}
         onScore={doScore}
-        top={<TopBar back="/" title={<span className="text-base">{mode === 'bot' ? 'Gegen Kalle (Bot)' : 'Pass & Play'}{six ? ' · 6er' : ''}</span>}
+        top={<TopBar back="/" title={<span className="text-base">{params.get('test') ? `Testspiel${gifts ? ` · noch ${gifts}× Kniffel` : ''}` : mode === 'bot' ? 'Gegen Kalle (Bot)' : 'Pass & Play'}{six && !params.get('test') ? ' · 6er' : ''}</span>}
           right={<GameMenu six={six}>{() => <div className="glass rounded-2xl px-4"><SecretToggle /></div>}</GameMenu>} />}
         waitingText={current?.bot ? 'Kalle überlegt…' : '…'}
       />

@@ -61,7 +61,7 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
   Die Edge Function wird **nicht** von GitHub Actions ausgerollt: `POST /v1/projects/{ref}/functions/deploy?slug=push` (Management-API, `verify_jwt: false`).
   Geheimes nur bei Supabase: Function-Secrets `PUSH_KEY`, `VAPID_PUBLIC`, `VAPID_PRIVATE`, Vault `push_key`, `push_url`
 - **Kniffel-Song**: `lib/song.ts` (Abspielen, Superbass, eigene Datei in IndexedDB), `components/Song.tsx` (Lichter, 🔇, Einstellungen im Profil), Dateien `src/assets/song/`, neu schneiden: `scripts/kniffel-song/README.md`.
-  Läuft auf jedem Handy, das die Partie offen hat; im 6er nur bei sechs Gleichen, fünf Gleiche = kurze Fanfare. Auslösen immer über `kniffelParty(six)`
+  Läuft auf jedem Handy, das die Partie offen hat; im 6er nur bei sechs Gleichen, fünf Gleiche = kurze Fanfare. Auslösen immer über `kniffelParty(six)`. Testspiel: `/local/bot?test=3` (Knöpfe im Profil), nur lokal, zählt nirgends
 - Live-Updates: **ein** privater Kanal pro Person (`src/lib/live.ts`, `onLive`), beschickt von Triggern (Migration 0025). Kein `postgres_changes` mehr verwenden:
   das prüft jede Änderung für jedes offene Handy. Neue Tabelle live = Trigger mit `live_send`. Presence/Emojis/Chat laufen über den Spielkanal. Nachfragen per Timer nur als Sicherheitsnetz
 - Tempo auf dem Handy: kein `backdrop-filter`, keine Dauer-Animation im App-Hintergrund (Ausnahme: das Meer bei Schiffe versenken, ein Bild per `transform`), nur `transform`/`opacity` animieren

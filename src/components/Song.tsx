@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import confetti from 'canvas-confetti'
 import { audio, fx, soundOn } from '../lib/fx'
@@ -66,6 +67,7 @@ export function SongSettings() {
 
 function Pick({ mode, setMode }: { mode: SongMode; setMode: (m: SongMode) => void }) {
   const toast = useToast()
+  const nav = useNavigate()
   const song = useSong()
   const pick = useRef<HTMLInputElement>(null)
   const [src, setSrc] = useState<Loaded | null>(null)
@@ -117,6 +119,14 @@ function Pick({ mode, setMode }: { mode: SongMode; setMode: (m: SongMode) => voi
       {mode === 'party' && (
         <div className="grid grid-cols-2 gap-2 mt-1">
           {[false, true].map((six) => <button key={String(six)} type="button" onClick={() => party(six)} data-testid={six ? 'song-test6' : 'song-test'} className="h-14 rounded-2xl btn-gold font-black">{song && song.six === six ? '■ Stopp' : six ? '▶ 6er-Kniffel' : '▶ Kniffel'}</button>)}
+        </div>
+      )}
+      {mode !== 'short' && (
+        <div className="order-last mt-1 flex flex-col gap-2">
+          <div className="text-sm"><b>Im Spiel testen</b> <span className="text-muted">Gegen den Bot, deine ersten 3 Würfe sind ein Kniffel. Ohne Coins und Statistik.</span></div>
+          <div className="grid grid-cols-2 gap-2">
+            {[false, true].map((six) => <button key={String(six)} type="button" onClick={() => { if (!soundOn()) return toast('Schalte erst „Sound & Vibration“ ein'); stopSong(); nav(`/local/bot?test=3${six ? '&v=six' : ''}`) }} data-testid={six ? 'song-game6' : 'song-game'} className="h-14 rounded-2xl btn-primary font-black">{six ? '🎲 6er-Kniffel' : '🎲 Kniffel'}</button>)}
+          </div>
         </div>
       )}
       {mode === 'own' && (
