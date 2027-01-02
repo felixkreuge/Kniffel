@@ -3,8 +3,9 @@ import vectors from './vectors6.json'
 import vectors2 from './vectors6v2.json'
 import vectors3 from './vectors6v3.json'
 import vectors5 from './vectors6v5.json'
+import vectors6 from './vectors6v6.json'
 import { botHold, botPick, botShouldStop } from './bot'
-import { Category, Scores, SIX_RULES, DEFAULT_RULES, isComplete, kit, newRules, potentials, scoreForSix, scoreForSix2, scoreForSix3, scoreForSix5, totals, Rules } from './scoring'
+import { Category, Scores, SIX_RULES, DEFAULT_RULES, isComplete, kit, newRules, potentials, scoreForSix, scoreForSix2, scoreForSix3, scoreForSix5, scoreForSix6, totals, Rules } from './scoring'
 import { ZRow, Zettel, allDone, applyOp, canExtra, enter, extra, inFilter, mergeRow, newZettel, possible, rangeText, undo, rename, upgrade } from './zettel'
 import { groupsOf } from '../pages/zettel/groups'
 import { readStore } from './zettelStore'
@@ -16,6 +17,7 @@ describe('6er-Kniffel', () => {
   for (const v of vectors) it(`${v.dice.join('')} → ${v.cat} = ${v.expected}`, () => expect(scoreForSix(v.dice, v.cat as Category)).toBe(v.expected))
   for (const v of vectors3) it(`v3 ${v.dice.join('')} → ${v.cat} = ${v.expected}`, () => expect(scoreForSix3(v.dice, v.cat as Category)).toBe(v.expected))
   for (const v of vectors5) it(`v5 ${v.dice.join('')} → ${v.cat} = ${v.expected}`, () => expect(scoreForSix5(v.dice, v.cat as Category)).toBe(v.expected))
+  for (const v of vectors6) it(`v6 ${v.dice.join('')} → ${v.cat} = ${v.expected}`, () => expect(scoreForSix6(v.dice, v.cat as Category)).toBe(v.expected))
   for (const v of vectors2) it(`v2 ${v.dice.join('')} → ${v.cat} = ${v.expected}`, () => expect(scoreForSix2(v.dice, v.cat as Category)).toBe(v.expected))
   it('v5: Kleine Straße schon aus vier Würfeln, Große aus fünf, alte Partien bleiben', () => {
     const p = (d: number[], r: Rules = SIX_RULES) => { const x = potentials(d, {}, r); return [x.smallStraight, x.largeStraight, x.fullStraight] }
@@ -25,6 +27,18 @@ describe('6er-Kniffel', () => {
     expect(p([1, 2, 3, 4, 5, 5])).toEqual([30, 40, 0])
     expect(p([6, 5, 4, 3, 2, 1])).toEqual([30, 40, 50])
     expect(p([1, 2, 3, 4, 4, 6], { ...SIX_RULES, v: 4 })).toEqual([0, 0, 0])
+  })
+  it('v6: vier Gleiche sind zwei Paare, Großes Full House zählt als Drei Paare', () => {
+    const p = (d: number[], r: Rules = SIX_RULES) => { const x = potentials(d, {}, r); return [x.twoPairs, x.threePairs] }
+    expect(p([5, 5, 5, 5, 2, 2])).toEqual([24, 35])
+    expect(p([1, 1, 3, 3, 6, 6])).toEqual([20, 35])
+    expect(p([4, 4, 4, 4, 4, 4])).toEqual([24, 35])
+    expect(p([5, 5, 5, 5, 5, 2])).toEqual([27, 0])
+    expect(p([5, 5, 5, 5, 1, 2])).toEqual([23, 0])
+    expect(p([3, 3, 3, 6, 6, 6])).toEqual([27, 0])
+    expect(p([3, 3, 3, 1, 2, 6])).toEqual([0, 0])
+    expect(p([5, 5, 5, 5, 2, 2], { ...SIX_RULES, v: 5 })).toEqual([24, 0])
+    expect(p([5, 5, 5, 5, 1, 2], { ...SIX_RULES, v: 5 })).toEqual([0, 0])
   })
   it('alte Partien: 23 Felder, Bonus 100 ab 84', () => {
     expect(kit(OLD_SIX).cats).toHaveLength(23)
@@ -74,6 +88,7 @@ describe('Zettel', () => {
     expect(upgrade(n)).toBe(n)
     expect(upgrade({ ...z, rules: { ...z.rules, secret: true } }).rules.secret).toBe(true) // geheim bleibt geheim
     expect(upgrade({ ...n, rules: { ...SIX_RULES, v: 3 } })).toEqual({ ...n, undo: [] })
+    expect(upgrade({ ...n, rules: { ...SIX_RULES, v: 5 } })).toEqual({ ...n, undo: [] })
     expect(upgrade({ ...n, rules: { ...newRules(true, true), v: 4 } }).rules).toEqual(newRules(true, true)) // +75 bleibt an
   })
   it('Gast umbenennen geht, Account nicht, Dran-Sein bleibt', () => {
@@ -89,7 +104,7 @@ describe('Zettel', () => {
     expect(possible('threeKind', OLD_SIX)).toEqual([3, 6, 9, 12, 15, 18])
     expect(possible('threeKind', SIX_RULES)).toEqual(span(6, 36))
     expect(possible('fourKind', SIX_RULES)).toEqual(span(6, 36))
-    expect(possible('twoPairs', SIX_RULES)).toEqual(span(8, 34))
+    expect(possible('twoPairs', SIX_RULES)).toEqual(span(6, 36))
     expect(possible('superChance', SIX_RULES)).toEqual(span(6, 36).map((v) => v * 2))
     expect([possible('threePairs', SIX_RULES), possible('tower', SIX_RULES), possible('villa', SIX_RULES)]).toEqual([[35], [40], [45]])
     expect((['smallStraight', 'largeStraight', 'fullStraight', 'fullHouse', 'kniffel'] as Category[]).map((c) => possible(c, SIX_RULES))).toEqual([[30], [40], [50], [25], [75]])

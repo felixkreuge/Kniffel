@@ -60,6 +60,14 @@ select t_assert(kniffel_cats('{"variant":"six","v":5}') = kniffel_cats('{"varian
   and kniffel_rules('{"variant":"six","v":5,"extraBonus":true}') = '{"variant":"six","extraBonus":true,"joker":false,"v":5,"xb":75}', 'v5 = Felder, Bonus und Schalter von v4');
 select t_assert(kniffel_points('{"variant":"six","v":5}', '{1,2,3,4,4,6}', 'smallStraight', false) = 30 and kniffel_points('{"variant":"six","v":4}', '{1,2,3,4,4,6}', 'smallStraight', false) = 0
   and kniffel_points('{"variant":"six","v":5}', '{1,2,3,4,5,5}', 'largeStraight', false) = 40, 'v5 Straßen, v4 unberührt');
+-- v6: gleiche Paare zählen, sonst wie v5
+select t_assert(kniffel_cats('{"variant":"six","v":6}') = kniffel_cats('{"variant":"six","v":5}')
+  and kniffel_sum('{"variant":"six","v":6}', '{"ones":3,"twos":10,"sixes":30,"fives":30}', 0) = 118
+  and kniffel_rules('{"variant":"six","v":6,"extraBonus":true}') = '{"variant":"six","extraBonus":true,"joker":false,"v":6,"xb":75}', 'v6 = Felder, Bonus und Schalter von v5');
+select t_assert(kniffel_points('{"variant":"six","v":6}', '{5,2,5,5,2,5}', 'threePairs', false) = 35 and kniffel_points('{"variant":"six","v":5}', '{5,2,5,5,2,5}', 'threePairs', false) = 0
+  and kniffel_points('{"variant":"six","v":6}', '{5,5,5,5,1,2}', 'twoPairs', false) = 23, 'v6 Paare, v5 unberührt');
+select t_assert(t_vals('six6', 'twoPairs') = (select array_agg(x) from generate_series(6, 36) x) and t_vals('six6', 'threePairs') = '{35}', 'v6 Zwei Paare 6–36');
+select t_assert(t_vals('six6', c) = t_vals('six3', c), 'v6 Werte wie v5: ' || c) from unnest(kniffel_cats('{"variant":"six","v":6}')) c where c <> 'twoPairs';
 -- v4: wie v3, Bonus 45
 select t_assert(kniffel_rules('{"variant":"six","v":4}')->>'v' = '4' and kniffel_cats('{"variant":"six","v":4}') = kniffel_cats('{"variant":"six","v":3}') and kniffel_variant('{"variant":"six","v":4}') = 'six3', 'v4 = Felder und Punkte von v3');
 select t_assert(kniffel_sum('{"variant":"six","v":4}', '{"ones":3,"twos":10,"sixes":30,"fives":30}', 0) = 118, 'v4 Bonus 45 ab 73');
@@ -82,7 +90,7 @@ select t_assert((select status = 'finished' from games where id = t_z('g')), 'v2
 insert into t_ctx values ('old', create_group_game('duel', '{"variant":"six"}', array[:B]::uuid[]));
 select forfeit_game(t_z('old'));
 insert into t_ctx values ('rm', rematch(t_z('old')));
-select t_assert((select rules->>'v' = '5' from games where id = t_z('rm')), 'Revanche nach aktuellen Regeln');
+select t_assert((select rules->>'v' = '6' from games where id = t_z('rm')), 'Revanche nach aktuellen Regeln');
 
 -- ── Geteilter Zettel ──
 insert into t_ctx values ('z', gen_random_uuid()::text), ('z2', gen_random_uuid()::text);
@@ -145,11 +153,11 @@ select zettel_ops(t_z('z3'), jsonb_build_array(jsonb_build_object('p', 'g1', 'n'
 select t_assert((select players->1->>'name' = 'Oma Erna mit d' and players->0->>'name' <> 'Hacker' and cur = 1 from zettel where id = t_z('z3')), 'Gast umbenannt, Account nicht');
 select t_as(:C); select t_expect_error($$select zettel_upgrade(t_z('z3'))$$, 'nicht gefunden');
 select t_as(:A); select zettel_upgrade(t_z('z3')); select zettel_upgrade(t_z('z3'));
-select t_assert((select rules->>'v' = '5' and cur = 1 and players->0->'scores' = '{"smallStraight":30,"largeStraight":0,"fullHouse":25,"kniffel":75,"threeKind":17,"villa":45}' and players->1->'scores' = '{}' from zettel where id = t_z('z3')), 'umgerechnet, gestrichen bleibt');
+select t_assert((select rules->>'v' = '6' and cur = 1 and players->0->'scores' = '{"smallStraight":30,"largeStraight":0,"fullHouse":25,"kniffel":75,"threeKind":17,"villa":45}' and players->1->'scores' = '{}' from zettel where id = t_z('z3')), 'umgerechnet, gestrichen bleibt');
 insert into t_ctx values ('z4', gen_random_uuid()::text);
 select zettel_create(t_z('z4'), '', '{"variant":"six","v":3}', jsonb_build_array(pg_temp.pl(:A, false, '{"fullHouse":25,"chance":20}'), pg_temp.pl(:B, false)), 0);
 select zettel_upgrade(t_z('z4'));
-select t_assert((select rules->>'v' = '5' and players->0->'scores' = '{"fullHouse":25,"chance":20}' from zettel where id = t_z('z4')), 'v3 umgerechnet: nur der Bonus ändert sich');
+select t_assert((select rules->>'v' = '6' and players->0->'scores' = '{"fullHouse":25,"chance":20}' from zettel where id = t_z('z4')), 'v3 umgerechnet: nur der Bonus ändert sich');
 reset role;
 
 -- „Spannend bis zum Schluss“ für alle: nur der Ersteller schaltet, bleibt bei Revanche und Umrechnen

@@ -60,10 +60,12 @@ const PAR2: Partial<Record<Category, number>> = {
 const PAR3: typeof PAR2 = { ...PAR2, smallStraight: 18, largeStraight: 24, fullStraight: 19, fullHouse: 21, kniffel: 5 }
 /** v5: Straßen schon ab 4 bzw. 5 in Folge, also viel leichter */
 const PAR5: typeof PAR2 = { ...PAR3, smallStraight: 26, largeStraight: 29 }
+/** v6: 4 + 2 zählt auch als Drei Paare (SQL: kniffel_bot_six) */
+const PAR6: typeof PAR2 = { ...PAR5, threePairs: 22 }
 function sixBest(dice: number[], scores: Scores, rules: Rules): { cat: Category; val: number } {
   let best: { cat: Category; val: number } | null = null
   for (const [cat, pts] of Object.entries(potentials(dice, scores, rules)) as [Category, number][]) {
-    const val = pts - ((rules.v === 5 ? PAR5 : (rules.v ?? 0) >= 3 ? PAR3 : rules.v === 2 ? PAR2 : PAR)[cat] ?? 0)
+    const val = pts - (((rules.v ?? 0) >= 6 ? PAR6 : rules.v === 5 ? PAR5 : (rules.v ?? 0) >= 3 ? PAR3 : rules.v === 2 ? PAR2 : PAR)[cat] ?? 0)
     if (!best || val > best.val) best = { cat, val }
   }
   return best!

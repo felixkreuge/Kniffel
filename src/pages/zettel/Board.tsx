@@ -231,7 +231,7 @@ export function Board({ z, store }: { z: Zettel; store: ZettelStore }) {
         <FilterBar value={filter} onChange={setFilter} prefix="z" />
         {outdated(z) && (
           <button type="button" disabled={busy || !!flash} onClick={modernize} data-testid="z-upgrade" className="w-full min-h-14 mt-2 px-3 py-2 rounded-2xl btn-gold font-black leading-tight disabled:opacity-50">
-            Dieser Zettel hat noch {z.rules.v === 4 ? 'die alten Straßen (Kleine erst ab 5 Würfeln)' : z.rules.v === 3 ? 'den alten Bonus (100 statt 45)' : 'die alten Punkte'}. Jetzt umrechnen
+            Dieser Zettel hat noch {z.rules.v === 5 ? 'die alten Paare (4 + 2 zählt nicht als Drei Paare)' : z.rules.v === 4 ? 'die alten Straßen (Kleine erst ab 5 Würfeln)' : z.rules.v === 3 ? 'den alten Bonus (100 statt 45)' : 'die alten Punkte'}. Jetzt umrechnen
           </button>
         )}
       </div>

@@ -52,6 +52,13 @@ for (const x of v) console.log(`if public.kniffel6_score5(array[${x.dice}], ${"$
 console.log("end $t$;");' > "$WORK/vectors6v5.sql"
 $P -f "$WORK/vectors6v5.sql"
 echo "✓ $(node -e 'console.log(require("./src/lib/vectors6v5.json").length)') 6er-Vektoren (Regeln v5) identisch zu TypeScript"
+node -e '
+const v = require("./src/lib/vectors6v6.json");
+console.log("do $t$ begin");
+for (const x of v) console.log(`if public.kniffel6_score6(array[${x.dice}], ${"$c$"+x.cat+"$c$"}) <> ${x.expected} then raise exception $e$6er-v6-Vektor falsch: ${x.cat} ${x.dice}$e$; end if;`);
+console.log("end $t$;");' > "$WORK/vectors6v6.sql"
+$P -f "$WORK/vectors6v6.sql"
+echo "✓ $(node -e 'console.log(require("./src/lib/vectors6v6.json").length)') 6er-Vektoren (Regeln v6) identisch zu TypeScript"
 echo "✓ $(node -e 'console.log(require("./src/lib/vectors6.json").length)') 6er-Vektoren identisch zu TypeScript"
 echo "✓ $(node -e 'console.log(require("./src/lib/vectors.json").length)') Regel-Vektoren identisch zu TypeScript"
 node -e '

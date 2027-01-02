@@ -164,6 +164,7 @@ export function NewKniffelSheet({ kind, friend, chat, onClose }: { kind: Kniffel
               <li>22 Felder, 3 Würfe pro Zug.</li>
               <li>Kleine Straße (4 in Folge) 30, Große Straße (5) 40, Autobahn (alle 6) 50.</li>
               <li>Full House 25, Großes Full House (4 + 2) 40, Zwei Drillinge 45, Drei Paare 35.</li>
+              <li>Paare dürfen gleich sein: 4 Gleiche sind 2 Paare, 4 + 2 zählt also auch als Drei Paare.</li>
               <li>Kniffel (5 Gleiche) 50, 6er-Kniffel 75.</li>
               <li>„10 oder weniger“ und „33 oder mehr“: je 40.</li>
               <li>Pasch und Zwei Paare: alle Würfel zählen. Superchance: alle × 2.</li>

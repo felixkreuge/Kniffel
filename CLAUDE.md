@@ -42,9 +42,9 @@ npm run e2e         # Playwright gegen das echte Supabase (Handy-Viewport)
 
 ## Wo was liegt
 - Kniffel: `src/pages/OnlineGame.tsx`, `LocalGame.tsx`, `components/GameView.tsx`, `lib/scoring.ts`, `lib/bot.ts`
-- 6er-Kniffel: `rules.variant = 'six'`, alle Unterschiede über `kit(rules)` in `lib/scoring.ts`. **Regel-Version** `rules.v`: `5` = aktuell (wie 4, aber Kleine Straße = 4, Große = 5 in Folge; `kniffel6_score5`, Migration 0034, `lib/vectors6v5.json`), `4` = bis 01.01.2027 (Straßen nur 1–5 / 2–6; 22 Felder, Bonus **+45** ab 73, Straßen 30/40/50,
+- 6er-Kniffel: `rules.variant = 'six'`, alle Unterschiede über `kit(rules)` in `lib/scoring.ts`. **Regel-Version** `rules.v`: `6` = aktuell (wie 5, aber Paare dürfen gleich sein: 4 Gleiche = 2 Paare, 4+2 = Drei Paare; `kniffel6_score6`, Migration 0049, `lib/vectors6v6.json`), `5` = bis 02.01.2027 (wie 4, aber Kleine Straße = 4, Große = 5 in Folge; `kniffel6_score5`, Migration 0034, `lib/vectors6v5.json`), `4` = bis 01.01.2027 (Straßen nur 1–5 / 2–6; 22 Felder, Bonus **+45** ab 73, Straßen 30/40/50,
   Full House 25, 6er-Kniffel 75; Migration 0024), `3` = nur 31.12.2026 (gleich, aber Bonus +100; Punkte SQL `kniffel6_score3`, 0022, Vektoren `lib/vectors6v3.json`, gelten auch für v4), `2` = nur 30./31.12.2026 (Straßen 15/20/21, 0020),
-  ohne `v` = noch älter (23 Felder, ab 84, `kniffel6_score`). Offene v2–v4-Zettel: Knopf „umrechnen“ (`upgrade` / `zettel_upgrade`).
+  ohne `v` = noch älter (23 Felder, ab 84, `kniffel6_score`). Offene v2–v5-Zettel: Knopf „umrechnen“ (`upgrade` / `zettel_upgrade`).
   Alte Regeln nie ändern oder löschen, gespeicherte Spiele brauchen sie. Neue Regeländerung = neue Version.
 - Weiterer Kniffel: `rules.xb` Punkte extra (klassisch 50, 6er auf Wunsch 75 und nur für 6 Gleiche, Standard aus; Migration 0032). Ohne `xb` = Partie von vor dem 01.01.2027: +100. Schalter in `match/rulesStore.tsx`
 - Zettel (am Tisch würfeln, am Handy eintragen; nur als Auswahl im Kniffel- und 6er-Fenster, kein eigener Menüpunkt, offene stehen auf der Startseite): `src/pages/zettel/` (`ZettelPage` Übersicht, `Setup`, `Board` Eintragen, `parts` Filter/Tastenfeld/Tabelle, in der Tabelle kann man direkt eintragen),

@@ -90,8 +90,8 @@ const push = (z: Zettel, op: Op): Zettel => (z.shared ? { ...z, pending: [...(z.
 /** Feld von Spieler `at` eintragen (pts = null leert es) */
 export const enter = (z: Zettel, c: Category, pts: number | null, at = z.cur): Zettel => act(z, { p: z.players[at].id, c, v: pts })
 export const rename = (z: Zettel, id: string, name: string): Zettel => { const op: Op = { p: id, n: name }; return push(applyOp(z, op), op) }
-/** Zettel mit den Regeln vom 30./31.12.2026 (v2, v3) und vom 01.01.2027 (v4) auf die aktuellen umrechnen. Gestrichen bleibt gestrichen. Server: zettel_upgrade */
-export const outdated = (z: Zettel) => z.rules.variant === 'six' && [2, 3, 4].includes(z.rules.v ?? 0)
+/** Zettel mit den Regeln vom 30./31.12.2026 (v2, v3) und vom 01./02.01.2027 (v4, v5) auf die aktuellen umrechnen. Gestrichen bleibt gestrichen. Server: zettel_upgrade */
+export const outdated = (z: Zettel) => z.rules.variant === 'six' && [2, 3, 4, 5].includes(z.rules.v ?? 0)
 export const upgrade = (z: Zettel): Zettel => (!outdated(z) ? z : {
   ...z, rules: withSecret(newRules(true, z.rules.extraBonus), !!z.rules.secret), undo: [],
   players: z.players.map((p) => ({ ...p, scores: Object.fromEntries((Object.entries(p.scores) as [Category, number][]).map(([c, v]) => [c, v > 0 ? FIXED3[c] ?? v : 0])) })),

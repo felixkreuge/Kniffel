@@ -118,7 +118,7 @@ export function GameView(p: Props) {
   const six = p.rules.variant === 'six'
   const v2 = six && !!p.rules.v
   const ghost = six && (p.rules.v ?? 0) >= 3 ? GHOST_SIX3 : v2 ? GHOST_SIX2 : six ? GHOST_SIX : GHOST
-  const icons = six && p.rules.v === 5 ? ICON_SIX5 : v2 ? ICON_SIX2 : six ? ICON_SIX : undefined
+  const icons = six && (p.rules.v ?? 0) >= 5 ? ICON_SIX5 : v2 ? ICON_SIX2 : six ? ICON_SIX : undefined
   const current = p.players.find((x) => x.id === p.currentId) ?? p.players[0]
   const [viewId, setViewId] = useState<string | null>(null)
   const viewed = p.players.find((x) => x.id === viewId) ?? current
