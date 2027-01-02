@@ -42,9 +42,8 @@ export function LocalGame() {
   const [rollKey, setRollKey] = useState(0)
   const [rolling, setRolling] = useState(false)
   const [handover, setHandover] = useState<string | null>(null)
-  // Testspiel aus „Kniffel-Song“ (?test=3): die ersten eigenen Würfe sind ein Kniffel. Läuft nur hier auf dem Handy, zählt nirgends
-  const gift = useRef(mode === 'bot' ? Math.min(3, Number(params.get('test')) || 0) : 0)
-  const [gifts, setGifts] = useState(gift.current)
+  // Testspiel aus „Kniffel-Song“ (?test=1): jeder eigene Wurf ist ein Kniffel. Läuft nur hier auf dem Handy, zählt nirgends
+  const test = mode === 'bot' && params.has('test')
   const state = useRef({ dice, held, rollNo, players, cur })
   state.current = { dice, held, rollNo, players, cur }
 
@@ -58,8 +57,7 @@ export function LocalGame() {
     setRolling(true)
     fx.shake()
     setTimeout(() => {
-      if (gift.current > 0 && !s.players[s.cur].bot) {
-        setGifts(--gift.current)
+      if (test && !s.players[s.cur].bot) {
         const kept = hh.indexOf(true) // gehaltene Würfel bleiben, wie sie sind
         let n = kept >= 0 ? s.dice[kept] : rnd()
         while (kept < 0 && n === s.dice[0]) n = rnd()
@@ -166,7 +164,7 @@ export function LocalGame() {
         onToggleHold={(i) => { fx.hold(); setHeld(held.map((x, j) => (j === i ? !x : x))) }}
         onRoll={() => doRoll(held)}
         onScore={doScore}
-        top={<TopBar back="/" title={<span className="text-base">{params.get('test') ? `Testspiel${gifts ? ` · noch ${gifts}× Kniffel` : ''}` : mode === 'bot' ? 'Gegen Kalle (Bot)' : 'Pass & Play'}{six && !params.get('test') ? ' · 6er' : ''}</span>}
+        top={<TopBar back="/" title={<span className="text-base">{test ? 'Testspiel' : mode === 'bot' ? 'Gegen Kalle (Bot)' : 'Pass & Play'}{six && !test ? ' · 6er' : ''}</span>}
           right={<GameMenu six={six}>{() => <div className="glass rounded-2xl px-4"><SecretToggle /></div>}</GameMenu>} />}
         waitingText={current?.bot ? 'Kalle überlegt…' : '…'}
       />
