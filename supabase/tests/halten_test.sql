@@ -43,4 +43,6 @@ begin
     delete from matches where id = mm;
   end loop;
 end $$;
+select t_assert(array(select dp_win(b) from unnest('{1,2,20,100,10000}'::int[]) b) = '{2,3,39,197,19700}', 'Würfelpoker zahlt 1,97×');
+select t_assert(not has_function_privilege('authenticated', 'public.dp_win(int)', 'execute'), 'dp_win nur intern');
 select t_assert(not has_function_privilege('authenticated', 'public.dp_reroll(int[],boolean[])', 'execute'), 'dp_reroll nur intern');

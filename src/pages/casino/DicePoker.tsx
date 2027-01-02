@@ -89,7 +89,7 @@ export function DicePoker() {
         </>
       )}
       <Outcome payout={null} bet={bet} show={false} />
-      <p className="text-[11px] text-muted text-center">Kniffel › Poker › Full House › Straße › Drilling › Zwei Paare › Paar. Gewinn zahlt 2×, Gleichstand = Einsatz zurück.</p>
+      <p className="text-[11px] text-muted text-center">Kniffel › Poker › Full House › Straße › Drilling › Zwei Paare › Paar. Gewinn zahlt 1,97×, Gleichstand = Einsatz zurück.</p>
     </CasinoPage>
   )
 }

@@ -34,7 +34,7 @@ const SECTIONS: { title: string; games: G[] }[] = [
   ] },
   { title: '🃏 Tisch & Karten', games: [
     { id: 'blackjack', name: 'Blackjack', sub: '3:2 · Teilen & Verdoppeln', icon: '🃏', grad: 'from-[#0a8f45] to-[#063d1e]' },
-    { id: 'dicepoker', name: 'Würfelpoker', sub: 'Gegen die Bank · 2×', icon: '🎲', grad: 'from-[#5b2bd6] to-[#1a0b4e]' },
+    { id: 'dicepoker', name: 'Würfelpoker', sub: 'Gegen die Bank · 1,97×', icon: '🎲', grad: 'from-[#5b2bd6] to-[#1a0b4e]' },
     { id: 'roulette', name: 'Roulette', sub: 'Europäisch · 0–36', icon: <Mini segs={MINI_ROULETTE} />, grad: 'from-[#0a8f45] to-[#063d1e]' },
     { id: 'overunder', name: 'Über/Unter 7', sub: 'Zwei Würfel', icon: '🎲', grad: 'from-[#5b2bd6] to-[#1a0b4e]' },
     { id: 'coinflip', name: 'Münzwurf', sub: 'Kopf oder Zahl · 1,95×', icon: '🪙', grad: 'from-[#ffc83d] to-[#8a6200]', wide: true },
