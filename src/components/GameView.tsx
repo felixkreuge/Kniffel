@@ -11,6 +11,7 @@ import {
   extraBonusFor, extraPts, isKniffel, kit, potentials, totals,
 } from '../lib/scoring'
 import { useSecret } from '../lib/secret'
+import { kniffelParty, prepareSong } from '../lib/song'
 import { fx } from '../lib/fx'
 import { Group, groupsOf } from '../pages/zettel/groups'
 import { ZettelTable } from '../pages/zettel/parts'
@@ -120,7 +121,7 @@ export function GameView(p: Props) {
   const [viewId, setViewId] = useState<string | null>(null)
   const viewed = p.players.find((x) => x.id === viewId) ?? current
   const [sel, setSel] = useState<Category | null>(null)
-  const [bigKniffel, setBigKniffel] = useState(false)
+  const [bigKniffel, setBigKniffel] = useState<string | null>(null)
   const [help, setHelp] = useState(false)
   const [table, setTable] = useState(false)
   const lastCelebrated = useRef(-1)
@@ -129,19 +130,23 @@ export function GameView(p: Props) {
   useEffect(() => setSel(null), [p.rollKey, p.currentId])
   useEffect(() => setViewId(null), [p.currentId]) // Ansicht folgt dem aktiven Spieler
 
+  useEffect(() => { prepareSong() }, [])
   useEffect(() => {
-    if (!p.rolling && p.rollNo > 0 && (isKniffel(p.dice) || !!potentials(p.dice, current.scores, p.rules).kniffel5) && lastCelebrated.current !== p.rollKey) {
+    // rollKey 0 = gerade erst geöffnet, der Kniffel lag schon da
+    if (!p.rolling && p.rollNo > 0 && p.rollKey > 0 && (isKniffel(p.dice) || !!potentials(p.dice, current.scores, p.rules).kniffel5) && lastCelebrated.current !== p.rollKey) {
       lastCelebrated.current = p.rollKey
-      fx.kniffel()
-      setBigKniffel(true)
+      // 6er: der Song gehört dem 6er-Kniffel, fünf Gleiche bekommen die kurze Fanfare
+      const real = isKniffel(p.dice)
+      if (real) kniffelParty(six); else fx.kniffel()
+      setBigKniffel(real && six ? '6ER-KNIFFEL!' : 'KNIFFEL!')
       // Timer bewusst NICHT im Cleanup löschen – sonst bleibt das Overlay bei Re-Render hängen
       clearTimeout(kniffelTimer.current)
-      kniffelTimer.current = setTimeout(() => setBigKniffel(false), 1700)
+      kniffelTimer.current = setTimeout(() => setBigKniffel(null), real ? 3000 : 1700)
     }
   }, [p.rolling, p.rollNo, p.dice, p.rollKey])
   useEffect(() => () => clearTimeout(kniffelTimer.current), [])
   // Overlay weg, sobald neu gewürfelt oder der Spieler wechselt
-  useEffect(() => { if (p.rolling) setBigKniffel(false) }, [p.rolling])
+  useEffect(() => { if (p.rolling) setBigKniffel(null) }, [p.rolling])
 
   // Becher-Animation: scoop = Würfel einsammeln + schütteln, pour = auskippen
   const [phase, setPhase] = useState<'idle' | 'scoop' | 'pour'>('idle')
@@ -456,7 +461,7 @@ export function GameView(p: Props) {
             exit={{ opacity: 0, scale: 1.6 }}
             className="fixed inset-0 z-50 grid place-items-center pointer-events-none"
           >
-            <div className="text-6xl font-black italic text-white text-glow tracking-tight drop-shadow-2xl">KNIFFEL!</div>
+            <div className={`${bigKniffel.length > 8 ? 'text-5xl' : 'text-6xl'} font-black italic text-white text-glow tracking-tight drop-shadow-2xl`}>{bigKniffel}</div>
           </motion.div>
         )}
       </AnimatePresence>

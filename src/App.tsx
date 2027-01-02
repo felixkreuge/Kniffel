@@ -3,6 +3,7 @@ import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-d
 import { AuthProvider, useAuth } from './lib/auth'
 import { isBright } from './lib/cosmetics'
 import { BottomNav, Spinner, ToastProvider } from './components/ui'
+import { SongParty } from './components/Song'
 import { Presence } from './components/Presence'
 import { ChatWatcher } from './components/chat/Home'
 import { ChatPage } from './pages/Chat'
@@ -61,6 +62,7 @@ export function App() {
         <Background />
         <JackpotWatcher />
         <Presence />
+        <SongParty />
         <HashRouter>
           <ChatWatcher />
           <Routes>

@@ -93,9 +93,10 @@ export const fx = {
   torpedo() { vibrate([15, 40, 15]); noise(0, 1, 300, 900, 0.14, 'bandpass'); sweep(0, 90, 190, 0.9, 0.08, 'sawtooth') },
   zero() { vibrate([30, 40, 30]); tone(0, 220, 0.2, 0.1, 'sawtooth') },
   turn() { vibrate([10, 60, 10]); tone(0, 880, 0.08); tone(0.1, 1320, 0.1) },
-  kniffel() {
-    vibrate([60, 40, 60, 40, 200])
-    ;[523, 659, 784, 1047, 1319].forEach((f, i) => tone(i * 0.09, f, 0.25, 0.14))
+  /** song = der Kniffel-Song läuft schon (lib/song.ts), dann ohne Fanfare */
+  kniffel(song = false) {
+    vibrate(song ? [60, 40, 60, 40, 200, 270, 90, 339, 90, 339, 90, 339, 90, 339, 200] : [60, 40, 60, 40, 200])
+    if (!song) [523, 659, 784, 1047, 1319].forEach((f, i) => tone(i * 0.09, f, 0.25, 0.14))
     const colors = ['#005ca9', '#ffffff', '#3fd0ff', '#ffc83d']
     confetti({ particleCount: 160, spread: 100, origin: { y: 0.65 }, colors, disableForReducedMotion: true })
     setTimeout(() => confetti({ particleCount: 90, angle: 60, spread: 70, origin: { x: 0, y: 0.7 }, colors }), 250)
